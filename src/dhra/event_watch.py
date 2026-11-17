@@ -30,7 +30,6 @@ import hashlib
 import ipaddress
 import re
 import socket
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urljoin, urlparse
@@ -91,16 +90,14 @@ def check_feed_url(url: str, *, resolve: bool = True) -> None:
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise EventWatchError(f"feed URL must be http(s): {url!r}")
-    if not resolve:
-        return
-    try:
-        infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
-    except socket.gaierror as exc:
-        raise EventWatchError(f"cannot resolve {parsed.hostname!r}: {exc}") from exc
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
-            raise EventWatchError(f"feed host {parsed.hostname!r} resolves to a non-public address")
+    try:  # IP literal: judged without DNS
+        literal = ipaddress.ip_address(parsed.hostname)
+    except ValueError:
+        literal = None
+    if literal is not None and not literal.is_global:
+        raise EventWatchError(f"feed host {parsed.hostname!r} is a non-public address")
+    if resolve:
+        _public_ip(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
 
 
 def add_feed(repo: DHRARepo, *, url: str, label: str, actor: str, task: str | None = None) -> None:
@@ -190,37 +187,85 @@ def extract_dates(text: str) -> tuple[str | None, str | None]:
     return event_date, deadline
 
 
+def _safe_link(link: str | None) -> str | None:
+    """Only http(s) links are kept -- a feed-supplied javascript: URL must
+    never reach an href."""
+    if link and urlparse(link.strip()).scheme in ("http", "https"):
+        return link.strip()
+    return None
+
+
+class _Node:
+    __slots__ = ("tag", "attrib", "children", "text")
+
+    def __init__(self, tag: str, attrib: dict):
+        self.tag, self.attrib, self.children, self.text = tag, attrib, [], []
+
+
 def _local(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
+    return tag.rsplit(":", 1)[-1]
 
 
-def _text(el: ET.Element | None) -> str:
-    if el is None:
-        return ""
-    return re.sub(r"\s+", " ", "".join(el.itertext())).strip()
+def _text(node: _Node | None) -> str:
+    return "" if node is None else re.sub(r"\s+", " ", "".join(node.text)).strip()
+
+
+def _parse_tree(xml_bytes: bytes) -> _Node:
+    """expat directly (the C ElementTree parser exposes no handler hooks):
+    any DOCTYPE or entity declaration aborts the parse, so there is no
+    entity expansion and no external-entity fetch."""
+    from xml.parsers import expat
+
+    def refuse(*_a, **_k):
+        raise EventWatchError("feed contains a DTD/entity declaration; refusing to parse")
+
+    root = _Node("#document", {})
+    stack = [root]
+
+    def start(name, attrs):
+        node = _Node(name, attrs)
+        stack[-1].children.append(node)
+        stack.append(node)
+
+    def end(_name):
+        stack.pop()
+
+    def chars(data):
+        for n in stack[1:]:
+            n.text.append(data)
+
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = chars
+    try:
+        parser.Parse(xml_bytes, True)
+    except expat.ExpatError as exc:
+        raise EventWatchError(f"feed is not valid XML: {exc}") from exc
+    return root
+
+
+def _walk(node: _Node):
+    yield node
+    for c in node.children:
+        yield from _walk(c)
 
 
 def parse_feed(xml_bytes: bytes) -> list[dict]:
     """RSS 2.0 items and Atom entries -> {guid, title, summary, link}."""
-    # stdlib ElementTree expands internal entities (billion laughs); real
-    # feeds never need a DTD, so any declaration anywhere is refused.
-    low = xml_bytes.lower()
-    if b"<!doctype" in low or b"<!entity" in low:
-        raise EventWatchError("feed contains a DTD/entity declaration; refusing to parse")
-    try:
-        root = ET.fromstring(xml_bytes)
-    except ET.ParseError as exc:
-        raise EventWatchError(f"feed is not valid XML: {exc}") from exc
+    root = _parse_tree(xml_bytes)
     items = []
-    for node in root.iter():
+    for node in _walk(root):
         if _local(node.tag) not in ("item", "entry"):
             continue
         fields: dict[str, str] = {}
         link = None
-        for child in node:
+        for child in node.children:
             name = _local(child.tag)
             if name == "link":
-                link = link or child.get("href") or _text(child)
+                link = link or child.attrib.get("href") or _text(child)
             elif name in ("title", "guid", "id"):
                 fields[name if name != "id" else "guid"] = _text(child)
             elif name in ("description", "summary", "content") and name not in fields:
@@ -229,8 +274,56 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
         summary = fields.get("description") or fields.get("summary") or fields.get("content") or ""
         guid = fields.get("guid") or link or title
         if title and guid:
-            items.append({"guid": guid, "title": title, "summary": summary, "link": link})
+            items.append({"guid": guid, "title": title, "summary": summary, "link": _safe_link(link)})
     return items
+
+
+def _public_ip(host: str, port: int) -> str:
+    """Resolves once and returns an address that passed the public-address
+    policy; the caller connects to *this* address (no second lookup an
+    attacker's DNS could answer differently -- DNS rebinding)."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise EventWatchError(f"cannot resolve {host!r}: {exc}") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if not ip.is_global:
+            raise EventWatchError(f"feed host {host!r} resolves to a non-public address")
+    return infos[0][4][0]
+
+
+class _PinnedTLS(requests.adapters.HTTPAdapter):
+    """TLS to a pinned IP while still verifying the certificate/SNI
+    against the original hostname."""
+
+    def __init__(self, hostname: str):
+        self._hostname = hostname
+        super().__init__()
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs["server_hostname"] = self._hostname
+        kwargs["assert_hostname"] = self._hostname
+        super().init_poolmanager(*args, **kwargs)
+
+
+def _read_capped(resp, label: str) -> bytes:
+    declared = resp.headers.get("Content-Length")
+    if declared and declared.isdigit() and int(declared) > MAX_FEED_BYTES:
+        raise EventWatchError(f"{label}: feed larger than {MAX_FEED_BYTES} bytes")
+    if not hasattr(resp, "iter_content"):  # injected test double
+        data = resp.content
+    else:
+        chunks, total = [], 0
+        for chunk in resp.iter_content(65536):
+            total += len(chunk)
+            if total > MAX_FEED_BYTES:
+                raise EventWatchError(f"{label}: feed larger than {MAX_FEED_BYTES} bytes")
+            chunks.append(chunk)
+        data = b"".join(chunks)
+    if len(data) > MAX_FEED_BYTES:
+        raise EventWatchError(f"{label}: feed larger than {MAX_FEED_BYTES} bytes")
+    return data
 
 
 def fetch_feed(
@@ -240,28 +333,44 @@ def fetch_feed(
     timeout: float = 20.0,
     resolve: bool | None = None,
 ) -> list[dict]:
-    """`resolve` (default: True unless a test session is injected) controls
-    the DNS-based public-address check; redirects are followed by hand so
-    every hop is checked, not just the first URL."""
+    """Every redirect hop is checked and, in real use, connected to the
+    validated IP (pinned). `resolve`/`session` exist so tests can run
+    without DNS or network."""
     resolve = (session is None) if resolve is None else resolve
-    session = session or requests.Session()
     url = feed.url
     try:
         for _ in range(4):
-            check_feed_url(url, resolve=resolve)
-            resp = session.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout, allow_redirects=False)
-            if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("Location"):
-                url = urljoin(url, resp.headers["Location"])
-                continue
-            resp.raise_for_status()
-            content = resp.content
+            check_feed_url(url, resolve=False)
+            parsed = urlparse(url)
+            headers = {"User-Agent": USER_AGENT}
+            if resolve:
+                port = parsed.port or (443 if parsed.scheme == "https" else 80)
+                ip = _public_ip(parsed.hostname, port)
+                netloc = f"[{ip}]" if ":" in ip else ip
+                if parsed.port:
+                    netloc += f":{parsed.port}"
+                target = parsed._replace(netloc=netloc).geturl()
+                headers["Host"] = parsed.netloc.split("@")[-1]
+                sess = requests.Session()
+                if parsed.scheme == "https":
+                    sess.mount("https://", _PinnedTLS(parsed.hostname))
+            else:
+                target, sess = url, session or requests.Session()
+            resp = sess.get(target, headers=headers, timeout=timeout, allow_redirects=False, stream=True)
+            try:
+                if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("Location"):
+                    url = urljoin(url, resp.headers["Location"])
+                    continue
+                resp.raise_for_status()
+                content = _read_capped(resp, feed.label)
+            finally:
+                if hasattr(resp, "close"):
+                    resp.close()
             break
         else:
             raise EventWatchError(f"{feed.label}: too many redirects")
     except requests.exceptions.RequestException as exc:
         raise EventWatchError(f"{feed.label}: request failed: {exc}") from exc
-    if len(content) > MAX_FEED_BYTES:
-        raise EventWatchError(f"{feed.label}: feed larger than {MAX_FEED_BYTES} bytes")
     return parse_feed(content)
 
 
@@ -336,7 +445,7 @@ def _candidate_from_event(e: dict) -> EventCandidate:
         feed_label=e["feed_label"],
         title=e["title"],
         summary=e.get("summary", ""),
-        link=e.get("link"),
+        link=_safe_link(e.get("link")),
         event_date=e.get("event_date"),
         deadline=e.get("deadline"),
         matched_keywords=tuple(e.get("matched_keywords") or ()),

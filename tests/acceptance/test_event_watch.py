@@ -113,7 +113,7 @@ def test_private_targets_refused(url):
 def test_redirect_to_private_address_is_refused(repo):
     s = _Session({FEED_A: _Resp(b"", 302, {"Location": "http://127.0.0.1/secret"})})
     with pytest.raises(ew.EventWatchError):
-        ew.fetch_feed(ew.Feed(FEED_A, "A", True), session=s, resolve=True)
+        ew.fetch_feed(ew.Feed(FEED_A, "A", True), session=s, resolve=False)
     assert s.calls == [FEED_A]  # never requested the private target
 
 
@@ -147,8 +147,8 @@ def test_web_page_keywords_check_report(repo, monkeypatch):
     client = TestClient(build_app(repo))
     client.post("/events/keywords", data={"text": "digital history"})
     s = _session()
-    monkeypatch.setattr(requests.Session, "get", lambda self, url, **kw: s.get(url, **kw))
-    monkeypatch.setattr(ew, "check_feed_url", lambda url, resolve=True: None)
+    real_fetch = ew.fetch_feed
+    monkeypatch.setattr(ew, "fetch_feed", lambda feed, **kw: real_fetch(feed, session=s, resolve=False))
     assert client.post("/events/check", follow_redirects=False).status_code == 303
     page = client.get("/events")
     assert "Digital History und Archive" in page.text and "2027-01-31" in page.text
@@ -156,3 +156,37 @@ def test_web_page_keywords_check_report(repo, monkeypatch):
     rep = client.get("/events/report.md")
     assert rep.headers["content-type"].startswith("text/markdown") and "Digital History" in rep.text
     assert ew.last_report_ts(repo) is None  # web preview never marks a report
+
+
+def test_javascript_link_dropped():
+    xml = b'<rss><channel><item><title>T</title><link>javascript:alert(1)</link><description>d</description></item></channel></rss>'
+    assert ew.parse_feed(xml)[0]["link"] is None
+
+
+def test_dtd_refused_even_with_comment_padding_or_utf16():
+    pad = b"<?xml version='1.0'?>" + b"<!-- " + b"x" * 9000 + b" -->" + b"<!DOCTYPE r [<!ENTITY a 'b'>]><rss/>"
+    with pytest.raises(ew.EventWatchError):
+        ew.parse_feed(pad)
+    u16 = '<?xml version="1.0" encoding="utf-16"?><!DOCTYPE r [<!ENTITY a "b">]><rss/>'.encode("utf-16")
+    with pytest.raises(ew.EventWatchError):
+        ew.parse_feed(u16)
+
+
+def test_oversize_feed_refused(repo):
+    class Big(_Resp):
+        def iter_content(self, n):
+            for _ in range(100):
+                yield b"x" * 100_000
+
+    s = _Session({FEED_A: Big(b"")})
+    with pytest.raises(ew.EventWatchError):
+        ew.fetch_feed(ew.Feed(FEED_A, "A", True), session=s, resolve=False)
+
+
+def test_public_ip_pinned_and_private_resolution_refused(monkeypatch):
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("10.0.0.1", 80))])
+    with pytest.raises(ew.EventWatchError):
+        ew._public_ip("evil.example", 80)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 80))])
+    assert ew._public_ip("ok.example", 80) == "93.184.216.34"

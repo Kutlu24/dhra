@@ -59,6 +59,7 @@ from dhra.chat import answer as chat_answer
 from dhra.disconfirm import propose_and_run_disconfirmation
 from dhra.drafting import list_drafts
 from dhra.evidence import search as evidence_search
+from dhra import event_watch
 from dhra.literature_watch import (
     LiteratureWatchError,
     add_watch_query,
@@ -488,7 +489,7 @@ def build_app(
         origin = f"{request.url.scheme}://{request.url.netloc}"
         # single-language pages (cookie-switched only, not worth a separate
         # crawlable URL per language)
-        single_lang_paths = ["/ingest", "/claims", "/aggregate", "/exclusions", "/trace", "/sources", "/teaching"]
+        single_lang_paths = ["/events", "/ingest", "/claims", "/aggregate", "/exclusions", "/trace", "/sources", "/teaching"]
         # real per-language URLs -- these are what actually let Google index
         # the German/French content separately, which a cookie never could
         content_paths = [
@@ -809,6 +810,73 @@ def build_app(
         repo = _current_repo(request)
         restore_candidate(repo, work_id, actor=_actor(request, actor))
         return RedirectResponse("/updates", status_code=303)
+
+    # --- Event watch (conferences / workshops / CFPs from RSS/Atom feeds) ---
+    # Feeds are an operator decision (CLI) -- no URL field here, on purpose
+    # (SSRF on a multi-user server; see event_watch.py docstring).
+
+    @app.get("/events", response_class=HTMLResponse)
+    def events_page(request: Request, error: str = "", warnings: str = "") -> HTMLResponse:
+        repo = _current_repo(request)
+        candidates = event_watch.list_event_candidates(repo)
+        candidates.sort(key=lambda c: (c.deadline or c.event_date or "9999", c.title))
+        return templates.TemplateResponse(
+            request,
+            "events.html",
+            _ctx(
+                "events",
+                request,
+                keywords=event_watch.list_keywords(repo),
+                feeds=event_watch.list_feeds(repo),
+                candidates=candidates,
+                dismissed=[c for c in event_watch.list_event_candidates(repo, include_dismissed=True) if c not in candidates],
+                error=error or None,
+                warnings=warnings or None,
+            ),
+        )
+
+    @app.post("/events/keywords")
+    def events_add_keyword(request: Request, text: str = Form(...), actor: str = Form("researcher")) -> RedirectResponse:
+        repo = _current_repo(request)
+        try:
+            event_watch.add_keyword(repo, text=text[:200], actor=_actor(request, actor))
+        except event_watch.EventWatchError as exc:
+            return RedirectResponse(f"/events?error={quote(str(exc))}", status_code=303)
+        return RedirectResponse("/events", status_code=303)
+
+    @app.post("/events/keywords/{keyword_id}/remove")
+    def events_remove_keyword(request: Request, keyword_id: str, actor: str = Form("researcher")) -> RedirectResponse:
+        event_watch.remove_keyword(_current_repo(request), keyword_id, actor=_actor(request, actor))
+        return RedirectResponse("/events", status_code=303)
+
+    @app.post("/events/check")
+    def events_check(request: Request) -> RedirectResponse:
+        repo = _current_repo(request)
+        try:
+            _, errors = event_watch.check_events(repo)
+        except event_watch.EventWatchError as exc:
+            return RedirectResponse(f"/events?error={quote(str(exc))}", status_code=303)
+        if errors:
+            return RedirectResponse(f"/events?warnings={quote('; '.join(errors))}", status_code=303)
+        return RedirectResponse("/events", status_code=303)
+
+    @app.post("/events/{event_id}/dismiss")
+    def events_dismiss(request: Request, event_id: str, actor: str = Form("researcher")) -> RedirectResponse:
+        event_watch.dismiss_event(_current_repo(request), event_id, actor=_actor(request, actor))
+        return RedirectResponse("/events", status_code=303)
+
+    @app.post("/events/{event_id}/restore")
+    def events_restore(request: Request, event_id: str, actor: str = Form("researcher")) -> RedirectResponse:
+        event_watch.restore_event(_current_repo(request), event_id, actor=_actor(request, actor))
+        return RedirectResponse("/events", status_code=303)
+
+    @app.get("/events/report.md")
+    def events_report(request: Request, days: int = 90) -> Response:
+        """Read-only preview: does not mark itself as 'the last report'."""
+        report = event_watch.build_report(
+            _current_repo(request), horizon_days=max(1, min(days, 730)), since_last=False, mark_generated=False
+        )
+        return Response(report, media_type="text/markdown; charset=utf-8")
 
     # --- Aggregate + bias (section 12: bias shown before aggregate data) ---
 

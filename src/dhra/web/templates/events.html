@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ t('events.title') }} -- DHRA{% endblock %}
+{% block description %}{{ t('events.meta') }}{% endblock %}
+{% block content %}
+<h1>{{ t('events.title') }}</h1>
+<p class="lede">{{ t('events.lede') | safe }}</p>
+
+{% if error %}<div class="warning">{{ t('events.error_prefix') }} {{ error }}</div>{% endif %}
+{% if warnings %}<div class="warning">{{ t('events.warn_prefix') }} {{ warnings }}</div>{% endif %}
+
+<h2>{{ t('events.keywords_heading') }}</h2>
+{% if keywords %}
+<table>
+  <tr><th>{{ t('events.col_keyword') }}</th><th>{{ t('updates.col_added_by') }}</th><th></th></tr>
+  {% for k in keywords %}
+  <tr>
+    <td>{{ k.text }}</td>
+    <td class="muted">{{ k.actor }}</td>
+    <td><form class="inline" method="post" action="/events/keywords/{{ k.keyword_id }}/remove"><button type="submit">{{ t('updates.remove') }}</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">{{ t('events.no_keywords') }}</p>
+{% endif %}
+<form method="post" action="/events/keywords" class="search-box">
+  <input type="text" name="text" maxlength="200" placeholder="{{ t('events.keyword_placeholder') }}" required>
+  <button type="submit">{{ t('events.add_keyword') }}</button>
+</form>
+
+<h2>{{ t('events.feeds_heading') }}</h2>
+<ul>
+  {% for f in feeds %}<li>{{ f.label }} <span class="muted">&mdash; {{ f.url }}</span></li>{% endfor %}
+</ul>
+<p class="muted">{{ t('events.feeds_note') | safe }}</p>
+
+<form method="post" action="/events/check" style="margin: .5rem 0 1rem;">
+  <button type="submit">{{ t('updates.check_now') }}</button>
+  <a href="/events/report.md" style="margin-left:1rem;">{{ t('events.report_link') }}</a>
+</form>
+
+<h2>{{ t('events.list_heading', n=candidates | length) }}</h2>
+{% for c in candidates %}
+<div class="card">
+  <strong>{% if c.link %}<a href="{{ c.link }}" target="_blank" rel="noopener">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</strong>
+  <p class="muted" style="margin:.3rem 0;">
+    {% if c.deadline %}{{ t('events.deadline') }} <strong>{{ c.deadline }}</strong> &middot; {% endif %}
+    {% if c.event_date %}{{ t('events.event_date') }} {{ c.event_date }} &middot; {% endif %}
+    {% if not c.deadline and not c.event_date %}{{ t('events.no_date') }} &middot; {% endif %}
+    {{ c.feed_label }}
+    {% if c.matched_keywords %} &middot; {{ c.matched_keywords | join(", ") }}{% endif %}
+  </p>
+  {% if c.summary %}<p style="margin:.3rem 0;">{{ c.summary[:300] }}{% if c.summary | length > 300 %}&hellip;{% endif %}</p>{% endif %}
+  <form class="inline" method="post" action="/events/{{ c.event_id }}/dismiss"><button type="submit">{{ t('updates.dismiss') }}</button></form>
+</div>
+{% else %}
+<p class="muted">{{ t('events.none') }}</p>
+{% endfor %}
+
+{% if dismissed %}
+<h2>{{ t('updates.dismissed_heading', n=dismissed | length) }}</h2>
+{% for c in dismissed %}
+<div class="card" style="opacity:.7;">
+  <strong>{{ c.title }}</strong>
+  <form class="inline" method="post" action="/events/{{ c.event_id }}/restore"><button type="submit">{{ t('updates.restore') }}</button></form>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

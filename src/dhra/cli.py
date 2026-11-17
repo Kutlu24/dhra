@@ -16,6 +16,7 @@ from pathlib import Path
 
 from dhra.aggregate import aggregate_by_source
 from dhra.evidence import search as evidence_search
+from dhra import event_watch
 from dhra.literature_watch import (
     LiteratureWatchError,
     add_watch_query,
@@ -258,6 +259,76 @@ def cmd_watch_dismiss(args: argparse.Namespace) -> None:
     print(f"dismissed {args.work_id}")
 
 
+def cmd_events_add(args: argparse.Namespace) -> None:
+    repo = _repo(args)
+    print(f"added keyword {event_watch.add_keyword(repo, text=args.keyword, actor=args.actor)}: {args.keyword!r}")
+
+
+def cmd_events_list(args: argparse.Namespace) -> None:
+    repo = _repo(args)
+    print("keywords:")
+    for k in event_watch.list_keywords(repo):
+        print(f"  {k.keyword_id}  {k.text!r}")
+    print("feeds:")
+    for f in event_watch.list_feeds(repo):
+        print(f"  {f.label}  {f.url}" + ("  (default)" if f.default else ""))
+
+
+def cmd_events_remove(args: argparse.Namespace) -> None:
+    event_watch.remove_keyword(_repo(args), args.keyword_id, actor=args.actor)
+    print(f"removed keyword {args.keyword_id}")
+
+
+def cmd_events_feed_add(args: argparse.Namespace) -> None:
+    try:
+        event_watch.add_feed(_repo(args), url=args.url, label=args.label, actor=args.actor)
+    except event_watch.EventWatchError as exc:
+        raise SystemExit(str(exc))
+    print(f"added feed {args.label}")
+
+
+def cmd_events_feed_remove(args: argparse.Namespace) -> None:
+    event_watch.remove_feed(_repo(args), args.url, actor=args.actor)
+    print(f"removed feed {args.url}")
+
+
+def cmd_events_check(args: argparse.Namespace) -> None:
+    repo = _repo(args)
+    try:
+        new, errors = event_watch.check_events(repo)
+    except event_watch.EventWatchError as exc:
+        raise SystemExit(f"event check failed: {exc}")
+    for err in errors:
+        print(f"warning: {err}", file=sys.stderr)
+    print(f"{len(new)} new event(s)")
+    for c in new:
+        print(f"{c.event_id}  {c.title}  [deadline {c.deadline or '?'}; event {c.event_date or '?'}]")
+
+
+def cmd_events_report(args: argparse.Namespace) -> None:
+    repo = _repo(args)
+    if args.check:
+        try:
+            _, errors = event_watch.check_events(repo)
+        except event_watch.EventWatchError as exc:
+            raise SystemExit(f"event check failed: {exc}")
+        for err in errors:
+            print(f"warning: {err}", file=sys.stderr)
+    report = event_watch.build_report(
+        repo, horizon_days=args.days, since_last=not args.all, mark_generated=not args.dry_run, actor=args.actor
+    )
+    if args.out:
+        Path(args.out).write_text(report, encoding="utf-8")
+        print(f"report written to {args.out}")
+    else:
+        print(report)
+
+
+def cmd_events_dismiss(args: argparse.Namespace) -> None:
+    event_watch.dismiss_event(_repo(args), args.event_id, actor=args.actor)
+    print(f"dismissed {args.event_id}")
+
+
 def cmd_user_add(args: argparse.Namespace) -> None:
     """Create an account without the public sign-up form (use with
     DHRA_SIGNUP=closed). The password is prompted, never passed as an
@@ -379,6 +450,50 @@ def build_parser() -> argparse.ArgumentParser:
     wp.add_argument("work_id")
     wp.add_argument("--actor", default="researcher")
     wp.set_defaults(func=cmd_watch_dismiss)
+
+    p = sub.add_parser("events", help="conference/workshop/CFP watch (RSS/Atom feeds) with periodic report")
+    ev = p.add_subparsers(dest="events_command", required=True)
+
+    ep = ev.add_parser("add", help="add a keyword (matched case-insensitively in title+summary)")
+    ep.add_argument("keyword")
+    ep.add_argument("--actor", default="researcher")
+    ep.set_defaults(func=cmd_events_add)
+
+    ep = ev.add_parser("list", help="list keywords and feeds")
+    ep.set_defaults(func=cmd_events_list)
+
+    ep = ev.add_parser("remove", help="remove a keyword")
+    ep.add_argument("keyword_id")
+    ep.add_argument("--actor", default="researcher")
+    ep.set_defaults(func=cmd_events_remove)
+
+    ep = ev.add_parser("feed-add", help="add an RSS/Atom feed (public http(s) only)")
+    ep.add_argument("url")
+    ep.add_argument("label")
+    ep.add_argument("--actor", default="researcher")
+    ep.set_defaults(func=cmd_events_feed_add)
+
+    ep = ev.add_parser("feed-remove", help="remove a feed (including a default one)")
+    ep.add_argument("url")
+    ep.add_argument("--actor", default="researcher")
+    ep.set_defaults(func=cmd_events_feed_remove)
+
+    ep = ev.add_parser("check", help="fetch all feeds now and list new matching events")
+    ep.set_defaults(func=cmd_events_check)
+
+    ep = ev.add_parser("report", help="markdown digest: upcoming deadlines + new since last report (cron-friendly)")
+    ep.add_argument("--check", action="store_true", help="fetch feeds first")
+    ep.add_argument("--out", help="write to this file instead of stdout")
+    ep.add_argument("--days", type=int, default=90, help="deadline horizon in days (default 90)")
+    ep.add_argument("--all", action="store_true", help="not only new since last report")
+    ep.add_argument("--dry-run", action="store_true", help="do not mark this report as the last one")
+    ep.add_argument("--actor", default="report")
+    ep.set_defaults(func=cmd_events_report)
+
+    ep = ev.add_parser("dismiss", help="dismiss an event")
+    ep.add_argument("event_id")
+    ep.add_argument("--actor", default="researcher")
+    ep.set_defaults(func=cmd_events_dismiss)
 
     p = sub.add_parser("user-add", help="create an account (for closed sign-up deployments)")
     p.add_argument("username")

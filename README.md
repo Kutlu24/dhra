@@ -140,6 +140,28 @@ pyinstaller desktop.spec
 # -> dist/dhra-desktop (or dhra-desktop.exe on Windows)
 ```
 
+## Event watch (conferences, workshops, CFPs)
+
+`dhra.event_watch` scans public RSS/Atom feeds (defaults: WikiCFP history
+category, H-Soz-Kult Termine) for your keywords and produces a periodic
+Markdown report: deadlines in the next N days, then everything new since
+the previous report, then new items with no readable date. Web page:
+`/events`; terminal:
+
+```bash
+dhra events add "digital humanities"
+dhra events feed-add https://www.clarin.eu/rss.xml "CLARIN"   # operator only
+dhra events report --check --out ~/dhra-events.md             # put this in cron
+```
+
+Same rules as the literature watch: no daemon (schedule it with your own
+cron), nothing ingested into the corpus, every feed/keyword/hit/report is an
+event in the log. Dates are read best-effort from free text (EN/DE) and left
+empty rather than guessed. Feed URLs are CLI-only and must be public http(s)
+(private/loopback targets and redirects to them are refused). Keyword
+matching is a literal case-insensitive substring on title + summary, so add
+keywords in the feeds' languages (e.g. "Geschichte" for H-Soz-Kult).
+
 ## Terminal interface
 
 Everything the web UI does, scriptable, against the same store

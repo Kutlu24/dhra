@@ -1,0 +1,46 @@
+# DHRA on its own VM: the app plus Caddy for HTTPS. Settings and secrets come from .env (see .env.example).
+name: dhra
+
+services:
+  dhra:
+    build:
+      context: ../..
+      args:
+        WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base}
+    image: dhra:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # fixed for this setup: login required, one trusted proxy (Caddy) in front
+      DHRA_STORE_DIR: /data/store
+      DHRA_ACCOUNTS_DIR: /data/accounts
+      DHRA_REQUIRE_AUTH: "1"
+      DHRA_TRUST_PROXY: "1"
+      DHRA_PROXY_HOPS: "1"
+      DHRA_COOKIE_SECURE: "1"
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base}
+      PORT: "7860"
+    volumes:
+      - dhra_data:/data   # accounts and all uploads: keep on the VM's own disk, not on a network share
+    # no published port: only Caddy can reach the app
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [dhra]
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+    environment:
+      DHRA_DOMAIN: ${DHRA_DOMAIN:?set DHRA_DOMAIN in .env}
+      TLS_SETTING: ${TLS_SETTING:-internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  dhra_data:
+  caddy_data:
+  caddy_config:

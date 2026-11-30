@@ -1,0 +1,8 @@
+{$DHRA_DOMAIN} {
+	# "internal" (self-made certificate, browsers warn) or "/certs/fullchain.pem /certs/privkey.pem"
+	tls {$TLS_SETTING}
+	request_body {
+		max_size 26MB
+	}
+	reverse_proxy dhra:7860
+}

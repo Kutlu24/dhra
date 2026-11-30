@@ -504,6 +504,9 @@ is recorded as provenance.
 
 ## Internal deployment (university servers)
 
+For a ready-made setup on one VM (Docker Compose, HTTPS, backups, restore) see
+[deploy/vm/README.md](deploy/vm/README.md).
+
 The defaults keep the public demo working. For an internal install turn on:
 
 ```

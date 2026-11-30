@@ -1,0 +1,74 @@
+"""Deleting a user's data for good.
+
+Everything else in DHRA is append-only and reversible (an exclusion hides a
+source, it does not destroy it). A person's right to have uploaded data
+deleted is the deliberate exception: here the events carrying the content are
+removed from events.jsonl and the uploaded bytes are removed from disk. Only
+a content-free tombstone stays.
+
+What goes with a source: its file, every transcription, assertions and
+annotations about it, every claim that ever cited it (a claim cannot stand on
+deleted evidence), and any other event that names its ids, such as a draft.
+Not traceable, and therefore not removed automatically: text a language model
+wrote that quotes a source without naming it -- `erase_drafts` removes all
+drafts. Backups made by the operator are outside this module.
+"""
+
+from __future__ import annotations
+
+import json
+
+from dhra.repo import DHRARepo
+
+_CITATION_FIELDS = ("supporting", "contradicting", "negating")
+
+
+def claims_citing(events: list[dict], item_id: str) -> set[str]:
+    return {
+        e["claim_id"]
+        for e in events
+        if e["type"] == "claim.assessed" and any(loc["item_id"] == item_id for f in _CITATION_FIELDS for loc in e.get(f) or [])
+    }
+
+
+def erase_item(repo: DHRARepo, *, item_id: str, actor: str) -> bool:
+    """False if this store has no such item."""
+    if not any(e["type"] == "item.acquired" and e["item_id"] == item_id for e in repo.events.read_all()):
+        return False
+
+    def select(events: list[dict]) -> set[int]:
+        # generated ids (item, transcription, assertion): any event mentioning one of them goes
+        ids = {item_id}
+        ids |= {e["rep_id"] for e in events if e["type"] == "representation.created" and e["item_id"] == item_id}
+        ids |= {e["assertion_id"] for e in events if e["type"] == "assertion.added" and e["subject_item_id"] == item_id}
+        # claim ids are chosen by people and may be as short as "c1": compared exactly, never searched for in text
+        claims = claims_citing(events, item_id)
+        notes = {
+            e["annotation_id"]
+            for e in events
+            if e["type"] == "annotation.added"
+            and ((e["target_type"] == "claim" and e["target_id"] in claims) or e["target_id"] in ids)
+        }
+        doomed = set()
+        for e in events:
+            if e.get("claim_id") in claims or e.get("annotation_id") in notes:
+                doomed.add(e["seq"])
+            elif e["type"] != "item.erased" and any(i in json.dumps(e, ensure_ascii=False) for i in ids):
+                doomed.add(e["seq"])
+        return doomed
+
+    removed = repo.events.erase(select, "item.erased", item_id=item_id, actor=actor)
+    still_used = {e["blob_sha256"] for e in repo.events.read_all() if e["type"] == "item.acquired"}
+    for e in removed:
+        if e["type"] == "item.acquired" and e["blob_sha256"] not in still_used:
+            repo.blobs.delete(e["blob_sha256"])
+    (repo.root / "derived.db").unlink(missing_ok=True)  # a rebuildable copy that would still hold the text
+    return True
+
+
+def erase_drafts(repo: DHRARepo, *, actor: str) -> int:
+    """Removes every model-written draft. Returns how many there were."""
+    removed = repo.events.erase(
+        lambda events: {e["seq"] for e in events if e["type"].startswith("draft.")}, "drafts.erased", actor=actor
+    )
+    return sum(1 for e in removed if e["type"] == "draft.created")

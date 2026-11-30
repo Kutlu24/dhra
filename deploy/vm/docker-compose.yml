@@ -22,6 +22,7 @@ services:
       PORT: "7860"
     volumes:
       - dhra_data:/data   # accounts and all uploads: keep on the VM's own disk, not on a network share
+      - ./secrets:/app-secrets:ro   # key files, e.g. Apple's .p8
     # no published port: only Caddy can reach the app
 
   caddy:

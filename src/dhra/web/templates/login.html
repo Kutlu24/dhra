@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros/providers.html" import buttons %}
 {% block title %}Log in -- DHRA{% endblock %}
 {% block content %}
 <div class="card auth-card">
@@ -8,11 +9,14 @@
   <div class="warning">{{ error }}</div>
   {% endif %}
 
+  {{ buttons(sign_in_providers, t) }}
+
   <form method="post" action="/login">
-    <p><label>{{ t('signup.username_label') }}<br><input type="text" name="username" required autofocus></label></p>
-    <p><label>{{ t('signup.password_label') }}<br><input type="password" name="password" required></label></p>
+    <p><label>{{ t('auth.email_or_username') if email_signup else t('signup.username_label') }}<br><input type="text" name="username" required autofocus autocomplete="username"></label></p>
+    <p><label>{{ t('signup.password_label') }}<br><input type="password" name="password" required autocomplete="current-password"></label></p>
     <button type="submit">{{ t('login.submit') }}</button>
   </form>
+  {% if email_signup %}<p class="muted"><a href="/password/forgot">{{ t('auth.forgot_title') }}</a></p>{% endif %}
   <p class="muted">{{ t('login.no_account') | safe }}</p>
 </div>
 {% endblock %}

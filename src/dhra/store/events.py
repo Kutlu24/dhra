@@ -9,8 +9,9 @@ projections and must be fully rebuildable by replaying this file
 from __future__ import annotations
 
 import json
+import os
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -50,8 +51,20 @@ EVENT_TYPES = frozenset(
         "event_report.generated",
         "model.invoked",
         "tool.invoked",
+        "item.erased",
+        "drafts.erased",
     }
 )
+
+# one lock per file, shared by every EventLog on it: an erasure rewrites the file and must not lose an event that
+# another instance is appending at the same moment (still one process only)
+_LOCKS: dict[str, threading.Lock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for(path: Path) -> threading.Lock:
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(str(path.resolve()), threading.Lock())
 
 
 class EventLog:
@@ -71,7 +84,7 @@ class EventLog:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.touch(exist_ok=True)
-        self._lock = threading.Lock()
+        self._lock = _lock_for(self.path)
         self._allowed_types = allowed_types if allowed_types is not None else EVENT_TYPES
 
     def _next_seq(self) -> int:
@@ -99,6 +112,33 @@ class EventLog:
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
             return event
+
+    def erase(self, select: Callable[[list[dict]], set[int]], tombstone: str, **fields: Any) -> list[dict]:
+        """Physically removes events -- the one deliberate exception to
+        "append only", for a user's right to have their data deleted.
+        `select` sees all events and returns the `seq` numbers to remove.
+        A content-free `tombstone` event records that an erasure happened
+        and keeps sequence numbers from being reused. Returns what was
+        removed."""
+        if tombstone not in self._allowed_types:
+            raise ValueError(f"Unknown event type {tombstone!r}")
+        with self._lock:
+            events = list(self.read_all())
+            doomed = select(events)
+            kept = [e for e in events if e["seq"] not in doomed]
+            kept.append({
+                "seq": (events[-1]["seq"] if events else 0) + 1,
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "type": tombstone,
+                **fields,
+            })
+            tmp = self.path.with_name(self.path.name + ".erasing")
+            with tmp.open("w", encoding="utf-8") as f:
+                f.writelines(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n" for e in kept)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.path)
+            return [e for e in events if e["seq"] in doomed]
 
     def read_all(self) -> Iterator[dict]:
         with self.path.open("r", encoding="utf-8") as f:

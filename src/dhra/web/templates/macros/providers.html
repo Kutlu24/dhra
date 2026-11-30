@@ -1,0 +1,5 @@
+{% macro buttons(sign_in_providers, t) %}
+  {% for pid, label in sign_in_providers %}
+  <p><a class="provider-button" href="/auth/{{ pid }}/start">{{ t('auth.continue_with', provider=label) }}</a></p>
+  {% endfor %}
+{% endmacro %}

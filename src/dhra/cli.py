@@ -350,6 +350,24 @@ def cmd_user_add(args: argparse.Namespace) -> None:
     print(f"created account {account.username!r} ({account.user_id})")
 
 
+def cmd_user_delete(args: argparse.Namespace) -> None:
+    """Deletes an account and all its research data for good (a user's
+    deletion request, handled by the operator)."""
+    from dhra.accounts import AccountStore
+
+    accounts_dir = args.accounts_dir or os.environ.get("DHRA_ACCOUNTS_DIR")
+    if not accounts_dir:
+        raise SystemExit("set --accounts-dir or DHRA_ACCOUNTS_DIR")
+    store = AccountStore(accounts_dir)
+    account = store.get_by_email(args.login) or store.get_by_username(args.login)
+    if account is None:
+        raise SystemExit(f"no such account: {args.login}")
+    if not args.yes:
+        raise SystemExit(f"this deletes {account.username!r} and all of its data for good; repeat with --yes")
+    store.erase(account.user_id)
+    print(f"deleted {account.username!r} ({account.user_id}). Backups made earlier still contain it.")
+
+
 def cmd_web(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -499,6 +517,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("username")
     p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
     p.set_defaults(func=cmd_user_add)
+
+    p = sub.add_parser("user-delete", help="delete an account and all its data for good")
+    p.add_argument("login", help="user name or e-mail address")
+    p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
+    p.add_argument("--yes", action="store_true", help="really delete")
+    p.set_defaults(func=cmd_user_delete)
 
     p = sub.add_parser("web", help="launch the web UI")
     p.add_argument("--host", default="127.0.0.1")

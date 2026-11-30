@@ -23,7 +23,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 sudo git clone https://github.com/Kutlu24/dhra.git /opt/dhra
 cd /opt/dhra/deploy/vm
-sudo cp .env.example .env && sudo chmod 600 .env && sudo mkdir -p certs
+sudo cp .env.example .env && sudo chmod 600 .env && sudo mkdir -p certs secrets
 sudo nano .env          # DHRA_DOMAIN, TLS_SETTING, DHRA_SESSION_SECRET, both GPUStack keys
 sudo docker compose up -d --build
 sudo docker compose ps
@@ -34,6 +34,37 @@ Create an account from the terminal (also works while sign-up is closed):
 ```sh
 sudo docker compose exec --user user dhra dhra user-add USERNAME
 ```
+
+## Sign-in methods
+
+Each one appears on the sign-up and log-in pages as soon as its settings in `.env` are filled in
+(`sudo docker compose up -d` applies changes). `SITE` below is the value of `DHRA_PUBLIC_URL`.
+
+| Method | What you need | Redirect address to register |
+|---|---|---|
+| Any e-mail address | an SMTP server and sender address (university relay or a mail account) | none |
+| SWITCH edu-ID (University of Bern) | register DHRA as an OpenID Connect service with SWITCH, through the university's IT; scopes `openid email profile` | `SITE/auth/switch/callback` |
+| Google | Google Cloud console: OAuth consent screen (external) and an OAuth client of type "Web application" | `SITE/auth/google/callback` |
+| Apple | a paid Apple Developer Program membership: an App ID, a Services ID with "Sign in with Apple", a key (.p8) | `SITE/auth/apple/callback` |
+
+Google and Apple require a public domain name with a valid certificate. For Apple, copy the key to
+`secrets/apple.p8`, then `sudo chown 1000 secrets/apple.p8 && sudo chmod 400 secrets/apple.p8`; also register the
+sender address with Apple if mail should reach users who hide their address.
+
+An address is stored only when the person proved it (mailed link) or the provider says it verified it. Two accounts are
+never joined automatically: someone who already has an account connects a provider on the "My account" page.
+
+## Deleting data
+
+Users delete single sources, all AI drafts, or their whole account on the "My account" page. An administrator can
+delete an account on request:
+
+```sh
+sudo docker compose exec --user user dhra dhra user-delete NAME-OR-EMAIL --yes
+```
+
+Deleted data stays in earlier backups until they rotate out (the newest 30 daily copies are kept). **After restoring
+an older backup, repeat the deletions made since it was taken.**
 
 ## Backups on the share
 
@@ -89,14 +120,15 @@ cd /opt/dhra && sudo ./deploy/vm/backup.sh && sudo git pull && cd deploy/vm && s
 Python dependencies are not pinned, so a rebuild can pull newer versions: check the site afterwards
 (`sudo docker compose logs --tail 50 dhra`).
 
-## Before opening it to many users
+## Before opening it to many users or to the internet
 
 Known gaps in the application, as of this writing:
 
-- With `DHRA_SIGNUP=open`, anyone who can reach the site can register; there is no e-mail or university login check.
-- Simultaneous sign-ups with the same user name can all succeed, leaving only the newest one usable.
-- No password change or reset, no account deletion, no deleting of uploaded sources, no administrator page.
-- No per-user storage quota, and no limit on how often a user can call the language models.
+- No per-user storage quota and no limit on how often a user can call the language models. With open sign-up on the
+  internet, strangers could fill the disk and use the university's models.
+- No administrator page (accounts are managed from the terminal) and no way to limit sign-up to certain e-mail domains.
 - Image upload fails (no OCR engine in the image); a PDF without a text layer is accepted but yields no text.
+- Not load-tested.
 
-Personal or sensitive research data needs the university's data-protection rules to be checked first.
+Opening the VM to the internet needs the university's security check. Personal or sensitive research data needs the
+university's data-protection rules to be checked first.

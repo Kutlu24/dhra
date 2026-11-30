@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros/providers.html" import buttons %}
 {% block title %}Sign up -- DHRA{% endblock %}
 {% block content %}
 <div class="card auth-card">
@@ -13,12 +14,25 @@
   <div class="warning">{{ error }}</div>
   {% endif %}
 
+  {{ buttons(sign_in_providers, t) }}
+
+  {% if email_signup %}
+  <h2>{{ t('auth.with_email') }}</h2>
+  <form method="post" action="/signup/email">
+    <p><label>{{ t('auth.email_label') }}<br><input type="email" name="email" required></label></p>
+    <button type="submit">{{ t('auth.send_link') }}</button>
+  </form>
+  {% endif %}
+
+  {% if username_signup %}
   <form method="post" action="/signup">
     <p><label>{{ t('signup.username_label') }}<br><input type="text" name="username" required autofocus></label></p>
     <p><label>{{ t('signup.password_label') }}<br><input type="password" name="password" required minlength="8"></label></p>
     <p><label>{{ t('signup.password_confirm_label') }}<br><input type="password" name="password_confirm" required minlength="8"></label></p>
     <button type="submit">{{ t('signup.submit') }}</button>
   </form>
+  {% endif %}
+  <p class="muted"><a href="/privacy">{{ t('footer.privacy') }}</a></p>
   <p class="muted">{{ t('signup.have_account') | safe }}</p>
 </div>
 {% endblock %}

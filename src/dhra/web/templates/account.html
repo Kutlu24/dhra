@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ t('account.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('account.title') }}</h1>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% if done %}<div class="card"><p>{{ done }}</p></div>{% endif %}
+
+<div class="card">
+  <p><strong>{{ user.username }}</strong>{% if user.email and user.email != user.username %} &middot; {{ user.email }}{% endif %}</p>
+  {% if providers %}
+  <h2>{{ t('account.sign_in_methods') }}</h2>
+  <ul>
+    {% for pid, label, connected in providers %}
+    <li>{{ label }}: {% if connected %}{{ t('account.connected') }}{% else %}<a href="/auth/{{ pid }}/start?link=1">{{ t('account.connect') }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+<h2>{{ t('account.sources_title') }}</h2>
+<p class="lede">{{ t('account.sources_lede') }}</p>
+<table>
+  <tr><th>{{ t('sources.col_source') }}</th><th>{{ t('account.col_added') }}</th><th>{{ t('account.col_size') }}</th><th>{{ t('account.col_claims') }}</th><th></th></tr>
+  {% for s in sources %}
+  <tr>
+    <td><a href="/item/{{ s.item_id }}">{{ s.source_id }}</a></td>
+    <td>{{ s.added }}</td>
+    <td>{{ s.kilobytes }} KB ({{ s.media_type }})</td>
+    <td>{{ s.claims }}</td>
+    <td>
+      <form method="post" action="/account/sources/{{ s.item_id }}/delete">
+        <label><input type="checkbox" name="confirm" value="yes" required> {{ t('account.confirm_delete') }}</label>
+        <button type="submit" class="secondary">{{ t('account.delete') }}</button>
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">{{ t('sources.none') }}</td></tr>
+  {% endfor %}
+</table>
+
+{% if n_drafts %}
+<div class="card">
+  <h2>{{ t('account.drafts_title', n=n_drafts) }}</h2>
+  <p>{{ t('account.drafts_lede') }}</p>
+  <form method="post" action="/account/drafts/delete">
+    <label><input type="checkbox" name="confirm" value="yes" required> {{ t('account.confirm_delete') }}</label>
+    <button type="submit" class="secondary">{{ t('account.delete_drafts') }}</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>{{ t('account.delete_title') }}</h2>
+  <p>{{ t('account.delete_lede') }}</p>
+  <form method="post" action="/account/delete">
+    <p><label>{{ t('account.type_name', name=user.username) }}<br><input type="text" name="confirm_name" required autocomplete="off"></label></p>
+    {% if user.password_hash %}
+    <p><label>{{ t('signup.password_label') }}<br><input type="password" name="password" required autocomplete="current-password"></label></p>
+    {% endif %}
+    <button type="submit">{{ t('account.delete_button') }}</button>
+  </form>
+</div>
+{% endblock %}

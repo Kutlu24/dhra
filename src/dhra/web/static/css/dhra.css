@@ -653,3 +653,5 @@ input[type=file]::file-selector-button:hover { background: color-mix(in srgb, va
 .llm-switch { margin: 0 0 1.1rem; }
 .llm-switch select { padding: .35rem .6rem; font-size: .82rem; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); }
 @media (max-width: 720px) { .llm-switch { margin: 0; } .llm-switch select { max-width: 11rem; } }
+.provider-button { display: block; text-align: center; padding: .5rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); font-weight: 600; text-decoration: none; }
+.auth-card h2 { font-size: 1.05rem; margin: 1.2rem 0 .5rem; }

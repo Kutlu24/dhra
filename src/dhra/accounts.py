@@ -17,17 +17,37 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
-from dataclasses import dataclass
+import shutil
+import threading
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from dhra.store.events import EventLog
 from dhra.ulid import new_ulid
 
-_ACCOUNT_EVENT_TYPES = frozenset({"account.created"})
+_ACCOUNT_EVENT_TYPES = frozenset(
+    {"account.created", "account.password_set", "account.identity_linked", "account.erased"}
+)
 _PBKDF2_ITERATIONS = 600_000
-_MAX_USERNAME, _MAX_PASSWORD = 64, 1024
+_MAX_USERNAME, _MAX_PASSWORD, _MAX_EMAIL = 64, 1024, 254
+# deliberately strict: no spaces, quotes, brackets or separators that could mean something in a mail header
+_EMAIL_RE = re.compile(r'^[^@\s<>"\',;:\\()\[\]]+@[^@\s<>"\',;:\\()\[\]]+\.[^@\s<>"\',;:\\()\[\].0-9]{2,}$')
+
+
+def normalise_email(raw: str) -> str | None:
+    """The form an address is stored and compared in, or None if it is not one."""
+    email = raw.strip().lower()
+    return email if len(email) <= _MAX_EMAIL and email.isprintable() and _EMAIL_RE.match(email) else None
+
+
+def check_password(password: str) -> None:
+    if len(password) < 8:
+        raise AccountsError("Password must be at least 8 characters.")
+    if len(password) > _MAX_PASSWORD:
+        raise AccountsError(f"Password must be at most {_MAX_PASSWORD} characters.")
 
 
 class AccountsError(Exception):
@@ -40,8 +60,11 @@ class AccountsError(Exception):
 class Account:
     user_id: str
     username: str
-    password_hash: str
+    password_hash: str  # "" for an account that only signs in through an external provider
     created_at: datetime
+    email: str | None = None  # only ever an address whose ownership was proven
+    identities: frozenset[tuple[str, str]] = frozenset()  # (provider, that provider's user id)
+    password_changed_at: float = 0.0  # sessions issued before this are no longer valid
 
 
 def hash_password(password: str) -> str:
@@ -73,20 +96,35 @@ class AccountStore:
         self.accounts_dir = Path(accounts_dir)
         self.events = EventLog(self.accounts_dir / "accounts.jsonl", allowed_types=_ACCOUNT_EVENT_TYPES)
         self.users_dir = self.accounts_dir / "users"
+        # "is this name still free?" and "take it" must be one step, or simultaneous sign-ups all succeed
+        self._write_lock = threading.RLock()
 
     def _fold(self) -> tuple[dict[str, Account], dict[str, Account]]:
         by_id: dict[str, Account] = {}
-        by_username: dict[str, Account] = {}
         for event in self.events.read_all():
-            account = Account(
-                user_id=event["user_id"],
-                username=event["username"],
-                password_hash=event["password_hash"],
-                created_at=datetime.fromisoformat(event["created_at"]),
-            )
-            by_id[account.user_id] = account
-            by_username[account.username.lower()] = account
-        return by_id, by_username
+            kind, user_id = event["type"], event["user_id"]
+            if kind == "account.created":
+                identity = event.get("identity")
+                by_id[user_id] = Account(
+                    user_id=user_id,
+                    username=event["username"],
+                    password_hash=event["password_hash"],
+                    created_at=datetime.fromisoformat(event["created_at"]),
+                    email=event.get("email"),
+                    identities=frozenset({tuple(identity)}) if identity else frozenset(),
+                )
+            elif kind == "account.erased":
+                by_id.pop(user_id, None)
+            elif user_id in by_id:
+                account = by_id[user_id]
+                if kind == "account.password_set":
+                    by_id[user_id] = replace(
+                        account, password_hash=event["password_hash"],
+                        password_changed_at=datetime.fromisoformat(event["ts"]).timestamp(),
+                    )
+                elif kind == "account.identity_linked":
+                    by_id[user_id] = replace(account, identities=account.identities | {(event["provider"], event["subject"])})
+        return by_id, {a.username.lower(): a for a in by_id.values()}
 
     def get_by_username(self, username: str) -> Account | None:
         _by_id, by_username = self._fold()
@@ -96,41 +134,126 @@ class AccountStore:
         by_id, _by_username = self._fold()
         return by_id.get(user_id)
 
+    def get_by_email(self, email: str) -> Account | None:
+        wanted = normalise_email(email)
+        if wanted is None:
+            return None
+        return next((a for a in self._fold()[0].values() if a.email == wanted), None)
+
+    def get_by_identity(self, provider: str, subject: str) -> Account | None:
+        return next((a for a in self._fold()[0].values() if (provider, subject) in a.identities), None)
+
     def user_store_path(self, user_id: str) -> Path:
         return self.users_dir / user_id / "store"
 
-    def create_account(self, username: str, password: str) -> Account:
-        username = username.strip()
-        if not username:
-            raise AccountsError("Username is required.")
-        if len(username) > _MAX_USERNAME or not username.isprintable():
-            raise AccountsError(f"Username must be at most {_MAX_USERNAME} visible characters.")
-        if len(password) < 8:
-            raise AccountsError("Password must be at least 8 characters.")
-        if len(password) > _MAX_PASSWORD:
-            raise AccountsError(f"Password must be at most {_MAX_PASSWORD} characters.")
-        if self.get_by_username(username) is not None:
-            raise AccountsError("That username is already taken.")
-
+    def _create(self, username: str, password_hash: str, *, email: str | None = None,
+                identity: tuple[str, str] | None = None) -> Account:
         user_id = new_ulid()
         created_at = datetime.now(timezone.utc)
         self.events.append(
             "account.created",
             user_id=user_id,
             username=username,
-            password_hash=hash_password(password),
+            password_hash=password_hash,
             created_at=created_at.isoformat(),
+            email=email,
+            identity=list(identity) if identity else None,
         )
         self.user_store_path(user_id).mkdir(parents=True, exist_ok=True)
-        return Account(user_id=user_id, username=username, password_hash="", created_at=created_at)
+        return Account(user_id=user_id, username=username, password_hash="", created_at=created_at, email=email,
+                       identities=frozenset({identity}) if identity else frozenset())
 
-    def authenticate(self, username: str, password: str) -> Account:
-        account = self.get_by_username(username)
+    def create_account(self, username: str, password: str) -> Account:
+        """An account known by a freely chosen user name."""
+        username = username.strip()
+        if not username:
+            raise AccountsError("Username is required.")
+        if len(username) > _MAX_USERNAME or not username.isprintable():
+            raise AccountsError(f"Username must be at most {_MAX_USERNAME} visible characters.")
+        check_password(password)
+        password_hash = hash_password(password)
+        with self._write_lock:
+            if self.get_by_username(username) is not None:
+                raise AccountsError("That username is already taken.")
+            return self._create(username, password_hash)
+
+    def _free_username(self, wanted: str) -> str:
+        name = wanted
+        while self.get_by_username(name) is not None:
+            name = f"{wanted}-{secrets.token_hex(2)}"
+        return name
+
+    def create_email_account(self, email: str, password: str) -> Account:
+        """Only call after the person proved they receive mail at `email`."""
+        address = normalise_email(email)
+        if address is None:
+            raise AccountsError("That is not a valid email address.")
+        check_password(password)
+        password_hash = hash_password(password)
+        with self._write_lock:
+            if self.get_by_email(address) is not None:
+                raise AccountsError("An account for this address already exists.")
+            return self._create(self._free_username(address), password_hash, email=address)
+
+    def create_external_account(self, provider: str, subject: str, email: str | None) -> Account:
+        """`email` must be one the provider says it verified, else None."""
+        address = normalise_email(email) if email else None
+        with self._write_lock:
+            existing = self.get_by_identity(provider, subject)
+            if existing is not None:
+                return existing
+            if address is not None and self.get_by_email(address) is not None:
+                # never joined automatically: the owner signs in the old way and connects the provider themselves
+                raise AccountsError("An account for this address already exists.")
+            wanted = address or f"{provider}-{secrets.token_hex(4)}"
+            return self._create(self._free_username(wanted), "", email=address, identity=(provider, subject))
+
+    def link_identity(self, user_id: str, provider: str, subject: str) -> None:
+        with self._write_lock:
+            owner = self.get_by_identity(provider, subject)
+            if owner is not None and owner.user_id != user_id:
+                raise AccountsError("That sign-in is already connected to another account.")
+            if self.get_by_id(user_id) is None:
+                raise AccountsError("No such account.")
+            if owner is None:
+                self.events.append("account.identity_linked", user_id=user_id, provider=provider, subject=subject)
+
+    def set_password(self, user_id: str, password: str) -> None:
+        check_password(password)
+        password_hash = hash_password(password)
+        with self._write_lock:
+            if self.get_by_id(user_id) is None:
+                raise AccountsError("No such account.")
+            self.events.append("account.password_set", user_id=user_id, password_hash=password_hash)
+
+    def erase(self, user_id: str) -> bool:
+        """Deletes the account and everything in its workspace for good: the
+        registry entries (name, address, password hash, sign-in links) and
+        the whole store directory. Only a record that an id was erased
+        stays. False if there is no such account."""
+        with self._write_lock:
+            if self.get_by_id(user_id) is None:
+                return False
+            # the files first: if this fails, the account still exists and deleting can be tried again
+            directory = self.users_dir / user_id
+            if directory.exists():
+                shutil.rmtree(directory)
+            self.events.erase(
+                lambda events: {e["seq"] for e in events if e["user_id"] == user_id}, "account.erased", user_id=user_id
+            )
+            if directory.exists():  # a request that was already running may have recreated it in between
+                shutil.rmtree(directory, ignore_errors=True)
+            return True
+
+    def authenticate(self, login: str, password: str) -> Account:
+        """`login` is an email address or a user name."""
+        account = self.get_by_email(login) or self.get_by_username(login)
         if len(password) > _MAX_PASSWORD:
             password, account = "", None
-        # An unknown username costs the same hashing work as a wrong password: the answer time must not tell which
-        # usernames exist.
-        ok = verify_password(password, account.password_hash if account is not None else _DUMMY_HASH)
-        if account is None or not ok:
+        usable = account is not None and bool(account.password_hash)
+        # An unknown name costs the same hashing work as a wrong password: the answer time must not tell which
+        # accounts exist.
+        ok = verify_password(password, account.password_hash if usable else _DUMMY_HASH)
+        if not usable or not ok:
             raise AccountsError("Incorrect username or password.")
         return account

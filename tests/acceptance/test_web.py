@@ -130,9 +130,16 @@ def test_exclusions_grouped_by_reason_with_one_click_restore(repo, client):
 def test_no_delete_route_exists_anywhere(repo, client):
     """Section 15 anti-requirement: no 'clean up corpus' action that
     deletes anything. Checked structurally against the live route table,
-    not just by convention."""
+    not just by convention. Without accounts there is nobody whose data
+    could be erased, so no delete route exists at all."""
     paths = {route.path for route in client.app.routes}
     assert not any("delete" in p.lower() for p in paths)
+
+
+def test_the_only_delete_routes_are_a_persons_own_erasure(repo, tmp_path):
+    app = build_app(repo, accounts_dir=tmp_path / "accounts")
+    paths = {route.path for route in app.routes if "delete" in getattr(route, "path", "").lower()}
+    assert paths == {"/account/delete", "/account/sources/{item_id}/delete", "/account/drafts/delete"}
 
 
 def test_trace_level2_only_shows_discretionary_decisions(repo, client):

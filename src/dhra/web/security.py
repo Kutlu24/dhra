@@ -33,7 +33,10 @@ from fastapi.exceptions import HTTPException
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _PUBLIC_PATHS = frozenset({"/login", "/logout", "/signup", "/robots.txt", "/privacy", "/terms"})
-_PUBLIC_PREFIXES = ("/static/", "/lang/")
+_PUBLIC_PREFIXES = ("/static/", "/lang/", "/signup/", "/password/", "/auth/")
+# Apple answers a sign-in with a POST from its own site. That one path accepts it; the handler requires the signed
+# state cookie set when this browser started the sign-in.
+_CROSS_SITE_POSTS = {"/auth/apple/callback": "https://appleid.apple.com"}
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -309,7 +312,8 @@ class SecurityMiddleware:
         is_ws = scope["type"] == "websocket"
         method = scope.get("method", "GET")
 
-        if (is_ws or method not in _SAFE_METHODS) and not self._origin_ok(headers):
+        expected_cross_site = method == "POST" and path in _CROSS_SITE_POSTS and headers.get("origin") == _CROSS_SITE_POSTS[path]
+        if (is_ws or method not in _SAFE_METHODS) and not expected_cross_site and not self._origin_ok(headers):
             await self._deny(scope, send, 403, "Cross-origin request refused.")
             return
 

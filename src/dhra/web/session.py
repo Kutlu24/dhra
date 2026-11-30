@@ -56,3 +56,9 @@ def session_from_cookie(serializer: URLSafeTimedSerializer, cookie_value: str | 
         return None
     sid = data.get("sid")
     return user_id, sid if isinstance(sid, str) else f"ts{int(issued.timestamp())}"
+
+
+def session_issued_at(serializer: URLSafeTimedSerializer, cookie_value: str) -> float:
+    """When a cookie that already passed `session_from_cookie` was signed."""
+    _data, issued = serializer.loads(cookie_value, max_age=SESSION_MAX_AGE, return_timestamp=True)
+    return issued.timestamp()

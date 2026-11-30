@@ -24,7 +24,8 @@ class BlobStore:
         if path.exists():
             # Content-addressed: identical bytes already stored, this is not a mutation.
             return sha256
-        path.parent.mkdir(parents=True, exist_ok=True)
+        # no parents=True: if the whole store was deleted (account erased), a late write must fail, not recreate it
+        path.parent.mkdir(exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_bytes(data)
         tmp.rename(path)  # atomic on same filesystem
@@ -37,6 +38,12 @@ class BlobStore:
         if actual != sha256:
             raise ValueError(f"Blob corruption: {sha256} resolved to bytes hashing to {actual}")
         return data
+
+    def delete(self, sha256: str) -> None:
+        """Only for erasure (dhra.erasure), once nothing refers to the blob."""
+        path = self._path_for(sha256)
+        path.unlink(missing_ok=True)
+        path.with_suffix(".tmp").unlink(missing_ok=True)
 
     def exists(self, sha256: str) -> bool:
         return self._path_for(sha256).exists()

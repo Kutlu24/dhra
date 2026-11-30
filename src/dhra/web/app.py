@@ -18,8 +18,10 @@ described:
   - The bias report is part of the *same* template render as the
     aggregate buckets (`AggregateResponse.bias_report` is not optional),
     so there is no route that can return buckets without it.
-  - No delete routes exist anywhere in this module -- only
-    exclude/restore (reversible) and approve/deny (logged either way).
+  - Research decisions are never destructive: exclude/restore
+    (reversible) and approve/deny (logged either way). The only delete
+    routes are a signed-in person erasing their own data from their own
+    store (a source, the drafts, the whole account) -- see dhra.erasure.
 
 v2 nav (RESEARCH / SOURCES / AUDIT / TEACHING, see base.html) replaced a
 flat 10-link list -- `/` is now a dashboard (was the search screen;
@@ -38,6 +40,7 @@ corpus, unchanged); a valid session -> that account's own, isolated
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import time
 from pathlib import Path
@@ -81,9 +84,19 @@ from dhra.repo import DHRARepo
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
+from dhra.web.auth_routes import AuthContext, public_url_from_env_value, register_auth_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
+from dhra.web.mailer import Mailer
+from dhra.web.oidc import OIDCClient, Provider, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
-from dhra.web.session import SESSION_COOKIE, SESSION_MAX_AGE, make_serializer, session_cookie_value, session_from_cookie
+from dhra.web.session import (
+    SESSION_COOKIE,
+    SESSION_MAX_AGE,
+    make_serializer,
+    session_cookie_value,
+    session_from_cookie,
+    session_issued_at,
+)
 from dhra.trace import audit_narrative, trace_decisions, trace_raw, trace_summary
 from dhra.websearch import WebSearchClient, WebSearchConfig, WebSearchError
 
@@ -150,8 +163,26 @@ def build_app(
     accounts_dir: Path | None = None,
     session_secret: str | None = None,
     security: SecurityConfig | None = None,
+    public_url: str | None = None,
+    mailer: Mailer | None = None,
+    sign_in_providers: dict[str, Provider] | None = None,
+    oidc_client: OIDCClient | None = None,
 ) -> FastAPI:
     security = security or SecurityConfig.from_env()
+    mailer = mailer if mailer is not None else Mailer.from_env()
+    sign_in_providers = sign_in_providers if sign_in_providers is not None else providers_from_env()
+    public_url = public_url or os.environ.get("DHRA_PUBLIC_URL", "").strip() or None
+    if accounts_dir is None:
+        mailer, sign_in_providers = None, {}
+    if mailer is not None or sign_in_providers:
+        if public_url is None:
+            raise ValueError("E-mail and external sign-in need DHRA_PUBLIC_URL (the site's address).")
+        if not session_secret:
+            raise ValueError("E-mail and external sign-in need a fixed DHRA_SESSION_SECRET.")
+    if public_url is not None:
+        public_url = public_url_from_env_value(public_url)
+    # Free user names (no proof of who someone is) stay the default only while nothing better is configured.
+    username_signup = not (mailer or sign_in_providers) or os.environ.get("DHRA_SIGNUP_USERNAME", "").strip() == "1"
     if security.require_auth and accounts_dir is None:
         raise ValueError("DHRA_REQUIRE_AUTH needs accounts enabled (set --accounts-dir / DHRA_ACCOUNTS_DIR).")
     if security.require_auth and not session_secret:
@@ -242,7 +273,10 @@ def build_app(
         session = session_from_cookie(_serializer, value)
         if session is None or _revoked.get(session, 0) > time.time():
             return None
-        return account_store.get_by_id(session[0])
+        account = account_store.get_by_id(session[0])
+        if account is not None and session_issued_at(_serializer, value) < int(account.password_changed_at):
+            return None  # signed in before the password was changed
+        return account
 
     def _current_user(request: Request) -> Account | None:
         return _user_from_cookie(request.cookies.get(SESSION_COOKIE))
@@ -265,8 +299,9 @@ def build_app(
         construction is cheap -- two mkdirs and a touch -- but there's no
         reason to repeat it every request)."""
         account = _current_user(request)
-        if account is None:
-            return repo
+        return repo if account is None else _repo_of(account)
+
+    def _repo_of(account: Account) -> DHRARepo:
         if account.user_id not in _user_repos:
             _user_repos[account.user_id] = DHRARepo(account_store.user_store_path(account.user_id))  # type: ignore[union-attr]
         return _user_repos[account.user_id]
@@ -316,6 +351,9 @@ def build_app(
             "t": lambda key, **kw: translate(lang, key, **kw),
             "current_user": _current_user(request),
             "accounts_enabled": account_store is not None,
+            "sign_in_providers": [] if account_store is None else [(p.id, p.label) for p in sign_in_providers.values()],
+            "email_signup": mailer is not None,
+            "username_signup": username_signup,
             "llm_profiles": [(p.id, p.label) for p in _llm_profiles()],
             "llm_selected": (_selected_profile(request).id if _selected_profile(request) else ""),
             "htr_models": usable(_model_registry(), "htr"),
@@ -375,12 +413,16 @@ def build_app(
     ) -> HTMLResponse | RedirectResponse:
         store = _require_accounts()
         _require_signup_open()
+        if not username_signup:
+            raise HTTPException(status_code=403, detail="Sign up with an e-mail address or an external account.")
         ip_key = _client_ip(request)
         if _signup_limiter.blocked(ip_key):
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="Too many sign-up attempts. Please try again later."), status_code=429, headers={"Retry-After": str(_signup_limiter.retry_after(ip_key))})
         _signup_limiter.record(ip_key)
         if password != password_confirm:
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="Passwords don't match."))
+        if "@" in username:  # an address belongs to whoever can prove they read its mail
+            return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="A user name cannot contain @."))
         try:
             account = store.create_account(username, password)
         except AccountsError as exc:
@@ -422,6 +464,20 @@ def build_app(
             _revoked[session] = now + SESSION_MAX_AGE
         resp.delete_cookie(SESSION_COOKIE, secure=_cookie_secure(request), httponly=True, samesite="lax")
         return resp
+
+    if account_store is not None:
+        register_auth_routes(app, AuthContext(
+            store=account_store, secret=session_secret or secrets.token_urlsafe(32), templates=templates, ctx=_ctx,
+            current_user=_current_user,
+            signed_in_at=lambda r: session_issued_at(_serializer, r.cookies[SESSION_COOKIE]),
+            start_session=_set_session_cookie,
+            lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
+            client_ip=_client_ip, cookie_secure=_cookie_secure,
+            user_repo=lambda account: _repo_of(account),
+            forget_user=lambda user_id: _user_repos.pop(user_id, None),
+            signup_closed=security.signup_closed, public_url=public_url, mailer=mailer,
+            providers=sign_in_providers, oidc=oidc_client or OIDCClient(),
+        ))
 
     # --- Dashboard (was the empty state of search.html; search itself is
     # now /evidence -- see doc review: the homepage should read as a

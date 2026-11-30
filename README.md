@@ -538,6 +538,13 @@ minute and the other configured backends take over, **including external ones**
 keys empty. Reading translations aloud still uses Microsoft's online `edge-tts`
 service.
 
+## Signing in, and deleting data
+
+With accounts enabled, people can sign up with a proven e-mail address (SMTP settings), or through SWITCH edu-ID,
+Google or Apple (`dhra.web.oidc`); settings are listed in [deploy/vm/README.md](deploy/vm/README.md). The corpus is
+otherwise append-only, with one exception (`dhra.erasure`): a signed-in person can delete their own sources, drafts or
+whole account, which removes the content from the event log and from disk.
+
 ## Selectable language models
 
 Besides GLM (`DHRA_GLM_BASE_URL` / `_API_KEY` / `_MODEL`, shown as the

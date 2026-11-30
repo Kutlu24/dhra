@@ -119,6 +119,8 @@
     {% if current_user %}
       <span>{{ t('auth.signed_in_as', username=current_user.username) }}</span>
       <span class="sep">&middot;</span>
+      <a href="/account">{{ t('account.title') }}</a>
+      <span class="sep">&middot;</span>
       <form method="post" action="/logout" class="inline"><button type="submit">{{ t('auth.log_out') }}</button></form>
     {% else %}
       <a href="/login">{{ t('auth.log_in') }}</a>

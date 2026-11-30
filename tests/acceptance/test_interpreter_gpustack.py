@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import httpx
 import pytest
 from openai import APIConnectionError
 
@@ -74,7 +73,7 @@ def test_gpustack_speech_mode_never_sends_audio_to_groq(calls, monkeypatch):
 
 def test_unreachable_gateway_is_skipped_for_a_while(monkeypatch):
     def unreachable(client):
-        raise APIConnectionError(request=httpx.Request("POST", "https://gpu.example/v1"))
+        raise APIConnectionError(request=None)
 
     assert gpustack.available()
     with pytest.raises(APIConnectionError):

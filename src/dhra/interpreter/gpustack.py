@@ -13,8 +13,9 @@ import time
 from collections.abc import Callable
 from typing import TypeVar
 
-import httpx
-from openai import APIConnectionError, OpenAI
+# openai.Timeout, not `import httpx`: which HTTP library the openai package
+# brings along differs between its versions.
+from openai import APIConnectionError, OpenAI, Timeout
 
 from .config import settings
 
@@ -39,7 +40,7 @@ def call(request: Callable[[OpenAI], _T], *, timeout: float) -> _T:
     client = OpenAI(
         api_key=settings.gpustack_api_key,
         base_url=settings.gpustack_base_url,
-        timeout=httpx.Timeout(timeout, connect=CONNECT_TIMEOUT),
+        timeout=Timeout(timeout, connect=CONNECT_TIMEOUT),
         max_retries=0,
     )
     try:

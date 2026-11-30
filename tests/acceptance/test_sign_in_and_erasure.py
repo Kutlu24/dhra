@@ -4,6 +4,7 @@ real RS256/ES256 tokens so the verification is exercised."""
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import threading
@@ -106,13 +107,23 @@ def sign_up(app, mailer, email="anna@example.org", password="password-123"):
     return c
 
 
-def external(app, idp, provider="google", client=None, link=False):
+def external(app, idp, provider="google", client=None):
     c = client or browser(app)
-    start = c.get(f"/auth/{provider}/start" + ("?link=1" if link else ""))
+    start = c.get(f"/auth/{provider}/start")
     assert start.status_code == 303, start.text
     q = parse_qs(urlsplit(start.headers["location"]).query)
     idp.nonce = q["nonce"][0]
     return c, c.get(f"/auth/{provider}/callback", params={"code": "c", "state": q["state"][0]}), q
+
+
+def connect(client, idp, provider="google", password="password-123"):
+    """Asks to connect a provider; returns what the provider would send back."""
+    r = client.post(f"/account/connect/{provider}", data={"password": password})
+    assert r.status_code == 200, r.text
+    url = html.unescape(re.search(r'class="provider-button" href="([^"]+)"', r.text).group(1))
+    q = parse_qs(urlsplit(url).query)
+    idp.nonce = q["nonce"][0]
+    return {"code": "c", "state": q["state"][0]}, r
 
 
 # --- e-mail ----------------------------------------------------------------
@@ -256,8 +267,12 @@ def test_existing_address_is_never_joined_silently_but_can_be_connected(tmp_path
     mine = sign_up(app, mailer, "eva@unibe.ch")
     stranger, r, _ = external(app, idp)
     assert r.status_code == 409 and stranger.get("/account").status_code == 303
-    _, linked, _ = external(app, idp, client=mine, link=True)
-    assert linked.status_code == 303 and linked.headers["location"] == "/account"
+    answer, _ = connect(mine, idp)
+    linked = mine.get("/auth/google/callback", params=answer)
+    assert linked.status_code == 303 and linked.headers["location"] == "/account?done=connected"
+    assert "dhra_session=" not in linked.headers.get("set-cookie", "")  # connecting is not signing in
+    to, _subject, body = mailer.sent[-1]
+    assert to == "eva@unibe.ch" and "Google" in body
     again, r, _ = external(app, idp)
     assert r.status_code == 303 and "eva@unibe.ch" in again.get("/account").text
 
@@ -314,7 +329,9 @@ def test_apple_form_post_is_accepted_only_from_apple(tmp_path, monkeypatch):
     form = {"code": "c", "state": q["state"][0]}
     assert c.post("/auth/apple/callback", data=form, headers={"Origin": "https://evil.example"}).status_code == 403
     assert c.post("/signup/email", data={"email": "a@b.ch"}, headers={"Origin": "https://appleid.apple.com"}).status_code == 403
-    assert c.post("/auth/apple/callback", data=form, headers={"Origin": "https://appleid.apple.com"}).status_code == 303
+    forwarded = c.post("/auth/apple/callback", data=form, headers={"Origin": "https://appleid.apple.com"})
+    assert forwarded.status_code == 303 and forwarded.headers["location"].startswith("/auth/apple/callback?code=")
+    assert c.get(forwarded.headers["location"]).status_code == 303
     assert c.get("/account").status_code == 200
 
 
@@ -431,13 +448,116 @@ def test_late_writes_cannot_bring_a_deleted_store_back(tmp_path):
 def test_connecting_needs_the_same_signed_in_person(tmp_path):
     app, mailer, idp = make_app(tmp_path)
     anna = sign_up(app, mailer, "anna@example.org")
-    start = anna.get("/auth/google/start?link=1")
-    assert start.headers["set-cookie"].startswith("__Host-dhra_oidc=")
-    q = parse_qs(urlsplit(start.headers["location"]).query)
-    idp.nonce = q["nonce"][0]
+    answer, started = connect(anna, idp)
+    assert started.headers["set-cookie"].startswith("__Host-dhra_oidc=")
     anna.cookies.delete("dhra_session")  # someone logged out before the provider answered
-    assert anna.get("/auth/google/callback", params={"code": "c", "state": q["state"][0]}).status_code == 400
+    assert anna.get("/auth/google/callback", params=answer).status_code == 400
     assert AccountStore(tmp_path / "accounts").get_by_identity("google", "p-1") is None
+
+
+def test_connecting_asks_for_the_password_again(tmp_path):
+    app, mailer, idp = make_app(tmp_path)
+    anna = sign_up(app, mailer, "anna@example.org")
+    for password in ("", "wrong-password"):
+        r = anna.post("/account/connect/google", data={"password": password})
+        assert r.status_code == 400 and "set-cookie" not in r.headers and "provider-button" not in r.text
+    # the plain sign-in address cannot be turned into a connecting one
+    r = anna.get("/auth/google/start?link=1")
+    q = parse_qs(urlsplit(r.headers["location"]).query)
+    idp.nonce, idp.claims = q["nonce"][0], {"sub": "intruder"}
+    anna.get("/auth/google/callback", params={"code": "c", "state": q["state"][0]})
+    store = AccountStore(tmp_path / "accounts")
+    assert not store.get_by_email("anna@example.org").identities
+    assert browser(app).post("/account/connect/google", data={"password": "password-123"}).status_code == 401
+
+
+def test_account_without_password_connects_only_after_a_recent_sign_in(tmp_path, monkeypatch):
+    app, _, idp = make_app(tmp_path, provider_ids=("google", "switch"))
+    c, _, _ = external(app, idp)
+    from dhra.web import auth_routes
+
+    real = time.time
+    monkeypatch.setattr(auth_routes.time, "time", lambda: real() + 3600)
+    assert c.post("/account/connect/switch").status_code == 400
+    monkeypatch.undo()
+    assert c.post("/account/connect/switch").status_code == 200
+
+
+def apple_returns(app, answer, cookies):
+    """Apple's POST (flow cookie only), then the GET it is forwarded to with
+    whatever cookies the browser holds."""
+    cross_site = browser(app)
+    cross_site.cookies.set("__Host-dhra_oidc", cookies["__Host-dhra_oidc"])
+    forwarded = cross_site.post("/auth/apple/callback", data=answer, headers={"Origin": "https://appleid.apple.com"})
+    assert forwarded.status_code == 303
+    top_level = browser(app)
+    for name, value in cookies.items():
+        top_level.cookies.set(name, value)
+    return top_level.get(forwarded.headers["location"])
+
+
+@pytest.mark.parametrize("ending", ["logout", "password-change"])
+def test_a_session_that_ended_cannot_finish_connecting_even_through_apple(tmp_path, ending):
+    app, mailer, idp = make_app(tmp_path, provider_ids=("apple",))
+    anna = sign_up(app, mailer, "anna@example.org")
+    answer, _ = connect(anna, idp, "apple")
+    kept = dict(anna.cookies)  # copied before the session ends
+    if ending == "logout":
+        assert "__Host-dhra_oidc" in anna.post("/logout").headers.get("set-cookie", "")  # logout drops the flow
+    else:
+        time.sleep(1.1)
+        store = AccountStore(tmp_path / "accounts")
+        store.set_password(store.get_by_email("anna@example.org").user_id, "another-password")
+    assert apple_returns(app, answer, kept).status_code == 400
+    assert not AccountStore(tmp_path / "accounts").get_by_email("anna@example.org").identities
+
+
+def test_connecting_through_apple_needs_the_session_that_asked(tmp_path):
+    app, mailer, idp = make_app(tmp_path, provider_ids=("apple",))
+    anna = sign_up(app, mailer, "anna@example.org")
+    answer, _ = connect(anna, idp, "apple")
+    flow_only = {"__Host-dhra_oidc": anna.cookies.get("__Host-dhra_oidc")}
+    ben = sign_up(app, mailer, "ben@example.org")
+    assert apple_returns(app, answer, flow_only).status_code == 400
+    assert apple_returns(app, answer, {**flow_only, "dhra_session": ben.cookies.get("dhra_session")}).status_code == 400
+    r = apple_returns(app, answer, dict(anna.cookies))
+    assert r.status_code == 303 and "dhra_session=" not in r.headers.get("set-cookie", "")
+    assert AccountStore(tmp_path / "accounts").get_by_email("anna@example.org").identities
+
+
+def test_a_connected_sign_in_can_be_removed_and_its_sessions_end(tmp_path):
+    app, mailer, idp = make_app(tmp_path)
+    anna = sign_up(app, mailer, "eva@unibe.ch")
+    answer, _ = connect(anna, idp)
+    anna.get("/auth/google/callback", params=answer)
+    other, r, _ = external(app, idp)
+    assert r.status_code == 303 and other.get("/account").status_code == 200
+    assert anna.post("/account/disconnect/google", data={"password": "wrong"}).status_code == 400
+    time.sleep(1.1)
+    r = anna.post("/account/disconnect/google", data={"password": "password-123"})
+    assert r.status_code == 303 and anna.get("/account").status_code == 200
+    assert other.get("/account").status_code == 303
+    assert external(app, idp)[1].status_code == 409  # no longer a way in
+
+
+def test_the_only_way_into_an_account_cannot_be_removed(tmp_path):
+    app, _, idp = make_app(tmp_path, mail=False)
+    c, _, _ = external(app, idp)
+    assert c.post("/account/disconnect/google").status_code == 400
+    assert c.get("/account").status_code == 200
+
+
+def test_login_reads_the_registry_once_and_limits_per_account(tmp_path, monkeypatch):
+    store = AccountStore(tmp_path)
+    store.create_email_account("anna@example.org", "password-123")
+    reads = []
+    real = store._fold
+    monkeypatch.setattr(store, "_fold", lambda: reads.append(1) or real())
+    for login in ("anna@example.org", "nobody@example.org", "nobody"):
+        reads.clear()
+        with pytest.raises(AccountsError):
+            store.authenticate(login, "wrong-password")
+        assert len(reads) == 1, login
 
 
 def test_access_log_hides_links_and_codes():

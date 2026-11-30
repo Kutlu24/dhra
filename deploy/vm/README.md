@@ -52,7 +52,8 @@ Google and Apple require a public domain name with a valid certificate. For Appl
 sender address with Apple if mail should reach users who hide their address.
 
 An address is stored only when the person proved it (mailed link) or the provider says it verified it. Two accounts are
-never joined automatically: someone who already has an account connects a provider on the "My account" page.
+never joined automatically: someone who already has an account connects a provider on the "My account" page (which asks for
+the password again, and mails a notice). A connected provider can be removed there; that signs out all other devices.
 
 ## Deleting data
 

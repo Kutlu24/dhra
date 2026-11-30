@@ -84,7 +84,7 @@ from dhra.repo import DHRARepo
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
-from dhra.web.auth_routes import AuthContext, public_url_from_env_value, register_auth_routes
+from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
 from dhra.web.mailer import Mailer
 from dhra.web.oidc import OIDCClient, Provider, providers_from_env
@@ -271,11 +271,16 @@ def build_app(
         if account_store is None or _serializer is None or not value:
             return None
         session = session_from_cookie(_serializer, value)
-        if session is None or _revoked.get(session, 0) > time.time():
+        if session is None:
             return None
-        account = account_store.get_by_id(session[0])
-        if account is not None and session_issued_at(_serializer, value) < int(account.password_changed_at):
-            return None  # signed in before the password was changed
+        return _session_account(*session, session_issued_at(_serializer, value))
+
+    def _session_account(user_id: str, sid: str, issued: float) -> Account | None:
+        if account_store is None or _revoked.get((user_id, sid), 0) > time.time():
+            return None
+        account = account_store.get_by_id(user_id)
+        if account is not None and issued < int(account.sessions_valid_from):
+            return None  # signed in before the password was changed or a sign-in method removed
         return account
 
     def _current_user(request: Request) -> Account | None:
@@ -437,7 +442,10 @@ def build_app(
     @app.post("/login", response_model=None)
     def login_submit(request: Request, username: str = Form(...), password: str = Form(...)) -> HTMLResponse | RedirectResponse:
         store = _require_accounts()
-        user_key, ip_key = f"user:{username.strip().lower()}", f"ip:{_client_ip(request)}"
+        # counted per account, however it was typed (address or user name)
+        found = store.find_login(username)
+        user_key = f"user:{found.user_id}" if found is not None else f"name:{username.strip().lower()}"
+        ip_key = f"ip:{_client_ip(request)}"
         if _login_limiter_user.blocked(user_key) or _login_limiter_ip.blocked(ip_key):
             wait = max(_login_limiter_user.retry_after(user_key), _login_limiter_ip.retry_after(ip_key))
             return templates.TemplateResponse(
@@ -463,6 +471,7 @@ def build_app(
                 del _revoked[k]
             _revoked[session] = now + SESSION_MAX_AGE
         resp.delete_cookie(SESSION_COOKIE, secure=_cookie_secure(request), httponly=True, samesite="lax")
+        forget_sign_in_flow(resp)
         return resp
 
     if account_store is not None:
@@ -470,6 +479,8 @@ def build_app(
             store=account_store, secret=session_secret or secrets.token_urlsafe(32), templates=templates, ctx=_ctx,
             current_user=_current_user,
             signed_in_at=lambda r: session_issued_at(_serializer, r.cookies[SESSION_COOKIE]),
+            session_id=lambda r: session_from_cookie(_serializer, r.cookies[SESSION_COOKIE])[1],
+            session_alive=_session_account,
             start_session=_set_session_cookie,
             lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
             client_ip=_client_ip, cookie_secure=_cookie_secure,

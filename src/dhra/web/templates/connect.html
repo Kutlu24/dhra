@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ t('account.title') }} -- DHRA{% endblock %}
+{% block content %}
+<div class="card auth-card">
+  <p><a class="provider-button" href="{{ url }}">{{ t('account.continue_to', provider=provider) }}</a></p>
+  <p class="muted"><a href="/account">{{ t('account.title') }}</a></p>
+</div>
+{% endblock %}

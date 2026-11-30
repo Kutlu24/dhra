@@ -29,7 +29,7 @@ from dhra.store.events import EventLog
 from dhra.ulid import new_ulid
 
 _ACCOUNT_EVENT_TYPES = frozenset(
-    {"account.created", "account.password_set", "account.identity_linked", "account.erased"}
+    {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased"}
 )
 _PBKDF2_ITERATIONS = 600_000
 _MAX_USERNAME, _MAX_PASSWORD, _MAX_EMAIL = 64, 1024, 254
@@ -64,7 +64,7 @@ class Account:
     created_at: datetime
     email: str | None = None  # only ever an address whose ownership was proven
     identities: frozenset[tuple[str, str]] = frozenset()  # (provider, that provider's user id)
-    password_changed_at: float = 0.0  # sessions issued before this are no longer valid
+    sessions_valid_from: float = 0.0  # sessions issued before this are no longer valid
 
 
 def hash_password(password: str) -> str:
@@ -120,10 +120,16 @@ class AccountStore:
                 if kind == "account.password_set":
                     by_id[user_id] = replace(
                         account, password_hash=event["password_hash"],
-                        password_changed_at=datetime.fromisoformat(event["ts"]).timestamp(),
+                        sessions_valid_from=datetime.fromisoformat(event["ts"]).timestamp(),
                     )
                 elif kind == "account.identity_linked":
                     by_id[user_id] = replace(account, identities=account.identities | {(event["provider"], event["subject"])})
+                elif kind == "account.identity_unlinked":
+                    # whoever signed in through the removed method must not stay signed in
+                    by_id[user_id] = replace(
+                        account, identities=frozenset(i for i in account.identities if i[0] != event["provider"]),
+                        sessions_valid_from=datetime.fromisoformat(event["ts"]).timestamp(),
+                    )
         return by_id, {a.username.lower(): a for a in by_id.values()}
 
     def get_by_username(self, username: str) -> Account | None:
@@ -218,6 +224,18 @@ class AccountStore:
             if owner is None:
                 self.events.append("account.identity_linked", user_id=user_id, provider=provider, subject=subject)
 
+    def unlink_provider(self, user_id: str, provider: str, *, can_mail_reset_link: bool) -> None:
+        """Disconnects every sign-in of one provider and ends all sessions.
+        Refused if the account would be left with no way in."""
+        with self._write_lock:
+            account = self.get_by_id(user_id)
+            if account is None or not any(i[0] == provider for i in account.identities):
+                raise AccountsError("That sign-in is not connected.")
+            others = any(i[0] != provider for i in account.identities)
+            if not (account.password_hash or others or (account.email and can_mail_reset_link)):
+                raise AccountsError("This is the only way into your account; connect another one first.")
+            self.events.append("account.identity_unlinked", user_id=user_id, provider=provider)
+
     def set_password(self, user_id: str, password: str) -> None:
         check_password(password)
         password_hash = hash_password(password)
@@ -245,9 +263,18 @@ class AccountStore:
                 shutil.rmtree(directory, ignore_errors=True)
             return True
 
+    def find_login(self, login: str) -> Account | None:
+        """The account behind an email address or user name. Reads the
+        registry exactly once whatever the answer, so the time taken does not
+        tell whether an account exists."""
+        by_id, by_username = self._fold()
+        address = normalise_email(login)
+        by_address = next((a for a in by_id.values() if address is not None and a.email == address), None)
+        return by_address or by_username.get(login.strip().lower())
+
     def authenticate(self, login: str, password: str) -> Account:
         """`login` is an email address or a user name."""
-        account = self.get_by_email(login) or self.get_by_username(login)
+        account = self.find_login(login)
         if len(password) > _MAX_PASSWORD:
             password, account = "", None
         usable = account is not None and bool(account.password_hash)

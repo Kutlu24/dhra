@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -56,8 +56,14 @@ FLOW_COOKIE = "dhra_oidc"
 FLOW_MAX_AGE = 10 * 60
 SIGNUP_LINK_MAX_AGE = 24 * 60 * 60
 RESET_LINK_MAX_AGE = 60 * 60
-# an account without a password confirms its deletion by having signed in this recently
+# an account without a password confirms deleting itself, or connecting another sign-in, by having signed in this recently
 RECENT_SIGN_IN = 15 * 60
+
+
+def forget_sign_in_flow(resp: Response) -> None:
+    """Drops a started, unfinished provider sign-in (used on logout)."""
+    resp.delete_cookie(f"__Host-{FLOW_COOKIE}", path="/", secure=True, httponly=True)
+    resp.delete_cookie(FLOW_COOKIE, path="/", httponly=True)
 
 
 def public_url_from_env_value(raw: str) -> str:
@@ -79,6 +85,9 @@ class AuthContext:
     ctx: Callable[..., dict]
     current_user: Callable[[Request], Account | None]
     signed_in_at: Callable[[Request], float]
+    session_id: Callable[[Request], str]
+    # the account, if that session of it has neither been logged out nor overtaken by a password change
+    session_alive: Callable[[str, str, float], Account | None]
     start_session: Callable[[Response, Account, Request], Response]
     lang: Callable[[Request], str]
     client_ip: Callable[[Request], str]
@@ -261,28 +270,37 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         # on the university's domain can plant a sign-in state here
         return f"__Host-{FLOW_COOKIE}" if secure else FLOW_COOKIE
 
-    @app.get("/auth/{provider_id}/start", response_model=None)
-    def auth_start(request: Request, provider_id: str, link: int = 0) -> Response:
-        provider = provider_or_404(provider_id)
-        user = a.current_user(request)
-        if link and user is None:
-            return RedirectResponse("/login", status_code=303)
+    def begin(request: Request, provider: Provider, **link: Any) -> tuple[str, Callable[[Response], Response]]:
+        """The provider's address for a new sign-in, and what remembers it in
+        this browser. Raises OIDCError."""
         flow = {"p": provider.id, "state": secrets.token_urlsafe(24), "nonce": secrets.token_urlsafe(24),
-                "verifier": secrets.token_urlsafe(48), "link": user.user_id if link else None}
+                "verifier": secrets.token_urlsafe(48), **link}
         try:
             url = a.oidc.authorization_url(provider, redirect_uri=redirect_uri(provider), state=flow["state"],
                                            nonce=flow["nonce"], verifier=flow["verifier"])
-        except (OIDCError, KeyError) as exc:
-            log.warning("%s sign-in unavailable: %s", provider.id, exc)
-            return message(request, "auth.provider_failed", 502, provider=provider.label)
-        resp = RedirectResponse(url, status_code=303)
+        except KeyError as exc:
+            raise OIDCError(f"discovery document lacks {exc}") from exc
         # a cross-site POST (Apple) only carries cookies marked SameSite=None, which must also be Secure
         secure = True if provider.form_post else a.cookie_secure(request)
-        resp.set_cookie(flow_cookie(secure), flows.dumps(flow), max_age=FLOW_MAX_AGE, httponly=True, path="/",
-                        samesite="none" if provider.form_post else "lax", secure=secure)
-        return resp
 
-    def finish(request: Request, provider_id: str, code: str, state: str, error: str) -> Response:
+        def remember(resp: Response) -> Response:
+            resp.set_cookie(flow_cookie(secure), flows.dumps(flow), max_age=FLOW_MAX_AGE, httponly=True, path="/",
+                            samesite="none" if provider.form_post else "lax", secure=secure)
+            return resp
+
+        return url, remember
+
+    @app.get("/auth/{provider_id}/start", response_model=None)
+    def auth_start(request: Request, provider_id: str) -> Response:
+        provider = provider_or_404(provider_id)
+        try:
+            url, remember = begin(request, provider)
+        except OIDCError as exc:
+            log.warning("%s sign-in unavailable: %s", provider.id, exc)
+            return message(request, "auth.provider_failed", 502, provider=provider.label)
+        return remember(RedirectResponse(url, status_code=303))
+
+    def finish(request: Request, tasks: BackgroundTasks, provider_id: str, code: str, state: str, error: str) -> Response:
         provider = provider_or_404(provider_id)
         secure = True if provider.form_post else a.cookie_secure(request)
         try:
@@ -307,13 +325,18 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             return done(message(request, "auth.provider_failed", 400, provider=provider.label))
         try:
             if flow.get("link"):
-                # (Apple's cross-site POST arrives without the session cookie; there the signed state alone counts)
-                user = a.current_user(request)
-                if not provider.form_post and (user is None or user.user_id != flow["link"]):
+                # the provider must come back to the very session that asked, and that session must still stand
+                account = a.session_alive(flow["link"], flow["sid"], flow["issued"])
+                if account is None or a.current_user(request) is None or a.session_id(request) != flow["sid"]:
                     return done(message(request, "auth.provider_failed", 400, provider=provider.label))
-                a.store.link_identity(flow["link"], provider.id, identity.subject)
-                account = a.store.get_by_id(flow["link"])
-                return done(a.start_session(RedirectResponse("/account", status_code=303), account, request))
+                new = (provider.id, identity.subject) not in account.identities
+                a.store.link_identity(account.user_id, provider.id, identity.subject)
+                if new and account.email and a.mailer is not None:
+                    lang = a.lang(request)
+                    tasks.add_task(send, a.mailer, account.email, str(translate(lang, "mail.linked_subject").unescape()),
+                                   translate(lang, "mail.linked_body", provider=provider.label).unescape() + f"\n\n{a.public_url}/account\n")
+                # no new session: connecting is not signing in
+                return done(RedirectResponse("/account?done=connected", status_code=303))
             account = a.store.get_by_identity(provider.id, identity.subject)
             if account is None:
                 if a.signup_closed:
@@ -326,12 +349,16 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         return done(a.start_session(RedirectResponse("/", status_code=303), account, request))
 
     @app.get("/auth/{provider_id}/callback", response_model=None)
-    def auth_callback(request: Request, provider_id: str, code: str = "", state: str = "", error: str = "") -> Response:
-        return finish(request, provider_id, code, state, error)
+    def auth_callback(request: Request, tasks: BackgroundTasks, provider_id: str, code: str = "", state: str = "", error: str = "") -> Response:
+        return finish(request, tasks, provider_id, code, state, error)
 
     @app.post("/auth/{provider_id}/callback", response_model=None)
-    def auth_callback_post(request: Request, provider_id: str, code: str = Form(""), state: str = Form(""), error: str = Form("")) -> Response:
-        return finish(request, provider_id, code, state, error)
+    def auth_callback_post(provider_id: str, code: str = Form(""), state: str = Form(""), error: str = Form("")) -> Response:
+        # Apple's cross-site POST arrives without the session cookie. Nothing is decided here: the browser is sent on
+        # with an ordinary GET, which carries it, and every provider is then handled the same way.
+        provider = provider_or_404(provider_id)
+        query = urlencode({k: v for k, v in (("code", code), ("state", state), ("error", error)) if v})
+        return RedirectResponse(f"/auth/{provider.id}/callback?{query}", status_code=303)
 
     # --- the account page and deletion --------------------------------------
 
@@ -346,7 +373,10 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         return page(
             request, "account.html", status, user=user, sources=sources,
             n_drafts=sum(1 for e in events if e["type"] == "draft.created"),
-            providers=[(p.id, p.label, any(i[0] == p.id for i in user.identities)) for p in a.providers.values()],
+            providers=[
+                (pid, a.providers[pid].label if pid in a.providers else pid, any(i[0] == pid for i in user.identities))
+                for pid in dict.fromkeys([*a.providers, *sorted(i[0] for i in user.identities)])
+            ],
             error=error, done=done,
         )
 
@@ -355,7 +385,8 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         user = a.current_user(request)
         if user is None:
             return RedirectResponse("/login", status_code=303)
-        known = {"source": "account.source_deleted", "drafts": "account.drafts_deleted"}
+        known = {"source": "account.source_deleted", "drafts": "account.drafts_deleted", "connected": "account.connected_now",
+                 "disconnected": "account.disconnected_now"}
         return account_page(request, user, done=translate(a.lang(request), known[done]) if done in known else None)
 
     def require_user(request: Request) -> Account:
@@ -363,6 +394,18 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         if user is None:
             raise HTTPException(status_code=401, detail="Login required.")
         return user
+
+    @app.post("/account/disconnect/{provider_id}", response_model=None)
+    def disconnect(request: Request, provider_id: str, password: str = Form("")) -> Response:
+        user = require_user(request)
+        if refusal := not_reauthenticated(request, user, password):
+            return refusal
+        try:
+            a.store.unlink_provider(user.user_id, provider_id, can_mail_reset_link=a.mailer is not None)
+        except AccountsError as exc:
+            return account_page(request, user, 400, str(exc))
+        # every session ended, this one included: give this browser a new one
+        return a.start_session(RedirectResponse("/account?done=disconnected", status_code=303), a.store.get_by_id(user.user_id), request)
 
     @app.post("/account/sources/{item_id}/delete", response_model=None)
     def delete_source(request: Request, item_id: str, confirm: str = Form("")) -> Response:
@@ -382,7 +425,35 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         erase_drafts(a.user_repo(user), actor=user.username)
         return RedirectResponse("/account?done=drafts", status_code=303)
 
-    delete_limiter = AttemptLimiter(5, 15 * 60)
+    password_limiter = AttemptLimiter(5, 15 * 60)
+
+    def not_reauthenticated(request: Request, user: Account, password: str) -> HTMLResponse | None:
+        """For what a borrowed session must not be able to do: the password,
+        or for an account without one a sign-in a few minutes ago."""
+        lang = a.lang(request)
+        if user.password_hash:
+            if password_limiter.blocked(user.user_id):
+                return account_page(request, user, 429, translate(lang, "auth.too_many"))
+            if len(password) > 1024 or not verify_password(password, user.password_hash):
+                password_limiter.record(user.user_id)
+                return account_page(request, user, 400, translate(lang, "account.wrong_password"))
+        elif time.time() - a.signed_in_at(request) > RECENT_SIGN_IN:
+            return account_page(request, user, 400, translate(lang, "account.sign_in_again"))
+        return None
+
+    @app.post("/account/connect/{provider_id}", response_model=None)
+    def connect(request: Request, provider_id: str, password: str = Form("")) -> Response:
+        user = require_user(request)
+        provider = provider_or_404(provider_id)
+        if refusal := not_reauthenticated(request, user, password):
+            return refusal
+        try:
+            url, remember = begin(request, provider, link=user.user_id, sid=a.session_id(request), issued=a.signed_in_at(request))
+        except OIDCError as exc:
+            log.warning("%s sign-in unavailable: %s", provider.id, exc)
+            return message(request, "auth.provider_failed", 502, provider=provider.label)
+        # a page with a link, not a redirect: the site's policy keeps form submissions on this site
+        return remember(page(request, "connect.html", url=url, provider=provider.label))
 
     @app.post("/account/delete", response_model=None)
     def delete_account(request: Request, confirm_name: str = Form(""), password: str = Form("")) -> Response:
@@ -390,14 +461,8 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         lang = a.lang(request)
         if confirm_name.strip().lower() != user.username.lower():
             return account_page(request, user, 400, translate(lang, "account.name_mismatch"))
-        if user.password_hash:
-            if delete_limiter.blocked(user.user_id):
-                return account_page(request, user, 429, translate(lang, "auth.too_many"))
-            if len(password) > 1024 or not verify_password(password, user.password_hash):
-                delete_limiter.record(user.user_id)
-                return account_page(request, user, 400, translate(lang, "account.wrong_password"))
-        elif time.time() - a.signed_in_at(request) > RECENT_SIGN_IN:
-            return account_page(request, user, 400, translate(lang, "account.sign_in_again"))
+        if refusal := not_reauthenticated(request, user, password):
+            return refusal
         a.store.erase(user.user_id)
         a.forget_user(user.user_id)
         resp = message(request, "account.deleted")

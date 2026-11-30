@@ -71,7 +71,14 @@ Days are UTC days.
 | `TEXT_MB` | 20 | extracted text, notes and history per user (search takes about 1 s at this size) |
 | `SOURCES` | 500 | sources per user |
 | `FREE_DISK_MB` | 5000 | nothing can be added below this much free disk |
-| `NEW_ACCOUNTS_PER_DAY` / `MAILS_PER_DAY` | 200 / 500 | the whole installation |
+| `NEW_ACCOUNTS_PER_DAY` | 200 | accounts created, whole installation |
+| `SIGNUP_MAILS_PER_DAY` / `SIGNUP_MAILS_PER_IP_PER_DAY` | 500 / 100 | e-mail sign-up requests, together / from one address |
+
+Interpreter requests that are rejected without being processed do not count. If login is not required, visitors who
+are not signed in share a separate tenth of the daily totals.
+
+Password-reset and notice mails to existing accounts have no daily budget, so strangers cannot use it up; they are
+limited to a few per hour and address. When the sign-up budget is used up, the log says so.
 
 Disk: 100 users who all fill their quota need about 22 GB. The backup script pauses the app while it copies
 everything, and keeps 30 copies, so with that much data use fewer copies (`BACKUP_KEEP`) or incremental backups.

@@ -44,6 +44,7 @@ import os
 import re
 import secrets
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -219,7 +220,8 @@ def build_app(
         if usage is not None and request.method == "POST":
             path = request.url.path.rstrip("/")
             kind = "speech" if _SPEECH_PATH.match(path) else "checks" if path in _CHECK_PATHS else None
-            refusal = usage.counted(kind, *_who(request)) if kind else None
+            who, exempt = _who(request) if kind else ("", False)
+            refusal = usage.counted(kind, who, exempt) if kind else None
             if refusal is not None:
                 return JSONResponse({"detail": _refusal_text(request, refusal)}, status_code=429)
             # a full store takes nothing new; deleting, signing in and out stay possible
@@ -227,6 +229,13 @@ def build_app(
                 refusal = usage.room(_current_repo(request), _who(request)[1])
                 if refusal is not None:
                     return JSONResponse({"detail": _refusal_text(request, refusal)}, status_code=413)
+            if kind:
+                response = await call_next(request)
+                # turned away without doing the work (no such room, bad language, too large ...): does not count.
+                # A failure of the speech or translation service (5xx) does.
+                if 400 <= response.status_code < 500:
+                    usage.uncount(kind, who)
+                return response
         return await call_next(request)
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -328,6 +337,9 @@ def build_app(
     def _refusal_text(request: Request, refusal: Refusal) -> str:
         lang = resolve_language(request.cookies.get(LANGUAGE_COOKIE))
         return str(translate(lang, refusal.key, n=refusal.limit))
+
+    def _writing(repo: DHRARepo) -> Any:
+        return usage.writing(repo) if usage is not None else nullcontext()
 
     def _require_room(request: Request, repo: DHRARepo, **new: Any) -> None:
         if usage is not None and (refusal := usage.room(repo, _who(request)[1], **new)) is not None:
@@ -466,10 +478,12 @@ def build_app(
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="Passwords don't match."))
         if "@" in username:  # an address belongs to whoever can prove they read its mail
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="A user name cannot contain @."))
-        if usage is not None and not usage.installation("accounts"):
-            return templates.TemplateResponse(request, "signup.html", _ctx("", request, error=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "auth.signup_limit"))), status_code=429)
+        lang = resolve_language(request.cookies.get(LANGUAGE_COOKIE))
         try:
-            account = store.create_account(username, password)
+            with usage.new_account() as allowed:  # type: ignore[union-attr]  # accounts are enabled here
+                if not allowed:
+                    return templates.TemplateResponse(request, "signup.html", _ctx("", request, error=str(translate(lang, "auth.signup_limit"))), status_code=429)
+                account = store.create_account(username, password)
         except AccountsError as exc:
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error=str(exc)))
         return _set_session_cookie(RedirectResponse("/", status_code=303), account, request)
@@ -754,34 +768,35 @@ def build_app(
             "licence_id": licence_id or None,
             "original_reference": original_reference or None,
         }
-        if file is not None and file.filename:
-            data = file.file.read()
-            name = file.filename.lower()
-            is_text = not name.endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".xml", ".tei"))
-            _require_room(request, repo, new_files=len(data), new_text=len(data) if is_text else 0, new_source=True)
-            if name.endswith(".pdf"):
-                item_id, _rep_id = repo.ingest_pdf(data, **kwargs)
-            elif name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
-                transcriber = None
-                if model_id:
-                    entry = next((m for m in usable(_model_registry(), "htr") if m.id == model_id), None)
-                    if entry is None:
-                        raise HTTPException(status_code=400, detail="unknown or disabled model")
-                    transcriber = GatewayTranscriber(entry)
-                try:
-                    item_id, _rep_id = repo.ingest_image(data, transcriber=transcriber, **kwargs)
-                except ModelGatewayError as exc:
-                    raise HTTPException(status_code=503, detail=str(exc)) from exc
-            elif name.endswith((".xml", ".tei")):
-                item_id, _rep_id = repo.ingest_tei(data, **kwargs)
+        with _writing(repo):
+            if file is not None and file.filename:
+                data = file.file.read()
+                name = file.filename.lower()
+                is_text = not name.endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".xml", ".tei"))
+                _require_room(request, repo, new_files=len(data), new_text=len(data) if is_text else 0, new_source=True)
+                if name.endswith(".pdf"):
+                    item_id, _rep_id = repo.ingest_pdf(data, **kwargs)
+                elif name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
+                    transcriber = None
+                    if model_id:
+                        entry = next((m for m in usable(_model_registry(), "htr") if m.id == model_id), None)
+                        if entry is None:
+                            raise HTTPException(status_code=400, detail="unknown or disabled model")
+                        transcriber = GatewayTranscriber(entry)
+                    try:
+                        item_id, _rep_id = repo.ingest_image(data, transcriber=transcriber, **kwargs)
+                    except ModelGatewayError as exc:
+                        raise HTTPException(status_code=503, detail=str(exc)) from exc
+                elif name.endswith((".xml", ".tei")):
+                    item_id, _rep_id = repo.ingest_tei(data, **kwargs)
+                else:
+                    item_id, _rep_id = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
+            elif text.strip():
+                size = len(text.encode("utf-8"))
+                _require_room(request, repo, new_files=size, new_text=size, new_source=True)
+                item_id, _rep_id = repo.ingest_text(text, **kwargs)
             else:
-                item_id, _rep_id = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
-        elif text.strip():
-            size = len(text.encode("utf-8"))
-            _require_room(request, repo, new_files=size, new_text=size, new_source=True)
-            item_id, _rep_id = repo.ingest_text(text, **kwargs)
-        else:
-            raise HTTPException(status_code=400, detail="provide either text or a file")
+                raise HTTPException(status_code=400, detail="provide either text or a file")
         return RedirectResponse(f"/item/{item_id}", status_code=303)
 
     # --- Locator resolution (section 4.6: resolves in one call, or it's a bug) --

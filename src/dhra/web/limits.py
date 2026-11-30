@@ -15,9 +15,15 @@ Every number can be changed by environment; 0 switches that limit off.
   DHRA_LIMIT_TEXT_MB               extracted text, notes and history per user (search slows down as it grows)
   DHRA_LIMIT_SOURCES               sources per user
   DHRA_LIMIT_FREE_DISK_MB          nobody may add data once the disk has less free space than this
-  DHRA_LIMIT_NEW_ACCOUNTS_PER_DAY  new accounts, whole installation
-  DHRA_LIMIT_MAILS_PER_DAY         mails sent, whole installation
+  DHRA_LIMIT_NEW_ACCOUNTS_PER_DAY  accounts actually created, whole installation
+  DHRA_LIMIT_SIGNUP_MAILS_PER_DAY  sign-up requests by e-mail, whole installation
+  DHRA_LIMIT_SIGNUP_MAILS_PER_IP_PER_DAY   ... from one network address
+                                   (mails about existing accounts, such as password reset, have no daily budget that
+                                   strangers could use up; they are only limited per hour and address)
   DHRA_LIMIT_EXEMPT_EMAILS         comma-separated verified addresses without the per-user limits
+
+Visitors who are not signed in (possible when login is not required) are counted per network address and share a
+separate budget, a tenth of each installation-wide total, so they cannot use up what signed-in users have.
 
 Days are UTC days. Per-user numbers are free again for an account that is
 deleted and created anew; the installation-wide totals are not.
@@ -30,7 +36,8 @@ import logging
 import os
 import shutil
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
@@ -57,7 +64,8 @@ class Limits:
     sources: int = 500
     free_disk_mb: int = 5000
     new_accounts_per_day: int = 200
-    mails_per_day: int = 500
+    signup_mails_per_day: int = 500
+    signup_mails_per_ip_per_day: int = 100
     exempt_emails: frozenset[str] = frozenset()
 
     @classmethod
@@ -119,6 +127,16 @@ class Ledger:
             self._save()
             return None
 
+    def give_back(self, kind: str, who: str | None = None) -> None:
+        """Undoes one count (from the total and, if named, from that user)."""
+        with self._lock:
+            self._roll()
+            bucket = self._counts.get(kind, {})
+            for key in ("*", who):
+                if key is not None and bucket.get(key, 0) > 0:
+                    bucket[key] -= 1
+            self._save()
+
     def used(self, kind: str, who: str = "*") -> int:
         with self._lock:
             self._roll()
@@ -142,6 +160,15 @@ class Usage:
         self.limits, self.ledger = limits, ledger
         self._hourly = AttemptLimiter(limits.llm_per_hour, 60 * 60) if limits.llm_per_hour else None
         self._hour_lock = threading.Lock()
+        self._store_locks: dict[str, threading.Lock] = {}
+        self._store_locks_guard = threading.Lock()
+
+    @staticmethod
+    def _budget(kind: str, who: str, total: int) -> tuple[str, int]:
+        """Which installation-wide budget this caller draws on."""
+        if who.startswith("ip:"):  # not signed in: a separate, smaller one
+            return f"{kind}_anonymous", max(1, total // 10) if total else 0
+        return kind, total
 
     # --- model requests and other counted actions ---------------------------
 
@@ -153,17 +180,18 @@ class Usage:
             if not exempt and self._hourly is not None and self._hourly.blocked(who):
                 return Refusal("limit.llm_hour", lim.llm_per_hour)
             per_user = 0 if exempt else lim.llm_per_day
+            kind, total = self._budget("llm", who, lim.llm_per_day_total)
             if count:
-                reached = self.ledger.take("llm", who, per_user=per_user, total=lim.llm_per_day_total)
+                reached = self.ledger.take(kind, who, per_user=per_user, total=total)
                 if reached is None and not exempt and self._hourly is not None:
                     self._hourly.record(who)
-            elif lim.llm_per_day_total and self.ledger.used("llm") >= lim.llm_per_day_total:
+            elif total and self.ledger.used(kind) >= total:
                 reached = "total"
             else:
-                reached = "user" if per_user and self.ledger.used("llm", who) >= per_user else None
+                reached = "user" if per_user and self.ledger.used(kind, who) >= per_user else None
         if reached == "user":
             return Refusal("limit.llm_day", lim.llm_per_day)
-        return Refusal("limit.total", lim.llm_per_day_total) if reached else None
+        return Refusal("limit.total", total) if reached else None
 
     def counted(self, kind: str, who: str, exempt: bool) -> Refusal | None:
         """`kind` is "speech" or "checks"."""
@@ -171,17 +199,48 @@ class Usage:
             "speech": (self.limits.speech_per_day, self.limits.speech_per_day_total),
             "checks": (self.limits.checks_per_day, 0),
         }[kind]
-        reached = self.ledger.take(kind, who, per_user=0 if exempt else per_user, total=total)
+        budget, total = self._budget(kind, who, total)
+        reached = self.ledger.take(budget, who, per_user=0 if exempt else per_user, total=total)
         if reached == "user":
             return Refusal(f"limit.{kind}", per_user)
         return Refusal("limit.total", total) if reached else None
 
-    def installation(self, kind: str) -> bool:
-        """"accounts" or "mail": True if one more is allowed (and counts it)."""
-        total = {"accounts": self.limits.new_accounts_per_day, "mail": self.limits.mails_per_day}[kind]
-        return self.ledger.take(kind, None, total=total) is None
+    def uncount(self, kind: str, who: str) -> None:
+        """For a request that `counted` and that was then rejected unprocessed."""
+        self.ledger.give_back(self._budget(kind, who, 0)[0], who)
+
+    def used_by(self, kind: str, who: str) -> int:
+        return self.ledger.used(self._budget(kind, who, 0)[0], who)
+
+    @contextmanager
+    def new_account(self) -> Iterator[bool]:
+        """Yields whether one more account may be created today. If creating
+        it then fails, it does not count: failed attempts must not use up
+        everybody's budget."""
+        allowed = self.ledger.take("accounts", None, total=self.limits.new_accounts_per_day) is None
+        try:
+            yield allowed
+        except BaseException:
+            if allowed:
+                self.ledger.give_back("accounts")
+            raise
+
+    def signup_mail(self, address_of_sender: str) -> bool:
+        """Whether one more sign-up request by e-mail is allowed (and counts it)."""
+        lim = self.limits
+        reached = self.ledger.take("signup_mail", f"ip:{address_of_sender}", per_user=lim.signup_mails_per_ip_per_day,
+                                   total=lim.signup_mails_per_day)
+        if reached == "total":
+            log.error("the daily budget for sign-up mails (%d) is used up", lim.signup_mails_per_day)
+        return reached is None
 
     # --- stored data ---------------------------------------------------------
+
+    def writing(self, repo: DHRARepo) -> threading.Lock:
+        """Hold this from asking for room until the data is written, or
+        simultaneous uploads would all see the same free space."""
+        with self._store_locks_guard:
+            return self._store_locks.setdefault(str(repo.root), threading.Lock())
 
     @staticmethod
     def stored(repo: DHRARepo) -> tuple[int, int]:

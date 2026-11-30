@@ -128,9 +128,6 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         return hashlib.sha256(account.password_hash.encode()).hexdigest()[:16]
 
     def send(mailer: Mailer, to: str, subject: str, body: str) -> None:
-        if not a.usage.installation("mail"):
-            log.warning("daily mail limit reached, mail not sent")
-            return
         try:
             mailer.send(to, subject, body)
         except Exception as exc:  # noqa: BLE001 - runs after the response; the log is the only place left to say it
@@ -165,6 +162,10 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             return message(request, "auth.bad_email", 400)
         if refusal := throttled(request, address):
             return refusal
+        # asked and counted before looking the address up, so that neither the answer nor the budget tells whether it
+        # has an account
+        if not a.usage.signup_mail(a.client_ip(request)):
+            return message(request, "auth.signup_limit", 429)
         lang = a.lang(request)
         existing = a.store.get_by_email(address)
         if existing is not None:
@@ -213,9 +214,10 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             return password_form(request, "/signup/confirm", token, address, "Passwords don't match.")
         try:
             check_password(password)
-            if not a.usage.installation("accounts"):
-                return message(request, "auth.signup_limit", 429)
-            account = a.store.create_email_account(address, password)
+            with a.usage.new_account() as allowed:
+                if not allowed:
+                    return message(request, "auth.signup_limit", 429)
+                account = a.store.create_email_account(address, password)
         except AccountsError as exc:
             return password_form(request, "/signup/confirm", token, address, str(exc))
         return a.start_session(RedirectResponse("/", status_code=303), account, request)
@@ -351,9 +353,10 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
                     return done(message(request, "auth.signup_closed", 403))
                 if identity.email and a.store.get_by_email(identity.email) is not None:
                     return done(message(request, "auth.email_taken", 409, provider=provider.label))
-                if not a.usage.installation("accounts"):
-                    return done(message(request, "auth.signup_limit", 429))
-                account = a.store.create_external_account(provider.id, identity.subject, identity.email)
+                with a.usage.new_account() as allowed:
+                    if not allowed:
+                        return done(message(request, "auth.signup_limit", 429))
+                    account = a.store.create_external_account(provider.id, identity.subject, identity.email)
         except AccountsError as exc:
             return done(page(request, "message.html", 409, message=str(exc)))
         return done(a.start_session(RedirectResponse("/", status_code=303), account, request))
@@ -388,8 +391,8 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             return key, used, str(limit) if limit and not exempt else "\u221e"
 
         quota = [
-            row("account.usage_models", a.usage.ledger.used("llm", who), limits.llm_per_day),
-            row("account.usage_speech", a.usage.ledger.used("speech", who), limits.speech_per_day),
+            row("account.usage_models", a.usage.used_by("llm", who), limits.llm_per_day),
+            row("account.usage_speech", a.usage.used_by("speech", who), limits.speech_per_day),
             row("account.usage_files", round(files / MB, 1), limits.storage_mb),
             row("account.usage_text", round(text / MB, 1), limits.text_mb),
             row("account.usage_sources", len(sources), limits.sources),

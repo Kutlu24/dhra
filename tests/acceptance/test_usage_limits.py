@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -151,21 +153,64 @@ def test_interpreter_and_check_requests_are_counted(tmp_path, monkeypatch):
     assert [anna.post("/events/check").status_code for _ in range(2)] == [303, 429]
 
 
-def test_new_accounts_and_mails_are_capped_for_the_installation(tmp_path):
-    app = app_with(tmp_path / "a", new_accounts_per_day=1)
+def signup(app, name, password="password-123"):
+    return TestClient(app, base_url=SITE, follow_redirects=False).post(
+        "/signup", data={"username": name, "password": password, "password_confirm": password})
+
+
+def test_only_accounts_that_were_created_count(tmp_path):
+    app = app_with(tmp_path, new_accounts_per_day=2)
     user(app)
-    r = TestClient(app, base_url=SITE).post("/signup", data={"username": "ben", "password": "password-123", "password_confirm": "password-123"})
-    assert r.status_code == 429
+    assert signup(app, "anna").status_code == 200  # name taken
+    assert signup(app, "ben", "short").status_code == 200
+    assert signup(app, "ben").status_code == 303
+    assert signup(app, "carl").status_code == 429
+
+
+def mail_app(tmp_path, **limits):
     mailer = Mailer()
-    mail_app = build_app(DHRARepo(tmp_path / "m"), accounts_dir=tmp_path / "m-acc", session_secret="s" * 32, public_url=SITE,
-                         mailer=mailer, sign_in_providers={}, limits=Limits(mails_per_day=1, new_accounts_per_day=1, free_disk_mb=0))
-    c = TestClient(mail_app, base_url=SITE, follow_redirects=False)
-    for address in ("a@example.org", "b@example.org"):
-        assert c.post("/signup/email", data={"email": address}).status_code == 200  # same answer, no second mail
-    assert len(mailer.sent) == 1
-    token = parse_qs(urlsplit(re.search(r"https://\S+", mailer.sent[0][1]).group(0)).query)["token"][0]
-    form = {"token": token, "password": "password-123", "password_confirm": "password-123"}
-    assert c.post("/signup/confirm", data=form).status_code == 303
+    app = build_app(DHRARepo(tmp_path / "m"), accounts_dir=tmp_path / "m-acc", session_secret="s" * 32, public_url=SITE,
+                    mailer=mailer, sign_in_providers={}, limits=Limits(free_disk_mb=0, **limits))
+    return app, mailer, TestClient(app, base_url=SITE, follow_redirects=False)
+
+
+def confirm(client, mailer, password="password-123"):
+    token = parse_qs(urlsplit(re.search(r"https://\S+", mailer.sent[-1][1]).group(0)).query)["token"][0]
+    return client.post("/signup/confirm", data={"token": token, "password": password, "password_confirm": password})
+
+
+def test_strangers_cannot_use_up_the_mails_existing_accounts_need(tmp_path):
+    _, mailer, c = mail_app(tmp_path, signup_mails_per_day=2)
+    c.post("/signup/email", data={"email": "owner@example.org"})
+    assert confirm(c, mailer).status_code == 303
+    assert c.post("/signup/email", data={"email": "stranger@example.org"}).status_code == 200
+    # the sign-up budget is gone: same refusal whether or not the address has an account
+    refused = [c.post("/signup/email", data={"email": e}) for e in ("new@example.org", "owner@example.org")]
+    assert [r.status_code for r in refused] == [429, 429] and len(mailer.sent) == 2
+    assert c.post("/password/forgot", data={"email": "owner@example.org"}).status_code == 200
+    assert len(mailer.sent) == 3 and "/password/reset?" in mailer.sent[-1][1]
+
+
+def test_sign_up_mails_are_capped_per_network_address(tmp_path):
+    _, mailer, c = mail_app(tmp_path, signup_mails_per_ip_per_day=1)
+    codes = [c.post("/signup/email", data={"email": f"{n}@example.org"}).status_code for n in "ab"]
+    assert codes == [200, 429] and len(mailer.sent) == 1
+
+
+def test_a_refused_or_failed_email_confirmation_does_not_count(tmp_path):
+    _, mailer, c = mail_app(tmp_path, new_accounts_per_day=1)
+    c.post("/signup/email", data={"email": "a@example.org"})
+    assert confirm(c, mailer, "short").status_code == 200
+    assert confirm(c, mailer).status_code == 303
+
+
+def test_a_creation_that_raises_is_given_back(tmp_path):
+    usage = Usage(Limits(new_accounts_per_day=1), Ledger(tmp_path / "u.json"))
+    with pytest.raises(RuntimeError):
+        with usage.new_account() as allowed:
+            assert allowed
+            raise RuntimeError("disk")
+    assert usage.ledger.used("accounts") == 0
 
 
 def test_exempt_addresses_keep_the_installation_totals_only(tmp_path):
@@ -198,3 +243,39 @@ def test_without_accounts_there_are_no_limits(tmp_path, fake_model, monkeypatch)
     c = TestClient(build_app(DHRARepo(tmp_path / "s")), follow_redirects=False)
     add(c)
     assert [ask(c).status_code for _ in range(2)] == [303, 303]
+
+
+def test_rejected_interpreter_requests_do_not_count(tmp_path, monkeypatch):
+    monkeypatch.setattr("dhra.interpreter.speech.synthesize", lambda text, lang="": b"mp3")
+    anna = user(app_with(tmp_path, speech_per_day=1, speech_per_day_total=1))
+    for _ in range(5):  # a room that does not exist
+        r = anna.post("/interpreter/rooms/deadbeef/speak", data={"language": "en"}, files={"audio": ("a.webm", b"x", "audio/webm")})
+        assert r.status_code == 404
+    assert anna.post("/interpreter/tts", data={"text": "hi", "language": "en"}).status_code == 200
+    assert anna.post("/interpreter/tts", data={"text": "hi", "language": "en"}).status_code == 429
+
+
+def test_visitors_who_are_not_signed_in_cannot_use_up_the_users_budget(tmp_path, monkeypatch):
+    monkeypatch.setattr("dhra.interpreter.speech.synthesize", lambda text, lang="": b"mp3")
+    app = app_with(tmp_path, speech_per_day=100, speech_per_day_total=20)
+    visitor = TestClient(app, base_url=SITE, follow_redirects=False)
+    codes = [visitor.post("/interpreter/tts", data={"text": "hi", "language": "en"}).status_code for _ in range(4)]
+    assert codes == [200, 200, 429, 429]  # a tenth of the total
+    assert user(app).post("/interpreter/tts", data={"text": "hi", "language": "en"}).status_code == 200
+
+
+def test_simultaneous_uploads_cannot_pass_the_source_limit_together(tmp_path, monkeypatch):
+    app = app_with(tmp_path, sources=1)
+    anna = user(app)
+    real = DHRARepo.ingest_text
+
+    def slow(self, *args, **kwargs):
+        time.sleep(0.3)  # long enough for the others to ask for room, if nothing held them back
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(DHRARepo, "ingest_text", slow)
+    codes: list[int] = []
+    threads = [threading.Thread(target=lambda i=i: codes.append(add(anna, f"text {i}", f"s{i}").status_code)) for i in range(5)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(codes) == [303, 413, 413, 413, 413]

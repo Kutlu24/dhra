@@ -231,3 +231,8 @@ def test_calendar_dates_come_from_dtstart_not_from_the_text(repo):
     report = ew.build_report(repo, today=date(2026, 11, 30))
     assert "Computational Literary Studies" in report and "event 2027-01-14" in report
     assert ew.check_events(repo, session=session)[0] == []  # nothing is recorded twice
+
+
+def test_ics_text_escapes():
+    bs = chr(92)  # an escaped backslash followed by "n" is not a line break
+    assert ew._ics_text(f"a{bs}, b{bs}; c{bs}{bs}n d{bs}ne") == f"a, b; c{bs}n d{chr(10)}e"

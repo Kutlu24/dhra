@@ -288,7 +288,7 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
 # NAME;param=value;param="quoted:value":VALUE -- a colon inside a quoted
 # parameter must not be taken for the start of the value.
 _ICS_LINE = re.compile(r'^([A-Za-z0-9-]+)((?:;(?:[^;:"]|"[^"]*")*)*):(.*)$')
-_ICS_ESCAPE = re.compile(r"\\([\;,nN])")
+_ICS_ESCAPE = re.compile(r"\\([\\;,nN])")
 
 
 def _is_ics(content: bytes) -> bool:

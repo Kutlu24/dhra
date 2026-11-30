@@ -37,23 +37,33 @@ sudo docker compose exec --user user dhra dhra user-add USERNAME
 
 ## Sign-in methods
 
-Each one appears on the sign-up and log-in pages as soon as its settings in `.env` are filled in
-(`sudo docker compose up -d` applies changes). `SITE` below is the value of `DHRA_PUBLIC_URL`.
+**This setup admits SWITCH edu-ID only, and only current members of the University of Bern.**
 
-| Method | What you need | Redirect address to register |
-|---|---|---|
-| Any e-mail address | an SMTP server and sender address (university relay or a mail account) | none |
-| SWITCH edu-ID (University of Bern) | register DHRA as an OpenID Connect service with SWITCH, through the university's IT; scopes `openid email profile` | `SITE/auth/switch/callback` |
-| Google | Google Cloud console: OAuth consent screen (external) and an OAuth client of type "Web application" | `SITE/auth/google/callback` |
-| Apple | a paid Apple Developer Program membership: an App ID, a Services ID with "Sign in with Apple", a key (.p8) | `SITE/auth/apple/callback` |
+Everyone can open an edu-ID account, so the sign-in alone proves nothing about university membership.
+`DHRA_SWITCH_AFFILIATIONS` therefore has to be set; DHRA checks it at every sign-in against the attribute
+`swissEduIDLinkedAffiliation` (current affiliations such as `staff@unibe.ch`; member, staff, student, faculty and
+employee count, alumni and guests do not).
 
-Google and Apple require a public domain name with a valid certificate. For Apple, copy the key to
-`secrets/apple.p8`, then `sudo chown 1000 secrets/apple.p8 && sudo chmod 400 secrets/apple.p8`; also register the
-sender address with Apple if mail should reach users who hide their address.
+Register DHRA with SWITCH as an OpenID Connect service (through the university's IT, in the Resource Registry):
 
-An address is stored only when the person proved it (mailed link) or the provider says it verified it. Two accounts are
-never joined automatically: someone who already has an account connects a provider on the "My account" page (which asks for
-the password again, and mails a notice). A connected provider can be removed there; that signs out all other devices.
+- redirect address `SITE/auth/switch/callback` (`SITE` is the value of `DHRA_PUBLIC_URL`)
+- authorization code flow with PKCE
+- scopes `openid email profile https://eduid.ch/scope/userinfo.read`
+- attributes marked as required: `email`, `email_verified`, `swissEduIDLinkedAffiliation`
+
+If every sign-in is refused and the log says "no affiliation was released", the attribute is missing from the
+registration. Someone who leaves the university can no longer sign in (an existing session ends after 30 days at the
+latest); an administrator can delete their account on request.
+
+Accounts created by an administrator (`dhra user-add`) are not subject to the affiliation check.
+
+An account is never joined to another automatically. Connecting or removing a sign-in method happens on the "My
+account" page.
+
+The application also supports sign-up with any e-mail address, Google and Apple. Their settings in `.env` stay empty
+here; filling them in admits people outside the university. Redirect addresses: `SITE/auth/google/callback`,
+`SITE/auth/apple/callback`; Apple needs a paid developer membership and its key in `secrets/apple.p8`
+(`sudo chown 1000 secrets/apple.p8 && sudo chmod 400 secrets/apple.p8`).
 
 ## Usage limits
 
@@ -155,7 +165,9 @@ Known gaps in the application, as of this writing:
 
 - The limits above are per account and per installation. With open sign-up on the internet, someone can still create
   several accounts and use up the shared daily totals for everybody.
-- No administrator page (accounts are managed from the terminal) and no way to limit sign-up to certain e-mail domains.
+- No administrator page (accounts are managed from the terminal). E-mail sign-up, if ever switched on, cannot be
+  limited to certain domains.
+- The SWITCH sign-in and affiliation check have only been tested against a stand-in, not against SWITCH itself.
 - Image upload fails (no OCR engine in the image); a PDF without a text layer is accepted but yields no text.
 - Not load-tested.
 

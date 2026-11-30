@@ -5,10 +5,16 @@ A provider is offered only when its credentials are configured:
 
   DHRA_GOOGLE_CLIENT_ID, DHRA_GOOGLE_CLIENT_SECRET
   DHRA_SWITCH_CLIENT_ID, DHRA_SWITCH_CLIENT_SECRET   (DHRA_SWITCH_ISSUER)
+  DHRA_SWITCH_AFFILIATIONS   required with SWITCH, because everyone can open an edu-ID account:
+                             unibe.ch (one or several domains): current members, staff and students there
+                             *        : current members, staff and students of any institution
+                             anyone   : every edu-ID, with or without a university
   DHRA_APPLE_CLIENT_ID (the Services ID), DHRA_APPLE_TEAM_ID,
   DHRA_APPLE_KEY_ID, DHRA_APPLE_PRIVATE_KEY_FILE (the .p8 key)
 
-University of Bern accounts sign in through SWITCH edu-ID.
+University of Bern accounts sign in through SWITCH edu-ID. The affiliation is read from the claim
+swissEduIDLinkedAffiliation (values such as "staff@unibe.ch"); the service has to be registered with SWITCH with
+that attribute. It is checked at every sign-in.
 
 The redirect address to register with each provider is
 <DHRA_PUBLIC_URL>/auth/<google|switch|apple>/callback
@@ -30,9 +36,18 @@ import requests
 _TIMEOUT = 15.0
 _ID_TOKEN_ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # public-key only, never HS*/none
 
+AFFILIATION_CLAIM = "swissEduIDLinkedAffiliation"
+SWITCH_ATTRIBUTE_SCOPE = "https://eduid.ch/scope/userinfo.read"
+# belonging to the institution now; not "alum", "affiliate" (guests of many kinds) or "library-walk-in"
+_MEMBER_ROLES = frozenset({"member", "staff", "student", "faculty", "employee"})
+
 
 class OIDCError(Exception):
     """Sign-in could not be completed. The message is for the server log."""
+
+
+class NotAMember(OIDCError):
+    """The person is who they say, but not in the circle this server admits."""
 
 
 @dataclass(frozen=True)
@@ -53,6 +68,20 @@ class Provider:
     apple_key_id: str = ""
     apple_private_key: str = ""
     scope: str = "openid email profile"
+    # empty: no condition. Otherwise institution domains, or "*" for any institution.
+    affiliations: frozenset[str] = frozenset()
+
+    def admits(self, claimed: object) -> bool:
+        if not self.affiliations:
+            return True
+        values = claimed if isinstance(claimed, list) else [claimed]
+        for value in values:
+            if not isinstance(value, str):
+                continue
+            role, at, domain = value.strip().lower().partition("@")
+            if at and domain and role in _MEMBER_ROLES and ("*" in self.affiliations or domain in self.affiliations):
+                return True
+        return False
 
     @property
     def form_post(self) -> bool:
@@ -74,7 +103,19 @@ def providers_from_env(environ: dict[str, str] | None = None) -> dict[str, Provi
     out: dict[str, Provider] = {}
     if v := values("SWITCH", "CLIENT_ID", "CLIENT_SECRET"):
         issuer = env.get("DHRA_SWITCH_ISSUER", "").strip() or "https://login.eduid.ch/"
-        out["switch"] = Provider("switch", "SWITCH edu-ID / University of Bern", issuer, v[0], v[1])
+        wanted = {d.strip().lower() for d in env.get("DHRA_SWITCH_AFFILIATIONS", "").split(",") if d.strip()}
+        if not wanted:
+            raise ValueError("set DHRA_SWITCH_AFFILIATIONS: institution domains such as unibe.ch, * for any institution, "
+                             "or anyone (everyone can open an edu-ID account)")
+        if "anyone" in wanted:
+            if len(wanted) > 1:
+                raise ValueError("DHRA_SWITCH_AFFILIATIONS: 'anyone' cannot be combined with domains")
+            wanted = set()
+        elif any(d != "*" and ("@" in d or "." not in d) for d in wanted):
+            raise ValueError("DHRA_SWITCH_AFFILIATIONS takes domains such as unibe.ch, or *, or anyone")
+        scope = "openid email profile" + (f" {SWITCH_ATTRIBUTE_SCOPE}" if wanted else "")
+        out["switch"] = Provider("switch", "SWITCH edu-ID / University of Bern", issuer, v[0], v[1], scope=scope,
+                                 affiliations=frozenset(wanted))
     if v := values("GOOGLE", "CLIENT_ID", "CLIENT_SECRET"):
         out["google"] = Provider("google", "Google", "https://accounts.google.com", v[0], v[1])
     if v := values("APPLE", "CLIENT_ID", "TEAM_ID", "KEY_ID", "PRIVATE_KEY_FILE"):
@@ -155,12 +196,20 @@ class OIDCClient:
             data["code_verifier"] = verifier
         tokens = self._json("POST", config["token_endpoint"], data=data, auth=auth, headers={"Accept": "application/json"})
         claims = self._verify(provider, config, str(tokens.get("id_token", "")), nonce)
-        # some providers put the address only into the userinfo answer
-        if "email" not in claims and config.get("userinfo_endpoint") and tokens.get("access_token"):
+        # some providers put the address, and SWITCH by default the affiliation, only into the userinfo answer
+        wanted = ["email", *([AFFILIATION_CLAIM] if provider.affiliations else [])]
+        if any(c not in claims for c in wanted) and config.get("userinfo_endpoint") and tokens.get("access_token"):
             info = self._json("GET", config["userinfo_endpoint"], headers={"Authorization": f"Bearer {tokens['access_token']}"})
             if info.get("sub") != claims["sub"]:
                 raise OIDCError("userinfo answered for a different person")
-            claims = {**claims, "email": info.get("email"), "email_verified": info.get("email_verified")}
+            if "email" not in claims:
+                claims = {**claims, "email": info.get("email"), "email_verified": info.get("email_verified")}
+            if AFFILIATION_CLAIM not in claims:
+                claims = {**claims, AFFILIATION_CLAIM: info.get(AFFILIATION_CLAIM)}
+        if not provider.admits(claims.get(AFFILIATION_CLAIM)):
+            # said in the log without naming the person: an empty claim usually means the registration lacks it
+            detail = "no affiliation was released" if not claims.get(AFFILIATION_CLAIM) else "no admitted affiliation"
+            raise NotAMember(detail)
         verified = claims.get("email_verified") in (True, "true")  # Apple sends the string
         email = claims.get("email")
         return Identity(str(claims["sub"]), email if verified and isinstance(email, str) else None)

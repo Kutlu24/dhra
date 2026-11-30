@@ -569,3 +569,77 @@ def test_access_log_hides_links_and_codes():
                                ("1.2.3.4:5", "GET", "/password/reset?token=abc.def&x=1", "1.1", 200), None)
     RedactSecretsInAccessLog().filter(record)
     assert record.getMessage() == '1.2.3.4:5 - "GET /password/reset?token=[hidden]&x=1 HTTP/1.1" 200'
+
+
+# --- who is admitted through SWITCH -----------------------------------------
+
+SWITCH_ENV = {"DHRA_SWITCH_CLIENT_ID": "client-1", "DHRA_SWITCH_CLIENT_SECRET": "s3cret", "DHRA_SWITCH_ISSUER": "https://id.example"}
+
+
+def switch_app(tmp_path, affiliations):
+    idp = FakeProvider()
+    providers = providers_from_env({**SWITCH_ENV, "DHRA_SWITCH_AFFILIATIONS": affiliations})
+    app = build_app(DHRARepo(tmp_path / "shared"), accounts_dir=tmp_path / "accounts", session_secret=SECRET,
+                    public_url=SITE, sign_in_providers=providers, oidc_client=OIDCClient(idp))
+    return app, idp
+
+
+def attempt(app, idp, claimed, *, in_userinfo=True):
+    person = {"sub": "p-9"}
+    attributes = {} if claimed is None else {"swissEduIDLinkedAffiliation": claimed}
+    idp.claims = {**person, "email": "p@example.org", "email_verified": True, **({} if in_userinfo else attributes)}
+    idp.userinfo = {**person, **(attributes if in_userinfo else {})}
+    return external(app, idp, "switch")
+
+
+@pytest.mark.parametrize("claimed", [["staff@unibe.ch", "member@unibe.ch"], ["Student@UNIBE.ch"], "member@unibe.ch"])
+@pytest.mark.parametrize("in_userinfo", [True, False])
+def test_members_of_the_university_are_admitted(tmp_path, claimed, in_userinfo):
+    app, idp = switch_app(tmp_path, "unibe.ch")
+    c, r, q = attempt(app, idp, claimed, in_userinfo=in_userinfo)
+    assert r.status_code == 303 and c.get("/account").status_code == 200
+    assert "https://eduid.ch/scope/userinfo.read" in q["scope"][0].split()
+
+
+@pytest.mark.parametrize("claimed", [
+    None, [], ["member@uzh.ch"], ["alum@unibe.ch"], ["affiliate@unibe.ch"], ["member@unibe.ch.evil.example"],
+    ["member@students-unibe.ch"], ["unibe.ch"], ["member@"], [7], {"member@unibe.ch": True},
+])
+def test_everyone_else_is_refused_and_gets_no_account(tmp_path, claimed):
+    app, idp = switch_app(tmp_path, "unibe.ch")
+    c, r, _ = attempt(app, idp, claimed)
+    assert r.status_code == 403 and "unibe.ch" in r.text and c.get("/account").status_code == 303
+    assert AccountStore(tmp_path / "accounts").get_by_identity("switch", "p-9") is None
+
+
+def test_the_affiliation_is_checked_at_every_sign_in(tmp_path):
+    app, idp = switch_app(tmp_path, "unibe.ch")
+    assert attempt(app, idp, ["staff@unibe.ch"])[1].status_code == 303
+    assert attempt(app, idp, ["alum@unibe.ch"])[1].status_code == 403  # has left
+
+
+def test_other_choices_for_who_is_admitted(tmp_path):
+    app, idp = switch_app(tmp_path / "any", "*")
+    assert attempt(app, idp, ["student@uzh.ch"])[1].status_code == 303
+    app, idp = switch_app(tmp_path / "any2", "*")
+    assert attempt(app, idp, None)[1].status_code == 403  # an edu-ID without a university
+    app, idp = switch_app(tmp_path / "two", "unibe.ch, uzh.ch")
+    assert attempt(app, idp, ["student@uzh.ch"])[1].status_code == 303
+    app, idp = switch_app(tmp_path / "all", "anyone")
+    _, r, q = attempt(app, idp, None)
+    assert r.status_code == 303 and q["scope"] == ["openid email profile"]
+
+
+@pytest.mark.parametrize("bad", ["", " , ", "anyone,unibe.ch", "member@unibe.ch", "unibe"])
+def test_switch_needs_an_explicit_and_sensible_choice(bad):
+    with pytest.raises(ValueError):
+        providers_from_env({**SWITCH_ENV, "DHRA_SWITCH_AFFILIATIONS": bad})
+
+
+def test_user_name_sign_up_can_be_kept_off_before_switch_is_set_up(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_SIGNUP_USERNAME", "0")
+    app = build_app(DHRARepo(tmp_path / "s"), accounts_dir=tmp_path / "a")
+    c = browser(app)
+    assert 'action="/signup"' not in c.get("/signup").text
+    r = c.post("/signup", data={"username": "x", "password": "password-123", "password_confirm": "password-123"})
+    assert r.status_code == 403

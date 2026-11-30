@@ -189,7 +189,9 @@ def build_app(
     if public_url is not None:
         public_url = public_url_from_env_value(public_url)
     # Free user names (no proof of who someone is) stay the default only while nothing better is configured.
-    username_signup = not (mailer or sign_in_providers) or os.environ.get("DHRA_SIGNUP_USERNAME", "").strip() == "1"
+    # DHRA_SIGNUP_USERNAME=0 keeps them off even before anything else is set up; =1 keeps them on beside it.
+    username_choice = os.environ.get("DHRA_SIGNUP_USERNAME", "").strip()
+    username_signup = username_choice == "1" or (username_choice != "0" and not (mailer or sign_in_providers))
     if security.require_auth and accounts_dir is None:
         raise ValueError("DHRA_REQUIRE_AUTH needs accounts enabled (set --accounts-dir / DHRA_ACCOUNTS_DIR).")
     if security.require_auth and not session_secret:

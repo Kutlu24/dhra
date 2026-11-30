@@ -29,7 +29,7 @@ from dhra.repo import DHRARepo
 from dhra.web.i18n import translate
 from dhra.web.limits import MB, Usage
 from dhra.web.mailer import Mailer
-from dhra.web.oidc import OIDCClient, OIDCError, Provider
+from dhra.web.oidc import NotAMember, OIDCClient, OIDCError, Provider
 from dhra.web.security import AttemptLimiter
 from dhra.web.session import SESSION_COOKIE
 
@@ -330,6 +330,9 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         try:
             identity = a.oidc.identify(provider, code=code, redirect_uri=redirect_uri(provider),
                                        nonce=flow["nonce"], verifier=flow["verifier"])
+        except NotAMember as exc:
+            log.warning("%s sign-in refused: %s", provider.id, exc)
+            return done(message(request, "auth.not_member", 403, allowed=", ".join(sorted(provider.affiliations - {"*"})) or "SWITCH"))
         except (OIDCError, KeyError) as exc:
             log.warning("%s sign-in failed: %s", provider.id, exc)
             return done(message(request, "auth.provider_failed", 400, provider=provider.label))

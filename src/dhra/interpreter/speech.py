@@ -21,6 +21,7 @@ from pathlib import Path
 import edge_tts
 from faster_whisper import WhisperModel
 
+from . import gpustack
 from .config import settings
 
 
@@ -69,7 +70,23 @@ def _transcribe_groq(audio_bytes: bytes, filename: str, language_hint: str) -> s
     return (result.text or "").strip()
 
 
+def _transcribe_gpustack(audio_bytes: bytes, filename: str, language_hint: str) -> str:
+    kwargs = {"language": language_hint} if language_hint else {}
+    result = gpustack.call(
+        lambda client: client.audio.transcriptions.create(
+            file=(filename or "utterance.webm", audio_bytes), model=settings.gpustack_stt_model, temperature=0.0, **kwargs
+        ),
+        timeout=30.0,
+    )
+    return (result.text or "").strip()
+
+
 def transcribe(audio_bytes: bytes, filename: str, language_hint: str = "") -> str:
+    if settings.stt_provider in ("auto", "gpustack") and gpustack.available():
+        try:
+            return _transcribe_gpustack(audio_bytes, filename, language_hint)
+        except Exception as exc:  # noqa: BLE001 - same degradation as below
+            logging.warning(f"GPUSTACK transcription failed ({type(exc).__name__}, status={getattr(exc, 'status_code', None)}), trying the next backend")
     if settings.stt_provider in ("auto", "groq") and settings.groq_api_key:
         try:
             return _transcribe_groq(audio_bytes, filename, language_hint)

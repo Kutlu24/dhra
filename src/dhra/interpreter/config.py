@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Text translation only (cheap, text-in/text-out) - reuse GLM the same way
     # fundraising-assistant does: free-tier, and on a separate quota from
     # Gemini, so it doesn't compete with other projects' Gemini usage.
-    translate_provider: str = "auto"  # "auto" | "glm" | "gemini" | "groq" | "anthropic" (first tried; the rest are fallbacks)
+    translate_provider: str = "auto"  # "auto" | "gpustack" | "glm" | "gemini" | "groq" | "anthropic" (first tried; the rest are fallbacks)
     glm_api_key: str | None = None
     glm_model: str = "glm-4.5-flash"
     glm_base_url: str = "http://omniroute:20129/v1/"  # OmniRoute (multi-provider gateway with fallback)
@@ -51,14 +51,22 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
-    # Speech-to-text backend: "auto" uses Groq's hosted Whisper when a Groq
-    # key is set (about a second per utterance, vs ~40s for local Whisper on
-    # Render's free CPU) and the local faster-whisper otherwise; "local"
-    # forces the local model even with a key present.
-    stt_provider: str = "auto"  # "auto" | "groq" | "local"
+    # Speech-to-text backend: "auto" tries GPUStack (if configured), then
+    # Groq's hosted Whisper when a Groq key is set (about a second per
+    # utterance, vs ~40s for local Whisper on Render's free CPU), then the
+    # local faster-whisper. "gpustack" never sends audio to Groq (GPUStack,
+    # else local); "local" forces the local model even with keys present.
+    stt_provider: str = "auto"  # "auto" | "gpustack" | "groq" | "local"
     groq_stt_model: str = "whisper-large-v3-turbo"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-haiku-4-5"
+    # University-hosted GPUStack (OpenAI-compatible) for translation and
+    # speech-to-text; used only when both URL and key are set. In "auto" it is
+    # tried before the external providers above.
+    gpustack_base_url: str = ""
+    gpustack_api_key: str | None = None
+    gpustack_model: str = "qwen3.8-27b"
+    gpustack_stt_model: str = "faster-whisper-large-v3"
 
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"), extra="ignore"

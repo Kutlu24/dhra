@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from openai import OpenAI
 
+from . import gpustack
 from .config import LANGUAGES, settings
 
 _SYSTEM_PROMPT = """You are a real-time conversation interpreter. Translate the given sentence into {target_language}.
@@ -28,6 +29,23 @@ class TranslationError(Exception):
     """A real backend failure from whichever provider is configured -
     callers degrade to showing the original text rather than crashing the
     room, same reasoning as fundraising-assistant's DraftingError."""
+
+
+def _call_gpustack(system_prompt: str, text: str) -> str:
+    response = gpustack.call(
+        lambda client: client.chat.completions.create(
+            model=settings.gpustack_model,
+            messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": text}],
+            temperature=0.0,
+            # Qwen thinks by default; hidden reasoning only adds delay here.
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        ),
+        timeout=_TIMEOUT,
+    )
+    translation = (response.choices[0].message.content or "").strip()
+    if not translation and response.choices[0].finish_reason != "stop":
+        raise TranslationError("empty answer from GPUStack")
+    return translation
 
 
 def _call_glm(system_prompt: str, text: str) -> str:
@@ -72,6 +90,7 @@ def _call_anthropic(system_prompt: str, text: str) -> str:
 
 
 _TRANSLATORS = {
+    "gpustack": _call_gpustack,
     "glm": _call_glm,
     "gemini": _call_gemini,
     "groq": _call_groq,
@@ -80,7 +99,9 @@ _TRANSLATORS = {
 
 
 def _translate_with_fallback(text: str, target_language: str) -> tuple[str, str]:
-    """4-provider fallback chain; order set by settings.translate_provider (default 'auto': Groq if keyed, then GLM → Gemini → Claude API)"""
+    """Fallback chain; order set by settings.translate_provider (default
+    'auto': GPUStack if configured, then Groq if keyed, then GLM → Gemini →
+    Claude API)"""
     import logging
     system_prompt = _SYSTEM_PROMPT.format(target_language=target_language)
     providers = [
@@ -89,11 +110,16 @@ def _translate_with_fallback(text: str, target_language: str) -> tuple[str, str]
         ("groq", _call_groq, settings.groq_api_key),
         ("anthropic", _call_anthropic, settings.anthropic_api_key),
     ]
-    # Primary first, the rest keep their order as fallbacks. "auto" prefers
-    # Groq when it has a key (sub-second vs ~4-5s for GLM on a short
-    # utterance - the difference between feeling simultaneous or not).
-    primary = "groq" if settings.translate_provider == "auto" and settings.groq_api_key else settings.translate_provider
-    providers.sort(key=lambda p: p[0] != primary)
+    if gpustack.available():
+        providers.insert(0, ("gpustack", _call_gpustack, settings.gpustack_api_key))
+    # Preferred first, the rest keep their order as fallbacks. "auto" prefers
+    # GPUStack, then Groq when it has a key (sub-second vs ~4-5s for GLM on a
+    # short utterance - the difference between feeling simultaneous or not).
+    if settings.translate_provider == "auto":
+        preferred = ["gpustack"] + (["groq"] if settings.groq_api_key else [])
+    else:
+        preferred = [settings.translate_provider]
+    providers.sort(key=lambda p: preferred.index(p[0]) if p[0] in preferred else len(preferred))
     for name, func, key in providers:
         if not key:
             logging.warning(f"{name.upper()} translation skipped: no API key configured")

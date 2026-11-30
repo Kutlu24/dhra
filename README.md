@@ -524,6 +524,17 @@ server-side logout, no `/docs`/`/openapi.json`, interpreter room/rate limits.
 Limiters are per process (run a single worker, or add proxy-level limits).
 Terminate TLS at the proxy and set a body-size limit there too.
 
+## Interpreter on a university GPUStack
+
+Set `GPUSTACK_BASE_URL` (e.g. `https://gpustack.unibe.ch/v1`) and
+`GPUSTACK_API_KEY` to translate (`GPUSTACK_MODEL`, default `qwen3.8-27b`) and
+transcribe (`GPUSTACK_STT_MODEL`, default `faster-whisper-large-v3`) there
+first. If it cannot be reached (for example without VPN), it is skipped for a
+minute and the other configured backends take over, **including external ones**
+(Groq, GLM, Gemini). To keep audio and text inside the institution, leave those
+keys empty. Reading translations aloud still uses Microsoft's online `edge-tts`
+service.
+
 ## Selectable language models
 
 Besides GLM (`DHRA_GLM_BASE_URL` / `_API_KEY` / `_MODEL`, shown as the

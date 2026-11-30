@@ -142,7 +142,7 @@ pyinstaller desktop.spec
 
 ## Event watch (conferences, workshops, CFPs)
 
-`dhra.event_watch` scans public RSS/Atom feeds (defaults: WikiCFP history
+`dhra.event_watch` scans public RSS/Atom feeds and iCalendar (`.ics`) files (defaults: WikiCFP history
 category, H-Soz-Kult Termine) for your keywords and produces a periodic
 Markdown report: deadlines in the next N days, then everything new since
 the previous report, then new items with no readable date. Web page:
@@ -150,7 +150,7 @@ the previous report, then new items with no readable date. Web page:
 
 ```bash
 dhra events add "digital humanities"
-dhra events feed-add https://www.clarin.eu/rss.xml "CLARIN"   # operator only
+dhra events feed-add https://www.clarin.eu/events.ics "CLARIN events"   # operator only
 dhra events report --check --out ~/dhra-events.md             # put this in cron
 ```
 

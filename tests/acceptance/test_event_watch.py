@@ -50,6 +50,20 @@ class _Session:
         return r
 
 
+# the shapes of CLARIN's calendar (fetched live 2026-11-30): folded lines, escaped text, no URL
+ICS = "\r\n".join([
+    "BEGIN:VCALENDAR", "VERSION:2.0",
+    "BEGIN:VTIMEZONE", "TZID:Europe/Amsterdam", "BEGIN:STANDARD", "DTSTART:19701025T030000", "END:STANDARD", "END:VTIMEZONE",
+    "BEGIN:VEVENT", "UID:a1", 'DTSTART;TZID="Europe/Amsterdam":20270114T100000',
+    "SUMMARY:CLARIN Café | Computational Literary Studies\\, a", " n introduction",
+    "DESCRIPTION:Digital humani", " ties\\nRegistration deadline: 01.12.2020",
+    "BEGIN:VALARM", "DESCRIPTION:reminder", "END:VALARM", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:a2", "DTSTART;VALUE=DATE:20270301", "SUMMARY:Open Hour", "URL:javascript:alert(1)", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:a3", "DTSTART:20270302T090000Z", "SUMMARY:Called off", "STATUS:CANCELLED", "END:VEVENT",
+    "END:VCALENDAR", "",
+]).encode()
+
+
 FEED_A, FEED_B = ew.DEFAULT_FEEDS[0][1], ew.DEFAULT_FEEDS[1][1]
 
 
@@ -190,3 +204,30 @@ def test_public_ip_pinned_and_private_resolution_refused(monkeypatch):
         ew._public_ip("evil.example", 80)
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 80))])
     assert ew._public_ip("ok.example", 80) == "93.184.216.34"
+
+
+def test_ics_parsing():
+    first, second = ew.parse_ics(ICS)  # the cancelled entry is left out
+    assert first["title"] == "CLARIN Café | Computational Literary Studies, an introduction"
+    assert first["summary"] == "Digital humanities\nRegistration deadline: 01.12.2020"  # not the alarm's text
+    assert first["event_date"] == "2027-01-14" and first["link"] is None
+    assert second["event_date"] == "2027-03-01" and second["link"] is None  # javascript: URL dropped
+
+
+def test_truncated_ics_is_an_error():
+    with pytest.raises(ew.EventWatchError):
+        ew.parse_ics(ICS[: ICS.index(b"UID:a2")])
+
+
+def test_calendar_dates_come_from_dtstart_not_from_the_text(repo):
+    url = "https://www.clarin.eu/events.ics"
+    ew.add_feed(repo, url=url, label="CLARIN events", actor="t")
+    ew.add_keyword(repo, text="digital humanities", actor="t")
+    session = _Session({FEED_A: _Resp(RSS), FEED_B: _Resp(ATOM), url: _Resp(b"\xef\xbb\xbf" + ICS)})
+    new, errors = ew.check_events(repo, session=session)
+    assert errors == []
+    (event,) = [c for c in new if c.feed_url == url]
+    assert (event.event_date, event.deadline) == ("2027-01-14", None)
+    report = ew.build_report(repo, today=date(2026, 11, 30))
+    assert "Computational Literary Studies" in report and "event 2027-01-14" in report
+    assert ew.check_events(repo, session=session)[0] == []  # nothing is recorded twice

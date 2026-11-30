@@ -1,5 +1,6 @@
-"""Conference / workshop / CFP watch -- scans public RSS/Atom feeds for
-events matching saved keywords and produces a periodic report.
+"""Conference / workshop / CFP watch -- scans public RSS/Atom feeds and
+iCalendar files for events matching saved keywords and produces a periodic
+report.
 
 Same shape and same honesty rules as `dhra.literature_watch`:
 
@@ -22,6 +23,10 @@ targets.
 Dates are extracted best-effort from free text (English "Jun 22, 2027",
 German "19.11.2026"); when none can be read the field is None -- never
 guessed -- and the item is listed under "date not stated" in the report.
+iCalendar entries are different: their start date is a structured field
+(DTSTART) and is taken from there, with no reading of the free text. Of a
+recurring entry only the first start is seen (RRULE is not expanded), and as
+with feeds, a later change to an already recorded item is not picked up.
 """
 
 from __future__ import annotations
@@ -278,6 +283,72 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
     return items
 
 
+# --- iCalendar -----------------------------------------------------------------
+
+# NAME;param=value;param="quoted:value":VALUE -- a colon inside a quoted
+# parameter must not be taken for the start of the value.
+_ICS_LINE = re.compile(r'^([A-Za-z0-9-]+)((?:;(?:[^;:"]|"[^"]*")*)*):(.*)$')
+_ICS_ESCAPE = re.compile(r"\\([\;,nN])")
+
+
+def _is_ics(content: bytes) -> bool:
+    return content.lstrip(b"\xef\xbb\xbf \t\r\n")[:15].upper() == b"BEGIN:VCALENDAR"
+
+
+def _ics_text(value: str) -> str:
+    return _ICS_ESCAPE.sub(lambda m: "\n" if m.group(1) in "nN" else m.group(1), value).strip()
+
+
+def parse_ics(content: bytes) -> list[dict]:
+    """VEVENT entries -> {guid, title, summary, link, event_date}."""
+    text = content.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    text = re.sub(r"\n[ \t]", "", text)  # unfold continuation lines
+    items: list[dict] = []
+    stack: list[str] = []
+    fields: dict[str, str] = {}
+    for line in text.split("\n"):
+        m = _ICS_LINE.match(line)
+        if not m:
+            continue
+        name, value = m.group(1).upper(), m.group(3)
+        if name == "BEGIN":
+            stack.append(value.strip().upper())
+            if stack[-1] == "VEVENT":
+                fields = {}
+        elif name == "END":
+            if stack and stack.pop() == "VEVENT":
+                item = _ics_item(fields)
+                if item:
+                    items.append(item)
+        elif stack and stack[-1] == "VEVENT":  # not the nested VALARM etc.
+            fields.setdefault(name, value)
+    if stack:
+        raise EventWatchError("incomplete iCalendar file")
+    return items
+
+
+def _ics_item(fields: dict[str, str]) -> dict | None:
+    title = " ".join(_ics_text(fields.get("SUMMARY", "")).split())
+    if not title or fields.get("STATUS", "").strip().upper() == "CANCELLED":
+        return None
+    start = fields.get("DTSTART", "").strip()
+    event_date = None
+    if m := re.match(r"(\d{4})(\d{2})(\d{2})", start):
+        try:
+            event_date = date(*map(int, m.groups())).isoformat()
+        except ValueError:
+            pass
+    uid = fields.get("UID", "").strip()
+    guid = f"{uid} {fields.get('RECURRENCE-ID', '').strip()}".strip() if uid else f"{title} {start}"
+    return {
+        "guid": guid,
+        "title": title,
+        "summary": _ics_text(fields.get("DESCRIPTION", "")),
+        "link": _safe_link(fields.get("URL")),
+        "event_date": event_date,
+    }
+
+
 def _public_ip(host: str, port: int) -> str:
     """Resolves once and returns an address that passed the public-address
     policy; the caller connects to *this* address (no second lookup an
@@ -371,7 +442,7 @@ def fetch_feed(
             raise EventWatchError(f"{feed.label}: too many redirects")
     except requests.exceptions.RequestException as exc:
         raise EventWatchError(f"{feed.label}: request failed: {exc}") from exc
-    return parse_feed(content)
+    return parse_ics(content) if _is_ics(content) else parse_feed(content)
 
 
 def _event_id(feed_url: str, guid: str) -> str:
@@ -417,7 +488,10 @@ def check_events(
             matched = _matching_keywords(haystack, keywords)
             if keywords and not matched:
                 continue
-            event_date, deadline = extract_dates(item["summary"] or item["title"])
+            if "event_date" in item:  # structured (iCalendar): nothing to read out of the text
+                event_date, deadline = item["event_date"], None
+            else:
+                event_date, deadline = extract_dates(item["summary"] or item["title"])
             ev = repo.events.append(
                 "event_candidate.found",
                 event_id=event_id,

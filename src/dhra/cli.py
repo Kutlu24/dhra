@@ -451,7 +451,7 @@ def build_parser() -> argparse.ArgumentParser:
     wp.add_argument("--actor", default="researcher")
     wp.set_defaults(func=cmd_watch_dismiss)
 
-    p = sub.add_parser("events", help="conference/workshop/CFP watch (RSS/Atom feeds) with periodic report")
+    p = sub.add_parser("events", help="conference/workshop/CFP watch (RSS/Atom feeds, iCalendar) with periodic report")
     ev = p.add_subparsers(dest="events_command", required=True)
 
     ep = ev.add_parser("add", help="add a keyword (matched case-insensitively in title+summary)")
@@ -467,7 +467,7 @@ def build_parser() -> argparse.ArgumentParser:
     ep.add_argument("--actor", default="researcher")
     ep.set_defaults(func=cmd_events_remove)
 
-    ep = ev.add_parser("feed-add", help="add an RSS/Atom feed (public http(s) only)")
+    ep = ev.add_parser("feed-add", help="add an RSS/Atom feed or iCalendar file (public http(s) only)")
     ep.add_argument("url")
     ep.add_argument("label")
     ep.add_argument("--actor", default="researcher")

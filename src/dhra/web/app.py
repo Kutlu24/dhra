@@ -40,11 +40,15 @@ corpus, unchanged); a valid session -> that account's own, isolated
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import secrets
+import subprocess
 import time
-from contextlib import nullcontext
+import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -151,9 +155,64 @@ LANGUAGE_COOKIE = "dhra_lang"
 LLM_COOKIE = "dhra_llm"
 
 
+log = logging.getLogger(__name__)
+
 _CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob: data:; "
         "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+_MAX_METADATA_CHARS = 500
+
+
+def _clean_history(raw: str) -> list[dict]:
+    """The conversation travels through a hidden form field, so it is input
+    like any other. Anything not shaped like a turn of this app is dropped."""
+    try:
+        turns = json.loads(raw)
+    except (ValueError, RecursionError):
+        return []
+    if not isinstance(turns, list):
+        return []
+
+    def text(value: object) -> str | None:
+        return value if isinstance(value, str) else None
+
+    clean: list[dict] = []
+    for turn in turns:
+        if not isinstance(turn, dict) or turn.get("role") not in ("user", "assistant"):
+            continue
+        evidence = []
+        for p in turn.get("evidence") if isinstance(turn.get("evidence"), list) else []:
+            loc = p.get("locator") if isinstance(p, dict) else None
+            if (isinstance(loc, dict) and all(isinstance(loc.get(k), str) and loc[k].isalnum() for k in ("item_id", "rep_id"))
+                    and all(type(loc.get(k)) is int for k in ("start", "end"))):
+                score = p.get("score")
+                evidence.append({
+                    "locator": {k: loc[k] for k in ("item_id", "rep_id", "start", "end")},
+                    "text": text(p.get("text")) or "",
+                    "score": score if isinstance(score, (int, float)) else None,
+                    "rationale": text(p.get("rationale")),
+                    "source_label": text(p.get("source_label")),
+                })
+        clean.append({
+            "role": turn["role"], "text": text(turn.get("text")), "evidence": evidence,
+            "absence_note": text(turn.get("absence_note")), "llm_error": text(turn.get("llm_error")),
+        })
+    return clean
+
+
+@contextmanager
+def _readable_upload() -> Iterator[None]:
+    """A file that cannot be read is the sender's problem to hear about, in
+    words; the parser's own message stays on the server."""
+    try:
+        yield
+    except FileNotFoundError as exc:  # the OCR program is not installed
+        raise HTTPException(status_code=415, detail="Images cannot be read on this server (no OCR engine).") from exc
+    except (ET.ParseError, subprocess.SubprocessError, ValueError, RecursionError) as exc:
+        log.warning("upload rejected: %s", type(exc).__name__)
+        raise HTTPException(status_code=400, detail="This file could not be read. Is it a valid PDF, XML or text file?") from exc
+
+
 _SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
 _CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
 _ALWAYS_ALLOWED = ("/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
@@ -215,6 +274,9 @@ def build_app(
         # allowed because the templates use them; what this stops is a planted external script, a form posting elsewhere,
         # plugins, and a <base> that re-points every relative link.
         response.headers.setdefault("Content-Security-Policy", _CSP)
+        if SESSION_COOKIE in request.cookies and not request.url.path.startswith("/static/"):
+            # a shared computer or an intermediate cache must not keep someone's research
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.middleware("http")
@@ -290,7 +352,6 @@ def build_app(
     _serializer = make_serializer(session_secret or secrets.token_urlsafe(32)) if account_store is not None else None
     _user_repos: dict[str, DHRARepo] = {}
 
-    _revoked: dict[tuple[str, str], float] = {}  # logged-out (user_id, session id) -> expiry (in-process)
     _login_limiter_user = AttemptLimiter(5, 15 * 60)    # failures per username
     _login_limiter_ip = AttemptLimiter(20, 15 * 60)     # failures per client address
     _signup_limiter = AttemptLimiter(5, 60 * 60)        # sign-up attempts per client address
@@ -310,7 +371,7 @@ def build_app(
         return _session_account(*session, session_issued_at(_serializer, value))
 
     def _session_account(user_id: str, sid: str, issued: float) -> Account | None:
-        if account_store is None or _revoked.get((user_id, sid), 0) > time.time():
+        if account_store is None or account_store.session_ended(user_id, sid):
             return None
         account = account_store.get_by_id(user_id)
         if account is not None and issued < int(account.sessions_valid_from):
@@ -521,11 +582,9 @@ def build_app(
     def logout(request: Request) -> RedirectResponse:
         resp = RedirectResponse("/", status_code=303)
         session = session_from_cookie(_serializer, request.cookies.get(SESSION_COOKIE)) if _serializer is not None else None
-        if session is not None:  # sessions are stateless: revoke the signed (user, session id) so every spelling of the cookie stops working
-            now = time.time()
-            for k in [k for k, exp in _revoked.items() if exp <= now]:
-                del _revoked[k]
-            _revoked[session] = now + SESSION_MAX_AGE
+        if session is not None and account_store is not None:
+            # sessions are stateless: end the signed (user, session id) so every spelling of the cookie stops working
+            account_store.end_session(*session, time.time() + SESSION_MAX_AGE)
         resp.delete_cookie(SESSION_COOKIE, secure=_cookie_secure(request), httponly=True, samesite="lax")
         forget_sign_in_flow(resp)
         return resp
@@ -699,10 +758,7 @@ def build_app(
     @app.post("/chat", response_class=HTMLResponse)
     def chat_post(request: Request, message: str = Form(...), history_json: str = Form("[]"), llm_model_id: str = Form("")) -> HTMLResponse:
         repo = _current_repo(request)
-        try:
-            history = json.loads(history_json)
-        except json.JSONDecodeError:
-            history = []
+        history = _clean_history(history_json)
         client = _llm_client_or_none(request)
         model_error = None
         if llm_model_id:
@@ -764,13 +820,15 @@ def build_app(
         file: UploadFile | None = None,
     ) -> RedirectResponse:
         repo = _current_repo(request)
+        if any(len(v) > _MAX_METADATA_CHARS for v in (source_id, access_basis, licence_id, original_reference)):
+            raise HTTPException(status_code=400, detail=f"source details are limited to {_MAX_METADATA_CHARS} characters each")
         kwargs: dict[str, Any] = {
             "source_id": source_id,
             "access_basis": access_basis,
             "licence_id": licence_id or None,
             "original_reference": original_reference or None,
         }
-        with _writing(repo):
+        with _writing(repo), _readable_upload():
             if file is not None and file.filename:
                 data = file.file.read()
                 name = file.filename.lower()
@@ -1057,7 +1115,7 @@ def build_app(
             request, "claim_detail.html", _ctx("claims", request, assessment=assessment, history=history, provenance=provenance)
         )
 
-    def _parse_locators(raw: str) -> list[Locator]:
+    def _parse_locators(repo: DHRARepo, raw: str) -> list[Locator]:
         """One 'item_id,rep_id,start,end' per line -- the plain-text
         locator-entry format the claim form posts."""
         locators = []
@@ -1069,7 +1127,12 @@ def build_app(
             if len(parts) != 4:
                 raise HTTPException(status_code=400, detail=f"malformed locator line: {line!r}")
             item_id, rep_id, start, end = parts
-            locators.append(Locator(item_id=item_id, rep_id=rep_id, start=int(start), end=int(end)))
+            try:
+                locator = Locator(item_id=item_id, rep_id=rep_id, start=int(start), end=int(end))
+                repo.resolve(locator)  # a claim must never be stored with evidence that is not there
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=f"locator does not point to a passage: {line!r}") from exc
+            locators.append(locator)
         return locators
 
     @app.post("/claims/assess")
@@ -1084,9 +1147,9 @@ def build_app(
         run_independence: bool = Form(False),
     ) -> RedirectResponse:
         repo = _current_repo(request)
-        supporting_locs = _parse_locators(supporting)
-        contradicting_locs = _parse_locators(contradicting)
-        negating_locs = _parse_locators(negating)
+        supporting_locs = _parse_locators(repo, supporting)
+        contradicting_locs = _parse_locators(repo, contradicting)
+        negating_locs = _parse_locators(repo, negating)
 
         if run_independence and supporting_locs:
             repo.assess_claim_with_independence(claim_id=claim_id, claim_text=claim_text, supporting=supporting_locs, actor=_actor(request, actor))

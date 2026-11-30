@@ -7,8 +7,10 @@ ENV LANG=C.UTF-8 \
     PYTHONUNBUFFERED=1
 
 # poppler-utils: pdftotext, used by PdfToTextTranscriber for PDF uploads.
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils \
-    && rm -rf /var/lib/apt/lists/*
+# upgrade first: the base image can lag behind Debian's security fixes
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends poppler-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip setuptools wheel
 
 RUN useradd -m -u 1000 user
 USER user

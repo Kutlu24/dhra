@@ -175,6 +175,11 @@ def _dismissed_work_ids(repo: DHRARepo) -> set[str]:
     return dismissed
 
 
+def _web_link(link: object) -> str | None:
+    """Links come from an outside service: only web addresses reach a page."""
+    return link if isinstance(link, str) and link.strip().lower().startswith(("https://", "http://")) else None
+
+
 def list_candidates(repo: DHRARepo, *, include_dismissed: bool = False) -> list[LiteratureCandidate]:
     candidates: dict[str, LiteratureCandidate] = {}
     for event in repo.events.read_all():
@@ -186,7 +191,7 @@ def list_candidates(repo: DHRARepo, *, include_dismissed: bool = False) -> list[
                 authors=tuple(event.get("authors") or ()),
                 publication_date=event.get("publication_date"),
                 doi=event.get("doi"),
-                link=event.get("link"),
+                link=_web_link(event.get("link")),
                 found_ts=event["ts"],
             )
     results = list(candidates.values())

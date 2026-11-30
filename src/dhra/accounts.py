@@ -21,6 +21,7 @@ import re
 import secrets
 import shutil
 import threading
+import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +30,7 @@ from dhra.store.events import EventLog
 from dhra.ulid import new_ulid
 
 _ACCOUNT_EVENT_TYPES = frozenset(
-    {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased"}
+    {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased", "account.session_ended"}
 )
 _PBKDF2_ITERATIONS = 600_000
 _MAX_USERNAME, _MAX_PASSWORD, _MAX_EMAIL = 64, 1024, 254
@@ -98,6 +99,21 @@ class AccountStore:
         self.users_dir = self.accounts_dir / "users"
         # "is this name still free?" and "take it" must be one step, or simultaneous sign-ups all succeed
         self._write_lock = threading.RLock()
+
+    def end_session(self, user_id: str, session_id: str, expires: float) -> None:
+        """Logout. Written down so that a restart of the server does not make
+        the signed cookie, which is valid by itself, work again."""
+        with self._write_lock:
+            if self.get_by_id(user_id) is not None:
+                self.events.append("account.session_ended", user_id=user_id, session_id=session_id, expires=expires)
+
+    def session_ended(self, user_id: str, session_id: str) -> bool:
+        now = time.time()
+        return any(
+            e["type"] == "account.session_ended" and e["user_id"] == user_id and e["session_id"] == session_id
+            and e["expires"] > now
+            for e in self.events.read_all()
+        )
 
     def _fold(self) -> tuple[dict[str, Account], dict[str, Account]]:
         by_id: dict[str, Account] = {}

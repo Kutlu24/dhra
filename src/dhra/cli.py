@@ -382,7 +382,7 @@ def cmd_web(args: argparse.Namespace) -> None:
     app = build_app(repo, expected_languages=expected, demo_banner=demo_banner, accounts_dir=accounts_dir, session_secret=session_secret)
     accounts_note = f", accounts: {accounts_dir}" if accounts_dir else ""
     print(f"DHRA web UI: http://{args.host}:{args.port}  (store: {repo.root}{accounts_note})")
-    uvicorn.run(app, host=args.host, port=args.port)
+    uvicorn.run(app, host=args.host, port=args.port, server_header=False)
 
 
 def build_parser() -> argparse.ArgumentParser:

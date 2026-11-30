@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from pathlib import Path
 
@@ -123,7 +124,8 @@ async def speak(room_id: str, request: Request, audio: UploadFile, language: str
             speech.transcribe, audio_bytes, audio.filename or "utterance.webm", language
         )
     except speech.SpeechError as exc:
-        raise HTTPException(502, f"Transcription failed: {exc}") from exc
+        logging.warning("transcription failed: %s", exc)
+        raise HTTPException(502, "Transcription failed.") from exc
 
     if not original_text:
         return {"skipped": True}

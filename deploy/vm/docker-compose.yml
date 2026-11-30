@@ -24,10 +24,24 @@ services:
       - dhra_data:/data   # accounts and all uploads: keep on the VM's own disk, not on a network share
       - ./secrets:/app-secrets:ro   # key files, e.g. Apple's .p8
     # no published port: only Caddy can reach the app
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # only what the start script (hand the volume to the app user, then drop to it) and backup/restore need
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: ${DHRA_MEM_LIMIT:-3g}
+    pids_limit: 512
+    logging: &logging
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
 
   caddy:
     image: caddy:2
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 256
+    logging: *logging
     depends_on: [dhra]
     ports:
       - "${HTTP_BIND:-80}:80"

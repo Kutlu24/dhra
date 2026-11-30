@@ -159,6 +159,17 @@ cd /opt/dhra && sudo ./deploy/vm/backup.sh && sudo git pull && cd deploy/vm && s
 Python dependencies are not pinned, so a rebuild can pull newer versions: check the site afterwards
 (`sudo docker compose logs --tail 50 dhra`).
 
+## Security notes
+
+- The containers run with reduced rights and capped log files; the app itself runs as an unprivileged user.
+  `DHRA_MEM_LIMIT` (default 3g) caps its memory.
+- Rebuild regularly (`sudo docker compose build --pull && sudo docker compose up -d`): that is how security fixes of
+  Debian and the Python packages arrive. Dependencies are not pinned.
+- Backups are not encrypted and contain everything users uploaded: restrict who can read the folder.
+- Known and accepted for now: pages allow inline scripts (no injection was found in testing); five wrong passwords lock
+  that account name for 15 minutes, which anyone who knows the name can trigger (SWITCH accounts have no password);
+  searches are logged even when a user's storage is full.
+
 ## Before opening it to many users or to the internet
 
 Known gaps in the application, as of this writing:

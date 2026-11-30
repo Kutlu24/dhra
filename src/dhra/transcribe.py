@@ -55,6 +55,9 @@ class ManualTranscriber:
         )
 
 
+PROGRAM_TIMEOUT = 120  # seconds
+
+
 class PdfToTextTranscriber:
     """Real backend: shells out to the system `pdftotext` (poppler-utils).
     Not an OCR engine -- only extracts embedded text layers; a scanned
@@ -81,6 +84,7 @@ class PdfToTextTranscriber:
                 capture_output=True,
                 text=True,
                 check=True,
+                timeout=PROGRAM_TIMEOUT,  # a crafted file must not occupy a worker for ever
             )
         # pdftotext appends a form-feed (page separator) after the last
         # page too, which renders as a stray control-picture glyph in a
@@ -130,6 +134,7 @@ class TesseractTranscriber:
                     capture_output=True,
                     text=True,
                     check=True,
+                    timeout=PROGRAM_TIMEOUT,
                 )
                 text = Path(out_base + ".txt").read_text(encoding="utf-8").strip()
                 tsv_text = Path(out_base + ".tsv").read_text(encoding="utf-8")

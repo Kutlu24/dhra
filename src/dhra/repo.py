@@ -201,6 +201,7 @@ class DHRARepo:
         original_reference: str | None = None,
         task: str | None = None,
     ) -> tuple[str, str]:
+        result = transcriber.transcribe(data)  # first: a file nothing can read leaves nothing behind
         item_id = self.acquire_item(
             data,
             source_id=source_id,
@@ -212,7 +213,6 @@ class DHRARepo:
             original_reference=original_reference,
             task=task,
         )
-        result = transcriber.transcribe(data)
         rep_id = self.create_representation(
             item_id=item_id,
             kind="transcription",

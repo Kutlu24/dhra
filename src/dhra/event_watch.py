@@ -446,7 +446,7 @@ def fetch_feed(
 
 
 def _event_id(feed_url: str, guid: str) -> str:
-    return hashlib.sha1(f"{feed_url}\n{guid}".encode()).hexdigest()[:16]
+    return hashlib.sha1(f"{feed_url}\n{guid}".encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def _matching_keywords(text: str, keywords: list[EventKeyword]) -> tuple[str, ...]:

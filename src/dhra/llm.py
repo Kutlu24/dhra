@@ -24,11 +24,15 @@ approval step) still has to verify or approve.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field
 
 import requests
+
+
+log = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -149,6 +153,7 @@ class LLMClient:
         exception. Every caller in this repo (dhra.chat, dhra.research_assistant,
         dhra.teaching, dhra.peer_review) is expected to catch LLMError and
         degrade, never to crash the request -- see their web routes."""
+        resp = None
         try:
             resp = self.session.post(
                 f"{self.config.base_url}/chat/completions",
@@ -165,14 +170,19 @@ class LLMClient:
             resp.raise_for_status()
             data = resp.json()
         except requests.exceptions.RequestException as exc:
-            raise LLMError(f"LLM backend request failed: {exc}") from exc
+            status = getattr(getattr(exc, "response", None), "status_code", None) or getattr(resp, "status_code", None)
+            log.warning("model request failed: %s", exc)
+            # the exception text names the server and its address: for the operator's log only
+            reason = f"HTTP {status}" if status else type(exc).__name__
+            raise LLMError(f"LLM backend request failed ({reason})") from exc
         except ValueError as exc:  # resp.json() on a non-JSON body (e.g. an HTML error/rate-limit page)
-            raise LLMError(f"LLM backend returned a non-JSON response: {exc}") from exc
+            raise LLMError("LLM backend returned a non-JSON response") from exc
         try:
             choice = data["choices"][0]
             content = choice["message"]["content"]
         except (KeyError, IndexError) as exc:
-            raise LLMError(f"unexpected response shape from LLM backend: {data!r}") from exc
+            log.warning("unexpected response shape from model backend: %.500r", data)
+            raise LLMError("unexpected response shape from LLM backend") from exc
         message = choice["message"]
         if not (content or "").strip() and (choice.get("finish_reason") == "length" or message.get("reasoning") or message.get("reasoning_content")):
             # Signature of a thinking model whose whole token budget went to

@@ -15,7 +15,7 @@ receives the backups. Language models and speech-to-text run on the university G
 ## Install
 
 ```sh
-sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx git cifs-utils
+sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx git cifs-utils age
 
 # swap, if the VM has little memory
 sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
@@ -121,17 +121,35 @@ Add to `/etc/fstab` (use the real server, share and folder; write a space in a n
 //FILESERVER/SHARE/FOLDER  /mnt/resstore  cifs  credentials=/etc/dhra/smb.cred,vers=3.0,file_mode=0600,dir_mode=0700,nofail,_netdev  0  0
 ```
 
+### Encryption key
+
+Backups are encrypted with [age](https://age-encryption.org). The VM only gets the public key, so neither the VM nor
+anyone who can read the share can open them. **Make the key pair on your own computer, not on the VM**:
+
 ```sh
-sudo mkdir -p /mnt/resstore && sudo mount /mnt/resstore
-sudo /opt/dhra/deploy/vm/backup.sh          # test once
-echo '30 2 * * * root /opt/dhra/deploy/vm/backup.sh >> /var/log/dhra-backup.log 2>&1' | sudo tee /etc/cron.d/dhra-backup
+age-keygen -o dhra-backup.key        # prints the public key, a line starting with age1
 ```
 
-Backups contain password hashes and everything users uploaded: restrict who can read that folder. The app pauses for a
-few seconds while the copy is made. The newest 30 copies are kept. Try a restore once before relying on them:
+Store `dhra-backup.key` in a password manager and a second safe place. **Without it the backups cannot be restored,
+and there is no way to recover it.** On the VM, put the public key (one line) into `/etc/dhra/backup-recipients.txt`;
+a second line with a colleague's public key lets them restore too.
+
+### Schedule
 
 ```sh
-sudo ./restore.sh /mnt/resstore/dhra-YYYY-MM-DD-HHMMSS.tar.gz --yes     # replaces all current data
+sudo mkdir -p /mnt/resstore && sudo mount /mnt/resstore
+sudo /opt/dhra/deploy/vm/backup.sh /mnt/resstore/backups          # test once
+echo '30 2 * * * root /opt/dhra/deploy/vm/backup.sh /mnt/resstore/backups >> /var/log/dhra-backup.log 2>&1' | sudo tee /etc/cron.d/dhra-backup
+```
+
+Backups contain password hashes and everything users uploaded. The app pauses for a few seconds while the copy is
+made; an unencrypted copy exists on the VM's disk only during that run. The newest 30 copies are kept.
+
+Try a restore once before relying on them. Copy the private key to the VM for it and delete it afterwards:
+
+```sh
+sudo ./restore.sh /mnt/resstore/backups/dhra-YYYY-MM-DD-HHMMSS.tar.gz.age --yes /root/dhra-backup.key   # replaces all current data
+sudo rm /root/dhra-backup.key
 ```
 
 ## Moving data from an existing install
@@ -139,7 +157,7 @@ sudo ./restore.sh /mnt/resstore/dhra-YYYY-MM-DD-HHMMSS.tar.gz --yes     # replac
 On the old host (container name as shown by `docker ps`):
 
 ```sh
-docker exec CONTAINER tar -C /data -czf - store accounts > dhra-data.tar.gz
+docker exec CONTAINER tar -C /data -czf - store accounts > dhra-data.tar.gz     # unencrypted: delete it afterwards
 ```
 
 Copy the file to the VM, run `sudo ./restore.sh dhra-data.tar.gz --yes`, then delete the copy. Passwords keep working.
@@ -153,7 +171,7 @@ echo '0 9 * * 1 root /opt/dhra/deploy/vm/event-report.sh USERNAME /var/lib/dhra-
 ## Updating
 
 ```sh
-cd /opt/dhra && sudo ./deploy/vm/backup.sh && sudo git pull && cd deploy/vm && sudo docker compose up -d --build
+cd /opt/dhra && sudo ./deploy/vm/backup.sh /mnt/resstore/backups && sudo git pull && cd deploy/vm && sudo docker compose up -d --build
 ```
 
 Python dependencies are not pinned, so a rebuild can pull newer versions: check the site afterwards
@@ -165,7 +183,7 @@ Python dependencies are not pinned, so a rebuild can pull newer versions: check 
   `DHRA_MEM_LIMIT` (default 3g) caps its memory.
 - Rebuild regularly (`sudo docker compose build --pull && sudo docker compose up -d`): that is how security fixes of
   Debian and the Python packages arrive. Dependencies are not pinned.
-- Backups are not encrypted and contain everything users uploaded: restrict who can read the folder.
+- Backups are encrypted (see above). Whoever holds the private key can read everything users uploaded.
 - Known and accepted for now: pages allow inline scripts (no injection was found in testing); five wrong passwords lock
   that account name for 15 minutes, which anyone who knows the name can trigger (SWITCH accounts have no password);
   searches are logged even when a user's storage is full.

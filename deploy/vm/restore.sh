@@ -1,16 +1,37 @@
 #!/bin/sh
 # REPLACES all accounts and research data on this server with the contents of a backup.
-# Usage: restore.sh backup.tar.gz --yes
+# Usage: restore.sh backup.tar.gz.age --yes /path/to/private-key
+#        restore.sh backup.tar.gz --yes            (an unencrypted copy)
 set -eu
-if [ $# -ne 2 ] || [ "$2" != "--yes" ]; then
-  echo "usage: $0 backup.tar.gz --yes   (everything currently in DHRA is deleted)" >&2
+usage() {
+  echo "usage: $0 backup.tar.gz[.age] --yes [private key file]   (everything currently in DHRA is deleted)" >&2
   exit 2
-fi
+}
+[ $# -ge 2 ] && [ $# -le 3 ] && [ "$2" = "--yes" ] || usage
 file=$(readlink -f -- "$1")
+key=
+[ $# -lt 3 ] || key=$(readlink -f -- "$3")
 cd "$(dirname "$0")"
+
+plain=
+trap '[ -z "$plain" ] || rm -f "$plain"' EXIT
+trap 'exit 1' INT TERM
+case "$file" in
+  *.age)
+    [ -n "$key" ] || { echo "this backup is encrypted: name the private key file" >&2; exit 2; }
+    command -v age >/dev/null || { echo "age is not installed (apt install age)" >&2; exit 1; }
+    umask 077
+    plain=$(mktemp)
+    age -d -i "$key" -o "$plain.new" "$file" || { rm -f "$plain.new"; echo "could not decrypt: wrong key or damaged file" >&2; exit 1; }
+    mv "$plain.new" "$plain"
+    source=$plain
+    ;;
+  *) source=$file ;;
+esac
+
 # check the archive before anything is deleted
-tar -tzf "$file" | grep -q '^\(\./\)\{0,1\}accounts/' || { echo "not a DHRA backup: $file" >&2; exit 1; }
+tar -tzf "$source" >/dev/null 2>&1 && tar -tzf "$source" | grep -q '^\(\./\)\{0,1\}accounts/' || { echo "not a DHRA backup: $file" >&2; exit 1; }
 docker compose stop dhra
-docker compose run --rm -T --no-deps --entrypoint sh dhra -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$file"
+docker compose run --rm -T --no-deps --entrypoint sh dhra -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$source"
 docker compose up -d
 echo "restored from $file"

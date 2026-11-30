@@ -9,7 +9,7 @@
   # 60 requests/minute, 2000 requests/hour for unauthenticated access.
   # The 60/minute figure is the binding constraint in practice.
   rate_limit: { requests: 60, per_seconds: 60 }
-  identify_as: "DHRA/0.1 (research prototype; contact: kutluhn.yilmaz@gmail.com)"
+  identify_as: "DHRA/0.1 (research prototype; https://github.com/Kutlu24/dhra)"
   bulk_download: prohibited
   redistribution: prohibited
   tdm_basis: licensed

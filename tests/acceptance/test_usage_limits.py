@@ -1,0 +1,200 @@
+"""Usage limits of a shared installation. No network: the model call itself is
+replaced, everything around it is real."""
+
+from __future__ import annotations
+
+import json
+import re
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+
+from dhra.llm import LLMClient, LLMConfig
+from dhra.repo import DHRARepo
+from dhra.web.app import build_app
+from dhra.web.limits import MB, Ledger, LimitReached, LimitedLLMClient, Limits, Usage
+
+SITE = "https://testserver"
+
+
+class Mailer:
+    def __init__(self):
+        self.sent = []
+
+    def send(self, to, subject, body):
+        self.sent.append((to, body))
+
+
+@pytest.fixture(autouse=True)
+def fake_model(monkeypatch):
+    calls = []
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://model.example/v1")
+    monkeypatch.setenv("DHRA_GLM_API_KEY", "k")
+    monkeypatch.setattr(LLMClient, "complete", lambda self, messages, **kw: calls.append(messages) or "A question?")
+    return calls
+
+
+def app_with(tmp_path, **limits):
+    limits.setdefault("free_disk_mb", 0)
+    return build_app(DHRARepo(tmp_path / "shared"), accounts_dir=tmp_path / "accounts", limits=Limits(**limits))
+
+
+def user(app, name="anna"):
+    c = TestClient(app, base_url=SITE, follow_redirects=False)
+    r = c.post("/signup", data={"username": name, "password": "password-123", "password_confirm": "password-123"})
+    assert r.status_code == 303, r.text
+    return c
+
+
+def add(c, text="The bridge at Tokat was repaired in 1849.", source="s"):
+    return c.post("/ingest", data={"source_id": source, "text": text})
+
+
+def ask(c):
+    return c.post("/assistant/research-questions", data={"context_query": "Tokat", "actor": "a"})
+
+
+def test_model_requests_per_user_and_day(tmp_path, fake_model):
+    app = app_with(tmp_path, llm_per_day=2, llm_per_hour=0)
+    anna, ben = user(app), user(app, "ben")
+    add(anna), add(ben)
+    assert [ask(anna).status_code for _ in range(3)] == [303, 303, 429]
+    assert ask(ben).status_code == 303 and len(fake_model) == 3
+    assert "2 / 2" in anna.get("/account").text
+
+
+def test_model_requests_per_hour_and_for_the_whole_installation(tmp_path):
+    hourly = app_with(tmp_path / "h", llm_per_hour=1)
+    anna = user(hourly)
+    add(anna)
+    assert [ask(anna).status_code for _ in range(2)] == [303, 429]
+    shared = app_with(tmp_path / "t", llm_per_day_total=1)
+    first, second = user(shared), user(shared, "ben")
+    add(first), add(second)
+    assert ask(first).status_code == 303 and ask(second).status_code == 429
+
+
+def test_chat_keeps_showing_evidence_when_the_limit_is_reached(tmp_path, fake_model):
+    anna = user(app_with(tmp_path, llm_per_day=1))
+    add(anna)
+    for _ in range(2):
+        r = anna.post("/chat", data={"message": "Tokat", "history_json": "[]"})
+    assert r.status_code == 200 and "limit of 1 model requests" in r.text and "Tokat" in r.text
+    assert len(fake_model) == 1
+
+
+def test_every_model_call_is_asked_for_not_only_every_page(tmp_path, fake_model):
+    usage = Usage(Limits(llm_per_day=2, llm_per_hour=0, llm_input_chars=50), Ledger(tmp_path / "u.json"))
+
+    def ask_limit(characters):
+        refusal = usage.llm("u:1", False, characters=characters)
+        return refusal.key if refusal else None
+
+    client = LimitedLLMClient(LLMConfig("https://m", "k", "m"), ask_limit)
+    with pytest.raises(LimitReached, match="input_too_long"):
+        client.complete([{"role": "user", "content": "x" * 51}])
+    client.complete([{"role": "user", "content": "a"}])
+    client.complete([{"role": "user", "content": "b"}])
+    with pytest.raises(LimitReached, match="llm_day"):
+        client.complete([{"role": "user", "content": "c"}])
+    assert len(fake_model) == 2
+
+
+def test_counts_survive_a_restart_and_start_again_next_day(tmp_path):
+    day = ["2026-12-01"]
+    path = tmp_path / "usage.json"
+    Ledger(path, today=lambda: day[0]).take("llm", "u:1", per_user=1)
+    assert Ledger(path, today=lambda: day[0]).take("llm", "u:1", per_user=1) == "user"
+    day[0] = "2026-12-02"
+    assert Ledger(path, today=lambda: day[0]).take("llm", "u:1", per_user=1) is None
+    path.write_text("broken")
+    assert Ledger(path).used("llm") == 0
+
+
+def test_storage_text_and_source_limits(tmp_path):
+    anna = user(app_with(tmp_path, storage_mb=1, text_mb=1, sources=2))
+    big_text = anna.post("/ingest", data={"source_id": "t"}, files={"file": ("a.txt", b"x" * (2 * MB), "text/plain")})
+    assert big_text.status_code == 413  # would not fit (pasted fields are capped at 1 MB by the form parser already)
+    big_pdf = anna.post("/ingest", data={"source_id": "p"}, files={"file": ("a.pdf", b"%PDF" + b"0" * (2 * MB), "application/pdf")})
+    assert big_pdf.status_code == 413
+    assert add(anna).status_code == 303 and add(anna, "second", "t").status_code == 303
+    r = add(anna, "third", "u")
+    assert r.status_code == 413 and "2 sources" in r.json()["detail"]
+
+
+def test_a_full_store_takes_nothing_new_but_can_be_emptied(tmp_path):
+    app = app_with(tmp_path, text_mb=1)
+    anna = user(app)
+    item = add(anna).headers["location"].rsplit("/", 1)[1]
+    store = next((tmp_path / "accounts" / "users").iterdir()) / "store"
+    DHRARepo(store).events.append("tool.invoked", tool="t", purpose="x" * MB, parameters={})
+    note = anna.post("/annotate", data={"target_type": "item", "target_id": item, "text": "n", "actor": "a"})
+    assert note.status_code == 413
+    assert anna.post("/lang/de").status_code != 413
+    assert anna.post(f"/account/sources/{item}/delete", data={"confirm": "yes"}).status_code == 303
+
+
+def test_a_nearly_full_disk_stops_uploads(tmp_path):
+    anna = user(app_with(tmp_path, free_disk_mb=10**9))
+    assert add(anna).status_code == 413
+
+
+def test_interpreter_and_check_requests_are_counted(tmp_path, monkeypatch):
+    monkeypatch.setattr("dhra.interpreter.speech.synthesize", lambda text, lang="": b"mp3")
+    monkeypatch.setattr("dhra.event_watch.check_events", lambda repo: ([], []))
+    anna = user(app_with(tmp_path, speech_per_day=2, checks_per_day=1))
+    codes = [anna.post("/interpreter/tts", data={"text": "hi", "language": "en"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    speak = anna.post("/interpreter/rooms/abc/speak", data={"language": "en"}, files={"audio": ("a.webm", b"x", "audio/webm")})
+    assert speak.status_code == 429
+    assert [anna.post("/events/check").status_code for _ in range(2)] == [303, 429]
+
+
+def test_new_accounts_and_mails_are_capped_for_the_installation(tmp_path):
+    app = app_with(tmp_path / "a", new_accounts_per_day=1)
+    user(app)
+    r = TestClient(app, base_url=SITE).post("/signup", data={"username": "ben", "password": "password-123", "password_confirm": "password-123"})
+    assert r.status_code == 429
+    mailer = Mailer()
+    mail_app = build_app(DHRARepo(tmp_path / "m"), accounts_dir=tmp_path / "m-acc", session_secret="s" * 32, public_url=SITE,
+                         mailer=mailer, sign_in_providers={}, limits=Limits(mails_per_day=1, new_accounts_per_day=1, free_disk_mb=0))
+    c = TestClient(mail_app, base_url=SITE, follow_redirects=False)
+    for address in ("a@example.org", "b@example.org"):
+        assert c.post("/signup/email", data={"email": address}).status_code == 200  # same answer, no second mail
+    assert len(mailer.sent) == 1
+    token = parse_qs(urlsplit(re.search(r"https://\S+", mailer.sent[0][1]).group(0)).query)["token"][0]
+    form = {"token": token, "password": "password-123", "password_confirm": "password-123"}
+    assert c.post("/signup/confirm", data=form).status_code == 303
+
+
+def test_exempt_addresses_keep_the_installation_totals_only(tmp_path):
+    usage = Usage(Limits(llm_per_day=1, llm_per_hour=1, llm_per_day_total=3, free_disk_mb=0), Ledger(tmp_path / "u.json"))
+    assert [usage.llm("u:1", True) for _ in range(3)] == [None] * 3
+    assert usage.llm("u:1", True).key == "limit.total"
+
+
+def test_deleting_an_account_removes_its_counts(tmp_path):
+    app = app_with(tmp_path)
+    anna = user(app)
+    add(anna), ask(anna)
+    data = tmp_path / "accounts" / "usage.json"
+    assert any(k.startswith("u:") for k in json.loads(data.read_text())["counts"]["llm"])
+    assert anna.post("/account/delete", data={"confirm_name": "anna", "password": "password-123"}).status_code == 200
+    counts = json.loads(data.read_text())["counts"]["llm"]
+    assert list(counts) == ["*"] and counts["*"] == 1
+
+
+def test_settings_come_from_the_environment_and_typos_are_loud():
+    limits = Limits.from_env({"DHRA_LIMIT_LLM_PER_DAY": "7", "DHRA_LIMIT_STORAGE_MB": "0", "DHRA_LIMIT_EXEMPT_EMAILS": " A@Unibe.ch ,"})
+    assert (limits.llm_per_day, limits.storage_mb, limits.exempt_emails) == (7, 0, frozenset({"a@unibe.ch"}))
+    for bad in ("-1", "many", "1.5"):
+        with pytest.raises(ValueError):
+            Limits.from_env({"DHRA_LIMIT_LLM_PER_DAY": bad})
+
+
+def test_without_accounts_there_are_no_limits(tmp_path, fake_model, monkeypatch):
+    monkeypatch.setenv("DHRA_LIMIT_LLM_PER_DAY", "1")
+    c = TestClient(build_app(DHRARepo(tmp_path / "s")), follow_redirects=False)
+    add(c)
+    assert [ask(c).status_code for _ in range(2)] == [303, 303]

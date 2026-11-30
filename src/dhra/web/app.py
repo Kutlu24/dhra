@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -48,7 +49,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
 from fastapi.staticfiles import StaticFiles
@@ -86,6 +87,7 @@ from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
+from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.oidc import OIDCClient, Provider, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
@@ -151,6 +153,9 @@ LLM_COOKIE = "dhra_llm"
 _CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob: data:; "
         "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+_SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
+_CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
+_ALWAYS_ALLOWED = ("/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
 _INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp"})
 _BLOB_EXT = {"application/pdf": ".pdf", "application/tei+xml": ".xml", "text/plain": ".txt"}
 
@@ -167,6 +172,7 @@ def build_app(
     mailer: Mailer | None = None,
     sign_in_providers: dict[str, Provider] | None = None,
     oidc_client: OIDCClient | None = None,
+    limits: Limits | None = None,
 ) -> FastAPI:
     security = security or SecurityConfig.from_env()
     mailer = mailer if mailer is not None else Mailer.from_env()
@@ -207,6 +213,21 @@ def build_app(
         # plugins, and a <base> that re-points every relative link.
         response.headers.setdefault("Content-Security-Policy", _CSP)
         return response
+
+    @app.middleware("http")
+    async def _usage_limits(request: Request, call_next: Any) -> Response:
+        if usage is not None and request.method == "POST":
+            path = request.url.path.rstrip("/")
+            kind = "speech" if _SPEECH_PATH.match(path) else "checks" if path in _CHECK_PATHS else None
+            refusal = usage.counted(kind, *_who(request)) if kind else None
+            if refusal is not None:
+                return JSONResponse({"detail": _refusal_text(request, refusal)}, status_code=429)
+            # a full store takes nothing new; deleting, signing in and out stay possible
+            if not path.startswith(_ALWAYS_ALLOWED) and not path.startswith("/interpreter"):
+                refusal = usage.room(_current_repo(request), _who(request)[1])
+                if refusal is not None:
+                    return JSONResponse({"detail": _refusal_text(request, refusal)}, status_code=413)
+        return await call_next(request)
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     app.add_middleware(SecurityMiddleware, config=security, is_authenticated=lambda h: _is_authenticated(h))
@@ -253,6 +274,8 @@ def build_app(
     # always returns the one shared `repo`. When set, a session cookie
     # (signed, see dhra.web.session) selects a per-account DHRARepo instead.
     account_store = AccountStore(accounts_dir) if accounts_dir is not None else None
+    # single-user use (no accounts) has no limits
+    usage = None if accounts_dir is None else Usage(limits or Limits.from_env(), Ledger(Path(accounts_dir) / "usage.json"))
     _serializer = make_serializer(session_secret or secrets.token_urlsafe(32)) if account_store is not None else None
     _user_repos: dict[str, DHRARepo] = {}
 
@@ -294,6 +317,21 @@ def build_app(
         username wins over whatever the form field says."""
         user = _current_user(request)
         return user.username if user is not None else supplied
+
+    def _who(request: Request) -> tuple[str, bool]:
+        """(whom to count against, exempt from per-user limits)."""
+        account = _current_user(request)
+        if account is None:
+            return f"ip:{_client_ip(request)}", False
+        return f"u:{account.user_id}", account.email in usage.limits.exempt_emails  # type: ignore[union-attr]
+
+    def _refusal_text(request: Request, refusal: Refusal) -> str:
+        lang = resolve_language(request.cookies.get(LANGUAGE_COOKIE))
+        return str(translate(lang, refusal.key, n=refusal.limit))
+
+    def _require_room(request: Request, repo: DHRARepo, **new: Any) -> None:
+        if usage is not None and (refusal := usage.room(repo, _who(request)[1], **new)) is not None:
+            raise HTTPException(status_code=413, detail=_refusal_text(request, refusal))
 
     def _current_repo(request: Request) -> DHRARepo:
         """No accounts configured, or no valid session -> the shared
@@ -428,6 +466,8 @@ def build_app(
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="Passwords don't match."))
         if "@" in username:  # an address belongs to whoever can prove they read its mail
             return templates.TemplateResponse(request, "signup.html", _ctx("", request, error="A user name cannot contain @."))
+        if usage is not None and not usage.installation("accounts"):
+            return templates.TemplateResponse(request, "signup.html", _ctx("", request, error=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "auth.signup_limit"))), status_code=429)
         try:
             account = store.create_account(username, password)
         except AccountsError as exc:
@@ -474,6 +514,10 @@ def build_app(
         forget_sign_in_flow(resp)
         return resp
 
+    def _forget_user(user_id: str) -> None:
+        _user_repos.pop(user_id, None)
+        usage.ledger.forget(f"u:{user_id}")  # type: ignore[union-attr]
+
     if account_store is not None:
         register_auth_routes(app, AuthContext(
             store=account_store, secret=session_secret or secrets.token_urlsafe(32), templates=templates, ctx=_ctx,
@@ -485,7 +529,8 @@ def build_app(
             lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
             client_ip=_client_ip, cookie_secure=_cookie_secure,
             user_repo=lambda account: _repo_of(account),
-            forget_user=lambda user_id: _user_repos.pop(user_id, None),
+            forget_user=_forget_user,
+            usage=usage,
             signup_closed=security.signup_closed, public_url=public_url, mailer=mailer,
             providers=sign_in_providers, oidc=oidc_client or OIDCClient(),
         ))
@@ -597,7 +642,16 @@ def build_app(
 
     def _llm_client_or_none(request: Request) -> LLMClient | None:
         profile = _selected_profile(request)
-        return LLMClient(profile.config) if profile is not None else None
+        if profile is None:
+            return None
+        if usage is None:
+            return LLMClient(profile.config)
+
+        def ask(characters: int) -> str | None:
+            refusal = usage.llm(*_who(request), characters=characters)
+            return None if refusal is None else _refusal_text(request, refusal)
+
+        return LimitedLLMClient(profile.config, ask)
 
     def _websearch_client_or_none() -> WebSearchClient | None:
         try:
@@ -703,6 +757,8 @@ def build_app(
         if file is not None and file.filename:
             data = file.file.read()
             name = file.filename.lower()
+            is_text = not name.endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".xml", ".tei"))
+            _require_room(request, repo, new_files=len(data), new_text=len(data) if is_text else 0, new_source=True)
             if name.endswith(".pdf"):
                 item_id, _rep_id = repo.ingest_pdf(data, **kwargs)
             elif name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
@@ -721,6 +777,8 @@ def build_app(
             else:
                 item_id, _rep_id = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
         elif text.strip():
+            size = len(text.encode("utf-8"))
+            _require_room(request, repo, new_files=size, new_text=size, new_source=True)
             item_id, _rep_id = repo.ingest_text(text, **kwargs)
         else:
             raise HTTPException(status_code=400, detail="provide either text or a file")
@@ -1173,6 +1231,8 @@ def build_app(
         client = _llm_client_or_none(request)
         if client is None:
             raise HTTPException(status_code=503, detail="No LLM backend configured -- set DHRA_GLM_BASE_URL and DHRA_GLM_API_KEY (or DHRA_LLM_MODELS).")
+        if usage is not None and (refusal := usage.llm(*_who(request), count=False)) is not None:
+            raise HTTPException(status_code=429, detail=_refusal_text(request, refusal))
         return client
 
     @app.post("/assistant/research-questions")

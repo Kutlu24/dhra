@@ -55,6 +55,27 @@ An address is stored only when the person proved it (mailed link) or the provide
 never joined automatically: someone who already has an account connects a provider on the "My account" page (which asks for
 the password again, and mails a notice). A connected provider can be removed there; that signs out all other devices.
 
+## Usage limits
+
+Active whenever accounts are enabled; change them in `.env`. Users see their own numbers on the "My account" page.
+Days are UTC days.
+
+| Setting (`DHRA_LIMIT_...`) | Default | What it limits |
+|---|---|---|
+| `LLM_PER_HOUR` / `LLM_PER_DAY` | 30 / 100 | model requests per user |
+| `LLM_PER_DAY_TOTAL` | 3000 | model requests, everyone together |
+| `LLM_INPUT_CHARS` | 120000 | text sent to a model in one request |
+| `SPEECH_PER_DAY` / `SPEECH_PER_DAY_TOTAL` | 600 / 5000 | interpreter utterances and read-aloud calls |
+| `CHECKS_PER_DAY` | 20 | "check now" runs per user |
+| `STORAGE_MB` | 200 | uploaded files per user |
+| `TEXT_MB` | 20 | extracted text, notes and history per user (search takes about 1 s at this size) |
+| `SOURCES` | 500 | sources per user |
+| `FREE_DISK_MB` | 5000 | nothing can be added below this much free disk |
+| `NEW_ACCOUNTS_PER_DAY` / `MAILS_PER_DAY` | 200 / 500 | the whole installation |
+
+Disk: 100 users who all fill their quota need about 22 GB. The backup script pauses the app while it copies
+everything, and keeps 30 copies, so with that much data use fewer copies (`BACKUP_KEEP`) or incremental backups.
+
 ## Deleting data
 
 Users delete single sources, all AI drafts, or their whole account on the "My account" page. An administrator can
@@ -125,8 +146,8 @@ Python dependencies are not pinned, so a rebuild can pull newer versions: check 
 
 Known gaps in the application, as of this writing:
 
-- No per-user storage quota and no limit on how often a user can call the language models. With open sign-up on the
-  internet, strangers could fill the disk and use the university's models.
+- The limits above are per account and per installation. With open sign-up on the internet, someone can still create
+  several accounts and use up the shared daily totals for everybody.
 - No administrator page (accounts are managed from the terminal) and no way to limit sign-up to certain e-mail domains.
 - Image upload fails (no OCR engine in the image); a PDF without a text layer is accepted but yields no text.
 - Not load-tested.

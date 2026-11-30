@@ -27,6 +27,7 @@ from dhra.accounts import Account, AccountsError, AccountStore, check_password, 
 from dhra.erasure import claims_citing, erase_drafts, erase_item
 from dhra.repo import DHRARepo
 from dhra.web.i18n import translate
+from dhra.web.limits import MB, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.oidc import OIDCClient, OIDCError, Provider
 from dhra.web.security import AttemptLimiter
@@ -99,6 +100,7 @@ class AuthContext:
     mailer: Mailer | None
     providers: dict[str, Provider]
     oidc: OIDCClient
+    usage: Usage
 
 
 def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
@@ -126,6 +128,9 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         return hashlib.sha256(account.password_hash.encode()).hexdigest()[:16]
 
     def send(mailer: Mailer, to: str, subject: str, body: str) -> None:
+        if not a.usage.installation("mail"):
+            log.warning("daily mail limit reached, mail not sent")
+            return
         try:
             mailer.send(to, subject, body)
         except Exception as exc:  # noqa: BLE001 - runs after the response; the log is the only place left to say it
@@ -207,6 +212,9 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         if password != password_confirm:
             return password_form(request, "/signup/confirm", token, address, "Passwords don't match.")
         try:
+            check_password(password)
+            if not a.usage.installation("accounts"):
+                return message(request, "auth.signup_limit", 429)
             account = a.store.create_email_account(address, password)
         except AccountsError as exc:
             return password_form(request, "/signup/confirm", token, address, str(exc))
@@ -343,6 +351,8 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
                     return done(message(request, "auth.signup_closed", 403))
                 if identity.email and a.store.get_by_email(identity.email) is not None:
                     return done(message(request, "auth.email_taken", 409, provider=provider.label))
+                if not a.usage.installation("accounts"):
+                    return done(message(request, "auth.signup_limit", 429))
                 account = a.store.create_external_account(provider.id, identity.subject, identity.email)
         except AccountsError as exc:
             return done(page(request, "message.html", 409, message=str(exc)))
@@ -370,8 +380,22 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
              "kilobytes": max(1, e["byte_length"] // 1024), "claims": len(claims_citing(events, e["item_id"]))}
             for e in events if e["type"] == "item.acquired"
         ]
+        files, text = a.usage.stored(repo)
+        limits, who = a.usage.limits, f"u:{user.user_id}"
+        exempt = user.email in limits.exempt_emails
+
+        def row(key: str, used: float, limit: int) -> tuple[str, float, str]:
+            return key, used, str(limit) if limit and not exempt else "\u221e"
+
+        quota = [
+            row("account.usage_models", a.usage.ledger.used("llm", who), limits.llm_per_day),
+            row("account.usage_speech", a.usage.ledger.used("speech", who), limits.speech_per_day),
+            row("account.usage_files", round(files / MB, 1), limits.storage_mb),
+            row("account.usage_text", round(text / MB, 1), limits.text_mb),
+            row("account.usage_sources", len(sources), limits.sources),
+        ]
         return page(
-            request, "account.html", status, user=user, sources=sources,
+            request, "account.html", status, user=user, sources=sources, quota=quota,
             n_drafts=sum(1 for e in events if e["type"] == "draft.created"),
             providers=[
                 (pid, a.providers[pid].label if pid in a.providers else pid, any(i[0] == pid for i in user.identities))

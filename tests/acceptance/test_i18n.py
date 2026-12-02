@@ -100,7 +100,7 @@ def test_help_describes_both_access_channels_and_feedback(client, lang):
     assert str(translate(lang, "access.terminal_title")) in page.text
     assert 'href="https://dhra.onrender.com/"' in page.text
     assert 'href="/static/dhra-brochure.pdf"' in page.text
-    assert "kutşuhan.yilmaz@faculty.unibe.ch" in page.text
+    assert "kutluhan.yilmaz@faculty.unibe.ch" in page.text
 
 
 def test_brochure_is_served_as_pdf(client):

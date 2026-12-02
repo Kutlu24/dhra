@@ -433,7 +433,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   aside nav a:hover { box-shadow: none; }
   aside nav a.active { box-shadow: none; background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
   .corpus-version { display: none; }
-  main { padding: 1.4rem 1.1rem 3rem; }
+  main { width: 100%; max-width: none; padding: 1.4rem 1.1rem 3rem; }
 }
 
 /* ---- auth pages: focused panel instead of a bare form on empty canvas ---- */

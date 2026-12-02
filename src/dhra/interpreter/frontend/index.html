@@ -387,8 +387,8 @@ for (const [code, name] of Object.entries(LANGUAGES)) {
   opt.value = code; opt.textContent = name;
   langSelect.appendChild(opt);
 }
-const browserLang = (navigator.language || 'en').slice(0, 2);
-langSelect.value = LANGUAGES[browserLang] ? browserLang : 'en';
+// Default is always English; the visitor picks another language explicitly.
+langSelect.value = 'en';
 // The dropdown is both "which language do I speak" (for translation) and
 // "which language is the interface in" for this participant - the two are
 // the same choice for one person, so one control does both jobs. Live-

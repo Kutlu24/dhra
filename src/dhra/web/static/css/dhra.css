@@ -741,6 +741,11 @@ label.check input { width: auto; }
   --mint: #3ecfb8; --mint-deep: #082522;
   --ink: #10312d; --ink-text: #ecf3f1; --ink-muted: #a3bfba; --ink-border: #1f4642;
   --gold: #7d5a08; --gold-bright: #c9931f; --gold-soft: #f8ecd0;
+  /* sidebar section labels: a gold wash over the ink frame so the group
+     headings read as bands and never as another nav link. 7.57:1 on the
+     resulting background, well past AA. */
+  --nav-chip-bg: color-mix(in srgb, var(--gold-bright) 18%, var(--ink));
+  --nav-chip-text: #f0d79a;
   --coral: #a03d12; --coral-soft: #fdeade;
   --violet: #5b21b6; --violet-soft: #ece7fd;
   --blue: #1d4ed8; --blue-soft: #e0eaff;
@@ -759,6 +764,7 @@ label.check input { width: auto; }
     --mint: #57d8c6; --mint-deep: #06201d;
     --ink: #0b100f; --ink-text: #e9f2f0; --ink-muted: #9db4b0; --ink-border: #1e2c2a;
     --gold: #e5be63; --gold-bright: #e5be63; --gold-soft: #2f2712;
+    --nav-chip-text: #e5be63;  /* 7.61:1 on the wash over the dark ink */
     --coral: #fb923c; --coral-soft: #3a2010;
     --violet: #c4b5fd; --violet-soft: #271f45;
     --blue: #93c5fd; --blue-soft: #16233f;
@@ -783,7 +789,12 @@ aside .lang-switch {
 aside .lang-switch a { color: var(--ink-muted); }
 aside .lang-switch a:hover { background: rgba(255, 255, 255, .12); color: var(--ink-text); }
 aside .lang-switch a.active { background: var(--mint); color: var(--mint-deep); box-shadow: none; }
-.nav-section-title { color: var(--ink-muted); opacity: 1; }
+.nav-section-title {
+  color: var(--nav-chip-text); opacity: 1;
+  background: var(--nav-chip-bg);
+  padding: .3rem .6rem; border-radius: 6px;
+  margin: 0 0 .45rem;
+}
 aside nav a { color: var(--ink-text); opacity: .8; }
 aside nav a:hover { background: rgba(255, 255, 255, .08); opacity: 1; box-shadow: none; color: var(--ink-text); }
 aside nav a.active {
@@ -1102,7 +1113,7 @@ main details > :last-child { margin-bottom: 1.15rem; }
   }
   aside nav a:hover { background: rgba(255, 255, 255, .12); }
   aside nav a.active { background: var(--mint); color: var(--mint-deep); border-color: var(--mint); }
-  .nav-section-title { color: var(--ink-muted); }
+  .nav-section-title { color: var(--nav-chip-text); padding: .18rem .5rem; margin: 0 .1rem 0 .4rem; }
   .nav-footer a { color: var(--ink-muted); }
   .site-footer { background: var(--ink); }
   .page-head { flex-direction: column; align-items: stretch; }

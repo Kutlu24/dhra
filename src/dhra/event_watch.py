@@ -378,37 +378,38 @@ class _PinnedTLS(requests.adapters.HTTPAdapter):
         super().init_poolmanager(*args, **kwargs)
 
 
-def _read_capped(resp, label: str) -> bytes:
+def _read_capped(resp, label: str, limit: int = MAX_FEED_BYTES) -> bytes:
     declared = resp.headers.get("Content-Length")
-    if declared and declared.isdigit() and int(declared) > MAX_FEED_BYTES:
-        raise EventWatchError(f"{label}: feed larger than {MAX_FEED_BYTES} bytes")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise EventWatchError(f"{label}: answer larger than {limit} bytes")
     if not hasattr(resp, "iter_content"):  # injected test double
         data = resp.content
     else:
         chunks, total = [], 0
         for chunk in resp.iter_content(65536):
             total += len(chunk)
-            if total > MAX_FEED_BYTES:
-                raise EventWatchError(f"{label}: feed larger than {MAX_FEED_BYTES} bytes")
+            if total > limit:
+                raise EventWatchError(f"{label}: answer larger than {limit} bytes")
             chunks.append(chunk)
         data = b"".join(chunks)
-    if len(data) > MAX_FEED_BYTES:
-        raise EventWatchError(f"{label}: feed larger than {MAX_FEED_BYTES} bytes")
+    if len(data) > limit:
+        raise EventWatchError(f"{label}: answer larger than {limit} bytes")
     return data
 
 
-def fetch_feed(
-    feed: Feed,
+def fetch_public(
+    url: str,
+    label: str,
     *,
+    max_bytes: int = MAX_FEED_BYTES,
     session: requests.Session | None = None,
     timeout: float = 20.0,
     resolve: bool | None = None,
-) -> list[dict]:
-    """Every redirect hop is checked and, in real use, connected to the
-    validated IP (pinned). `resolve`/`session` exist so tests can run
-    without DNS or network."""
+) -> bytes:
+    """A public http(s) resource. Every redirect hop is checked and, in real
+    use, connected to the validated IP (pinned). `resolve`/`session` exist so
+    tests can run without DNS or network."""
     resolve = (session is None) if resolve is None else resolve
-    url = feed.url
     try:
         for _ in range(4):
             check_feed_url(url, resolve=False)
@@ -433,15 +434,23 @@ def fetch_feed(
                     url = urljoin(url, resp.headers["Location"])
                     continue
                 resp.raise_for_status()
-                content = _read_capped(resp, feed.label)
+                return _read_capped(resp, label, max_bytes)
             finally:
                 if hasattr(resp, "close"):
                     resp.close()
-            break
-        else:
-            raise EventWatchError(f"{feed.label}: too many redirects")
+        raise EventWatchError(f"{label}: too many redirects")
     except requests.exceptions.RequestException as exc:
-        raise EventWatchError(f"{feed.label}: request failed: {exc}") from exc
+        raise EventWatchError(f"{label}: request failed: {exc}") from exc
+
+
+def fetch_feed(
+    feed: Feed,
+    *,
+    session: requests.Session | None = None,
+    timeout: float = 20.0,
+    resolve: bool | None = None,
+) -> list[dict]:
+    content = fetch_public(feed.url, feed.label, session=session, timeout=timeout, resolve=resolve)
     return parse_ics(content) if _is_ics(content) else parse_feed(content)
 
 

@@ -17,6 +17,7 @@
     {% if llm_configured %}<button type="submit" class="secondary" formaction="/evidence/variants" formmethod="post">{{ t('variants.suggest') }}</button>{% endif %}
   </details>
 </form>
+<p><a href="/meaning">{{ t('meaning.link') }}</a></p>
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 
 {% if response is not none %}

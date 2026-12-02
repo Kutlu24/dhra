@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ t('import.title') }} -- DHRA{% endblock %}
+{% macro rights() %}
+  <p><label>{{ t('ingest.access_basis_label') }}<br><select name="access_basis">{% for b in bases %}<option value="{{ b }}" {{ 'selected' if b == 'unknown' }}>{{ b }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('ingest.redistributable') }}<br><select name="redistributable">
+    <option value="">{{ t('ingest.redist_unknown') }}</option><option value="yes">{{ t('ingest.redist_yes') }}</option><option value="no">{{ t('ingest.redist_no') }}</option></select></label></p>
+{% endmacro %}
+{% block content %}
+<h1>{{ t('import.title') }}</h1>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% if report %}
+<div class="card">
+  <p><strong>{{ t('import.added', n=report.added | length) }}</strong>{% if report.paired %} &middot; {{ t('import.paired', n=report.paired | length) }}{% endif %}</p>
+  <ul>{% for name, item_id in report.added %}<li><a href="/item/{{ item_id }}">{{ name }}</a></li>{% endfor %}</ul>
+  {% if report.skipped %}<p>{{ t('import.skipped') }}</p><ul>{% for name, why in report.skipped %}<li>{{ name }}: {{ why }}</li>{% endfor %}</ul>{% endif %}
+  <p><a href="/jobs">{{ t('jobs.unread') }}</a></p>
+</div>
+{% endif %}
+<h2>{{ t('import.zip_title') }}</h2>
+<p class="muted">{{ t('import.zip_lede') }}</p>
+<form method="post" action="/import/zip" enctype="multipart/form-data">
+  <p><input type="file" name="file" accept=".zip" required></p>
+  <p><label>{{ t('ingest.source_id_label') }}<br><input type="text" name="source_id" value="archive_upload" required></label></p>
+  {{ rights() }}
+  <button type="submit">{{ t('ingest.submit') }}</button>
+</form>
+<h2>{{ t('import.iiif_title') }}</h2>
+<p class="muted">{{ t('import.iiif_lede') }}</p>
+<form method="post" action="/import/iiif">
+  <p><label>{{ t('import.manifest') }}<br><input type="url" name="url" required placeholder="https://.../manifest.json"></label></p>
+  <p><label>{{ t('ocr.pages', n=max_canvases) }}<br><input type="text" name="pages" placeholder="1-10"></label></p>
+  {{ rights() }}
+  <button type="submit">{{ t('ingest.submit') }}</button>
+</form>
+{% endblock %}

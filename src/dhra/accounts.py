@@ -152,6 +152,10 @@ class AccountStore:
         _by_id, by_username = self._fold()
         return by_username.get(username.lower())
 
+    def accounts(self) -> list[Account]:
+        """Every existing account, oldest first (for the operator's view)."""
+        return sorted(self._fold()[0].values(), key=lambda a: a.created_at)
+
     def get_by_id(self, user_id: str) -> Account | None:
         by_id, _by_username = self._fold()
         return by_id.get(user_id)

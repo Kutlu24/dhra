@@ -3,6 +3,7 @@
 {% block content %}
 <h1>{{ t('ingest.title') }}</h1>
 <p class="muted">{{ t('ingest.description') | safe }}</p>
+<p><a href="/import">{{ t('import.link') }}</a></p>
 <form method="post" action="/ingest" enctype="multipart/form-data">
   <p><label>{{ t('ingest.source_id_label') }}<br><input type="text" name="source_id" value="manual_upload" required></label></p>
   <p><label>{{ t('ingest.access_basis_label') }}<br>

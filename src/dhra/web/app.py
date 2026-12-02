@@ -82,6 +82,7 @@ from dhra.literature_watch import (
 )
 from dhra.model_registry import GatewayTranscriber, ModelGatewayError, load_registry, registry_path_from_env, require_gateway, usable
 from dhra.presentation import LANGUAGES as PRESENTATION_LANGUAGES, PresentationError, make_presentation
+from dhra.importers import ingest_xml
 from dhra.llm import LLMClient, LLMError, LLMProfile, load_profiles
 from dhra.models import ExclusionReason, Locator
 from dhra.peer_review import review_paper
@@ -93,6 +94,7 @@ from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
+from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
@@ -477,6 +479,7 @@ def build_app(
             "t": lambda key, **kw: translate(lang, key, **kw),
             "current_user": _current_user(request),
             "accounts_enabled": account_store is not None,
+            "admin": account_store is not None and is_admin(_current_user(request)),
             "sign_in_providers": [] if account_store is None else [(p.id, p.label) for p in sign_in_providers.values()],
             "email_signup": mailer is not None,
             "username_signup": username_signup,
@@ -886,7 +889,7 @@ def build_app(
                     except ModelGatewayError as exc:
                         raise HTTPException(status_code=503, detail=str(exc)) from exc
                 elif name.endswith((".xml", ".tei")):
-                    item_id, _rep_id = repo.ingest_tei(data, **kwargs)
+                    item_id, _rep_id = ingest_xml(repo, data, **kwargs)
                 else:
                     item_id, _rep_id = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
             elif text.strip():
@@ -1454,6 +1457,10 @@ def build_app(
         usage=usage, writing=_writing, refusal_text=_refusal_text, actor=_actor, jobs=ocr_jobs,
         account_store=account_store,
         secret=session_secret,
+    ))
+    register_import_routes(app, ImportContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,
+        account_store=account_store, usage=usage, writing=_writing, refusal_text=_refusal_text,
     ))
     register_work_routes(app, WorkContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

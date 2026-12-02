@@ -153,6 +153,13 @@ data. Citing by selection, correcting next to the page image, spelling variants 
 Word or printable page; corpus zip, optionally without non-redistributable content): `docs/tr/calisma.md`.
 Turkish notes: [`docs/tr/ocr_htr.md`](docs/tr/ocr_htr.md).
 
+## Search by meaning, bulk import, administration
+
+`/meaning` (needs `DHRA_EMBED_BASE_URL`, `DHRA_EMBED_MODEL`, `DHRA_EMBED_API_KEY`) ranks candidate passages across
+languages; they are never presented as evidence of a mention. `/import` takes ZIP archives (PAGE XML pairs with its
+image) and IIIF manifests. `/admin` is a read-only operator view for the accounts listed in `DHRA_ADMINS`. Turkish
+notes: [`docs/tr/arama_ice_aktarma_yonetim.md`](docs/tr/arama_ice_aktarma_yonetim.md).
+
 ## Event watch (conferences, workshops, CFPs)
 
 `dhra.event_watch` scans public RSS/Atom feeds and iCalendar (`.ics`) files (defaults: WikiCFP history

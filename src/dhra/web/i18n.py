@@ -2153,6 +2153,43 @@ for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _WORK.items()})
 
 
+# --- search by meaning, import, administration -----------------------------
+_MORE = {
+    'meaning.link': ('Search by meaning, across languages', 'Nach Bedeutung suchen, über Sprachen hinweg', 'Recherche par le sens, entre les langues'),
+    'meaning.title': ('Search by meaning', 'Suche nach Bedeutung', 'Recherche par le sens'),
+    'meaning.lede': ('Ask in any language; passages that mean something similar are ranked, also in other languages. Your texts are sent to the embedding service the operator configured.', 'Fragen Sie in beliebiger Sprache; ähnlich bedeutende Stellen werden gereiht, auch anderssprachige. Ihre Texte werden an den vom Betreiber eingerichteten Einbettungsdienst gesendet.', "Interrogez dans n'importe quelle langue ; les passages de sens proche sont classés, même en d'autres langues. Vos textes sont envoyés au service de plongements configuré par l'exploitant."),
+    'meaning.literal': ('Literal evidence search', 'Wörtliche Belegsuche', 'Recherche littérale de preuves'),
+    'meaning.off': ('Search by meaning is not set up on this server.', 'Die Bedeutungssuche ist auf diesem Server nicht eingerichtet.', "La recherche par le sens n'est pas configurée sur ce serveur."),
+    'meaning.candidates': ('Candidates ({n})', 'Kandidaten ({n})', 'Candidats ({n})'),
+    'meaning.warning': ('These are places to read, not evidence that a source mentions anything: a ranking always returns something.', 'Das sind Lesehinweise, kein Beleg, dass eine Quelle etwas erwähnt: eine Rangliste liefert immer etwas.', "Ce sont des pistes de lecture, non la preuve qu'une source mentionne quoi que ce soit : un classement renvoie toujours quelque chose."),
+    'meaning.index': ('Passages searched: {n}.', 'Durchsuchte Abschnitte: {n}.', 'Passages examinés : {n}.'),
+    'meaning.pending': ('Not yet indexed: {n}. Search again to continue.', 'Noch nicht indexiert: {n}. Erneut suchen, um fortzufahren.', 'Pas encore indexés : {n}. Relancez pour continuer.'),
+    'import.link': ('Import many files (ZIP) or from a IIIF manifest', 'Viele Dateien (ZIP) oder aus einem IIIF-Manifest importieren', 'Importer plusieurs fichiers (ZIP) ou un manifeste IIIF'),
+    'import.title': ('Import', 'Import', 'Importation'),
+    'import.added': ('{n} sources added', '{n} Quellen hinzugefügt', '{n} sources ajoutées'),
+    'import.paired': ('{n} PAGE transcriptions attached to their images', '{n} PAGE-Transkriptionen ihren Bildern zugeordnet', '{n} transcriptions PAGE rattachées à leurs images'),
+    'import.skipped': ('Not imported:', 'Nicht importiert:', 'Non importés :'),
+    'import.zip_title': ('ZIP archive', 'ZIP-Archiv', 'Archive ZIP'),
+    'import.zip_lede': ('Text, PDF, image, TEI and PAGE XML files. A PAGE XML file named like an image (e.g. 0001.xml and 0001.jpg) becomes its transcription.', 'Text-, PDF-, Bild-, TEI- und PAGE-XML-Dateien. Eine wie ein Bild benannte PAGE-XML-Datei (z. B. 0001.xml und 0001.jpg) wird dessen Transkription.', 'Fichiers texte, PDF, image, TEI et PAGE XML. Un fichier PAGE XML nommé comme une image (p. ex. 0001.xml et 0001.jpg) en devient la transcription.'),
+    'import.iiif_title': ('IIIF manifest (digitised manuscripts and prints)', 'IIIF-Manifest (digitalisierte Handschriften und Drucke)', 'Manifeste IIIF (manuscrits et imprimés numérisés)'),
+    'import.iiif_lede': ("The chosen pages are downloaded as images and can then be read. Check the library's terms of use first.", 'Die gewählten Seiten werden als Bilder geladen und können dann gelesen werden. Prüfen Sie zuerst die Nutzungsbedingungen der Bibliothek.', "Les pages choisies sont téléchargées comme images puis peuvent être lues. Vérifiez d'abord les conditions d'utilisation de la bibliothèque."),
+    'import.manifest': ('Manifest address', 'Adresse des Manifests', 'Adresse du manifeste'),
+    'admin.title': ('Administration', 'Verwaltung', 'Administration'),
+    'admin.disk': ('Free disk space', 'Freier Speicher', 'Espace disque libre'),
+    'admin.llm_today': ('Model requests today', 'Modellanfragen heute', "Requêtes aux modèles aujourd'hui"),
+    'admin.user': ('User', 'Person', 'Utilisateur'),
+    'admin.since': ('Since', 'Seit', 'Depuis'),
+    'admin.sources': ('Sources', 'Quellen', 'Sources'),
+    'admin.files': ('Files', 'Dateien', 'Fichiers'),
+    'admin.text': ('Text and history', 'Text und Verlauf', 'Texte et historique'),
+    'admin.note': ("Read-only; nobody's sources are shown. To delete an account: <code>dhra user-delete NAME</code> on the server.", 'Nur lesend; es werden keine Quellen angezeigt. Konto löschen: <code>dhra user-delete NAME</code> auf dem Server.', "Lecture seule ; aucune source n'est affichée. Pour supprimer un compte : <code>dhra user-delete NOM</code> sur le serveur."),
+    'tutorial.more_title': ('Importing, and searching by meaning', 'Importieren und nach Bedeutung suchen', 'Importer et chercher par le sens'),
+    'tutorial.more_body': ('<a href="/import">Import</a> takes a ZIP of many files (PAGE XML from Transkribus or Kraken pairs with its image) or pages of a IIIF manifest. <a href="/meaning">Search by meaning</a>, where the operator has set it up, ranks similar passages across languages; treat the results as places to read, then cite from the source itself.', '<a href="/import">Import</a> nimmt ein ZIP mit vielen Dateien (PAGE XML aus Transkribus oder Kraken wird dem Bild zugeordnet) oder Seiten eines IIIF-Manifests. Die <a href="/meaning">Bedeutungssuche</a>, falls eingerichtet, reiht ähnliche Stellen über Sprachen hinweg; verstehen Sie die Treffer als Lesehinweise und zitieren Sie aus der Quelle selbst.', '<a href="/import">Importation</a> accepte un ZIP de nombreux fichiers (le PAGE XML de Transkribus ou Kraken est rattaché à son image) ou des pages d\'un manifeste IIIF. La <a href="/meaning">recherche par le sens</a>, si elle est configurée, classe des passages proches entre les langues ; prenez les résultats comme des pistes de lecture, puis citez la source elle-même.'),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _MORE.items()})
+
+
 def translate(lang: str, key: str, **kwargs: object) -> Markup:
     """Returns a markupsafe.Markup, not a plain str -- every translation
     value is static and developer-authored (never user input), including

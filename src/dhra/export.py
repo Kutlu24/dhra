@@ -17,6 +17,7 @@ from pathlib import Path
 from dhra.corpus import corpus_version_at
 from dhra.methods_export import build_methods_statement
 from dhra.store.blobs import BlobStore
+from dhra.erasure import claims_citing
 from dhra.store.events import EventLog
 from dhra.store.projection import fold
 
@@ -70,18 +71,38 @@ and none is promised to be reproducible even if it existed.
 """
 
 
+# What may leave with a record that touches a withheld source: identifiers, provenance and structure. Everything
+# else (text, quotations, values, notes, claim wording, parameters, and any field added later) is blanked.
+_SHARED_FIELDS = frozenset({
+    "seq", "type", "ts", "event_id", "task", "actor",
+    "item_id", "rep_id", "parent_rep_id", "assertion_id", "annotation_id", "claim_id", "subject_item_id", "target_id",
+    "target_type", "supporting", "contradicting", "negating", "evidence_locator",
+    "blob_sha256", "media_type", "byte_length", "source_id", "retrieved_at", "method", "access_basis", "licence_id",
+    "redistributable", "original_reference", "kind", "producer", "producer_version", "created_at", "asserted_at",
+    "predicate", "confidence", "status", "reason", "reversible", "threshold", "observed",
+})
+
+
+def _blank(value: object) -> object:
+    return "" if isinstance(value, str) else {} if isinstance(value, dict) else [] if isinstance(value, list) else None
+
+
 def _for_sharing(events: list[dict], withheld: set[str]) -> list[dict]:
     """The event log without the content of sources that may not be passed on.
-    Model-written drafts go entirely (they can quote any source), as do notes
-    on a withheld source."""
+    Model-written drafts go entirely (they can quote any source)."""
+    ids = set(withheld)
+    ids |= {e["rep_id"] for e in events if e["type"] == "representation.created" and e["item_id"] in withheld}
+    ids |= {e["assertion_id"] for e in events if e["type"] == "assertion.added" and e["subject_item_id"] in withheld}
+    claims = {c for item_id in withheld for c in claims_citing(events, item_id)}
+    notes = {e["annotation_id"] for e in events
+             if e["type"] == "annotation.added" and (e["target_id"] in ids or (e["target_type"] == "claim" and e["target_id"] in claims))}
     kept = []
     for e in events:
         if e["type"].startswith("draft."):
             continue
-        if e["type"] == "representation.created" and e["item_id"] in withheld:
-            e = {**e, "text": "", "content_withheld": True}
-        elif e["type"] == "annotation.added" and e.get("target_id") in withheld:
-            e = {**e, "text": "", "content_withheld": True}
+        if (e.get("claim_id") in claims or e.get("annotation_id") in notes
+                or (ids and any(i in json.dumps(e, ensure_ascii=False) for i in ids))):
+            e = {**{k: (v if k in _SHARED_FIELDS else _blank(v)) for k, v in e.items()}, "content_withheld": True}
         kept.append(e)
     return kept
 
@@ -161,7 +182,7 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
                         "kind": rep.kind,
                         "producer": rep.producer,
                         "producer_version": rep.producer_version,
-                        "parameters": rep.parameters,
+                        "parameters": {} if rep.item_id in withheld else rep.parameters,
                         "created_at": rep.created_at.isoformat(),
                         "text": "" if rep.item_id in withheld else rep.text,
                         "content_withheld": rep.item_id in withheld,
@@ -180,8 +201,9 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
                         "assertion_id": a.assertion_id,
                         "subject_item_id": a.subject_item_id,
                         "predicate": a.predicate,
-                        "value": a.value,
-                        "original_expression": a.original_expression,
+                        "value": "" if a.subject_item_id in withheld else a.value,
+                        "original_expression": "" if a.subject_item_id in withheld else a.original_expression,
+                        "content_withheld": a.subject_item_id in withheld,
                         "asserted_by": a.asserted_by,
                         "confidence": a.confidence,
                     },

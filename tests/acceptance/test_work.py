@@ -10,6 +10,8 @@ from docx import Document
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from dhra.annotation import add_annotation
+from dhra.models import Locator
 from dhra.export import export_corpus, reconstruct_from_export
 from dhra.llm import LLMClient
 from dhra.repo import DHRARepo
@@ -95,3 +97,17 @@ def test_downloads(repo, client):
 def test_upload_records_whether_it_may_be_passed_on(repo, client):
     client.post("/ingest", data={"source_id": "s", "text": "t", "redistributable": "yes"})
     assert next(iter(repo.projection().items.values())).acquisition.redistributable is True
+
+
+def test_bundle_for_sharing_also_blanks_what_was_written_about_a_withheld_source(repo, tmp_path):
+    item, rep = repo.ingest_text("a closed source", source_id="closed")
+    repo.add_assertion(subject_item_id=item, predicate="title", value="QUOTEVALUE", original_expression="QUOTEORIGINAL",
+                       asserted_by="r", confidence="stated")
+    repo.assess_claim(claim_id="c1", claim_text="QUOTECLAIM", supporting=[Locator(item, rep, 0, 8)])
+    for kind, target in (("item", item), ("claim", "c1")):
+        add_annotation(repo, target_type=kind, target_id=target, actor="r", text=f"QUOTENOTE{kind}")
+    repo.assess_claim(claim_id="c2", claim_text="OWNCLAIM", supporting=[])
+    out = export_corpus(repo.root, tmp_path / "out", shareable=True)
+    everything = b"".join(p.read_bytes() for p in out.rglob("*") if p.is_file())
+    assert b"QUOTE" not in everything and b"OWNCLAIM" in everything
+    assert reconstruct_from_export(out)["manifest_hash_ok"]

@@ -251,3 +251,22 @@ def test_operator_profiles_are_validated():
         load_ocr_profiles({"DHRA_OCR_MODELS": '[{"id":"a","kind":"openai","model":"m","api_key":"k"}]'})
     profile = load_ocr_profiles({"DHRA_OCR_MODELS": '[{"id":"c","kind":"anthropic","api_key":"sk-secret"}]'})[0]
     assert profile.model == "claude-fable-5-2" and "sk-secret" not in repr(profile)
+
+
+def test_multi_user_server_without_a_secret_keeps_no_keys(tmp_path):
+    app = build_app(DHRARepo(tmp_path / "shared"), accounts_dir=tmp_path / "accounts", limits=Limits(free_disk_mb=0))
+    c = TestClient(app, base_url=SITE, follow_redirects=False)
+    c.post("/signup", data={"username": "anna", "password": "password-123", "password_confirm": "password-123"})
+    r = c.post("/connections", data={"label": "x", "kind": "anthropic", "api_key": "sk-test"})
+    assert r.status_code == 403 and not list(tmp_path.rglob("connections*"))
+
+
+def test_local_key_file_is_kept_outside_the_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_KEY_DIR", str(tmp_path / "keys"))
+    repo = DHRARepo(tmp_path / "store")
+    c = TestClient(build_app(repo), base_url=SITE)
+    assert c.post("/connections", data={"label": "x", "kind": "anthropic", "api_key": "sk-test"}).status_code == 200
+    assert (tmp_path / "keys" / "connections.key").stat().st_mode & 0o777 == 0o600
+    assert not list(repo.root.rglob("*.key"))
+    monkeypatch.setenv("DHRA_KEY_DIR", str(repo.root / "k"))
+    assert c.get("/connections").status_code == 500

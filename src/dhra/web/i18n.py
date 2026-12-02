@@ -2117,6 +2117,42 @@ for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _OCR.items()})
 
 
+# --- citing, correcting, variants, export ----------------------------------
+_WORK = {
+    'correct.link': ('Correct the transcription', 'Transkription korrigieren', 'Corriger la transcription'),
+    'correct.title': ('Correct a transcription', 'Transkription korrigieren', 'Corriger une transcription'),
+    'correct.lede': ('Saving adds a new version marked as corrected by hand. Earlier versions and citations of them stay as they are.', 'Speichern legt eine neue, als von Hand korrigiert markierte Fassung an. Frühere Fassungen und Zitate daraus bleiben unverändert.', "L'enregistrement ajoute une nouvelle version marquée comme corrigée à la main. Les versions antérieures et leurs citations restent inchangées."),
+    'correct.versions': ('Versions:', 'Fassungen:', 'Versions :'),
+    'correct.page': ('Page', 'Seite', 'Page'),
+    'correct.save': ('Save as new version', 'Als neue Fassung speichern', 'Enregistrer comme nouvelle version'),
+    'cite.title': ('Cite from this text', 'Aus diesem Text zitieren', 'Citer à partir de ce texte'),
+    'cite.how': ('Select words with the mouse, then choose how they bear on your claim. You can collect passages from several sources.', 'Markieren Sie Wörter mit der Maus und wählen Sie, wie sie zu Ihrer These stehen. Sie können Stellen aus mehreren Quellen sammeln.', 'Sélectionnez des mots à la souris, puis indiquez leur rapport à votre affirmation. Vous pouvez rassembler des passages de plusieurs sources.'),
+    'cite.supporting': ('Supports', 'Stützt', 'Soutient'),
+    'cite.contradicting': ('Contradicts', 'Widerspricht', 'Contredit'),
+    'cite.negating': ('Negates', 'Verneint', 'Nie'),
+    'cite.added': ('Collected:', 'Gesammelt:', 'Recueilli :'),
+    'cite.to_claim': ('Assess a claim with the collected passages', 'These mit den gesammelten Stellen bewerten', 'Évaluer une affirmation avec les passages recueillis'),
+    'cite.clear': ('Empty the collected passages', 'Gesammelte Stellen leeren', 'Vider les passages recueillis'),
+    'variants.title': ('Spelling variants', 'Schreibvarianten', 'Variantes graphiques'),
+    'variants.own': ('Also search for (separate with commas)', 'Außerdem suchen nach (mit Komma trennen)', 'Chercher aussi (séparer par des virgules)'),
+    'variants.pick': ('Proposed by the model; tick those to search, then press Search:', 'Vom Modell vorgeschlagen; ankreuzen und suchen:', 'Proposées par le modèle ; cochez puis lancez la recherche :'),
+    'variants.suggest': ('Ask the model for variants', 'Modell nach Varianten fragen', 'Demander des variantes au modèle'),
+    'export.title': ('Take your work with you', 'Arbeit mitnehmen', 'Emporter votre travail'),
+    'export.methods_word': ('Methods statement (Word)', 'Methodenbericht (Word)', 'Description de la méthode (Word)'),
+    'export.methods_print': ('Methods statement to print or save as PDF', 'Methodenbericht zum Drucken oder als PDF', 'Description de la méthode à imprimer ou enregistrer en PDF'),
+    'export.corpus': ('Complete corpus (for yourself)', 'Vollständiges Korpus (für Sie selbst)', 'Corpus complet (pour vous)'),
+    'export.corpus_sharing': ('Corpus for sharing: without files and texts that are not marked redistributable', 'Korpus zum Weitergeben: ohne Dateien und Texte, die nicht als weiterverbreitbar markiert sind', 'Corpus à partager : sans les fichiers et textes non marqués comme rediffusables'),
+    'ingest.redistributable': ('May this source be passed on to others?', 'Darf diese Quelle weitergegeben werden?', 'Cette source peut-elle être transmise ?'),
+    'ingest.redist_unknown': ('unknown (treated as no)', 'unbekannt (gilt als nein)', 'inconnu (traité comme non)'),
+    'ingest.redist_yes': ('yes', 'ja', 'oui'),
+    'ingest.redist_no': ('no', 'nein', 'non'),
+    'tutorial.work_title': ('Citing, correcting, exporting', 'Zitieren, korrigieren, exportieren', 'Citer, corriger, exporter'),
+    'tutorial.work_body': ('Open a source and select words to collect them as evidence, then assess the claim. <em>Correct the transcription</em> shows the page image beside the text and saves a new version. In search, open <em>Spelling variants</em> to add forms yourself or ask the model and tick what to search. The <a href="/trace">audit trail</a> offers the methods statement and the corpus as downloads.', 'Öffnen Sie eine Quelle, markieren Sie Wörter als Belege und bewerten Sie die These. <em>Transkription korrigieren</em> zeigt das Seitenbild neben dem Text und speichert eine neue Fassung. In der Suche fügen Sie unter <em>Schreibvarianten</em> eigene Formen hinzu oder fragen das Modell und kreuzen an. Im <a href="/trace">Prüfpfad</a> laden Sie Methodenbericht und Korpus herunter.', 'Ouvrez une source et sélectionnez des mots pour les recueillir comme preuves, puis évaluez l\'affirmation. <em>Corriger la transcription</em> affiche l\'image à côté du texte et enregistre une nouvelle version. Dans la recherche, sous <em>Variantes graphiques</em>, ajoutez des formes ou demandez au modèle et cochez. Le <a href="/trace">journal d\'audit</a> propose la description de la méthode et le corpus en téléchargement.'),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _WORK.items()})
+
+
 def translate(lang: str, key: str, **kwargs: object) -> Markup:
     """Returns a markupsafe.Markup, not a plain str -- every translation
     value is static and developer-authored (never user input), including

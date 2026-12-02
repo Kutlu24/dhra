@@ -49,17 +49,25 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
         return o.who(request)[0]
 
     def store_for(request: Request) -> ConnectionStore | None:
-        """None for visitors of a multi-user installation who are not signed
-        in: they share one store, so a key saved there would be anybody's."""
-        if o.account_store is not None and o.current_user(request) is None:
+        """None where keys must not be kept: for visitors of a multi-user
+        installation who are not signed in (they share one store, so a key saved
+        there would be anybody's), and on such an installation without a
+        configured secret."""
+        if o.account_store is not None and (o.current_user(request) is None or not o.secret):
             return None
         repo = o.current_repo(request)
-        return ConnectionStore(repo.root, o.secret or local_secret(repo.root))
+        try:
+            return ConnectionStore(repo.root, o.secret or local_secret(repo.root))
+        except OCRError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     def need_store(request: Request) -> ConnectionStore:
         store = store_for(request)
         if store is None:
-            raise HTTPException(status_code=403, detail="Sign in to use your own API key.")
+            detail = "Sign in to use your own API key."
+            if o.account_store is not None and not o.secret:
+                detail = "Own API keys are switched off: the operator has to set DHRA_SESSION_SECRET."
+            raise HTTPException(status_code=403, detail=detail)
         return store
 
     def readable_item(repo: DHRARepo, item_id: str) -> Any:

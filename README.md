@@ -147,7 +147,11 @@ Tesseract, with a vision model the operator configures (`DHRA_OCR_MODELS`, see `
 API key (`/connections`): Claude through the official SDK (default `claude-fable-5-2`) or any OpenAI-compatible service
 with a public https address. Each run adds a new representation; a model reading is marked as unverified, every page
 sent to a model is logged as `model.invoked`, and sending needs an explicit confirmation. Keys are stored encrypted
-outside the event log. Turkish notes: [`docs/tr/ocr_htr.md`](docs/tr/ocr_htr.md).
+outside the event log. The encryption secret is `DHRA_SESSION_SECRET` (required for own keys on a multi-user
+server); a single-user installation without it keeps a key file in `~/.config/dhra` (`DHRA_KEY_DIR`), outside the
+data. Citing by selection, correcting next to the page image, spelling variants and exports (methods statement as
+Word or printable page; corpus zip, optionally without non-redistributable content): `docs/tr/calisma.md`.
+Turkish notes: [`docs/tr/ocr_htr.md`](docs/tr/ocr_htr.md).
 
 ## Event watch (conferences, workshops, CFPs)
 

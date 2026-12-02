@@ -55,6 +55,10 @@ It can be reconstructed and audited without the DHRA application:
   model identities/versions/purposes (real and truthfully empty if no
   model was ever invoked), and limitations drawn from the bias report.
 
+Records marked `content_withheld` belong to sources that are not recorded as
+redistributable: this bundle was made for sharing and leaves their files and
+texts out.
+
 To reconstruct: read `items.jsonl`, verify each blob against its file in
 `blobs/`, then attach representations/assertions/exclusions by
 `item_id`. `manifest.json` tells you which item ids and which
@@ -66,7 +70,27 @@ and none is promised to be reproducible even if it existed.
 """
 
 
-def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None = None, *, expected_languages: set[str] | None = None) -> Path:
+def _for_sharing(events: list[dict], withheld: set[str]) -> list[dict]:
+    """The event log without the content of sources that may not be passed on.
+    Model-written drafts go entirely (they can quote any source), as do notes
+    on a withheld source."""
+    kept = []
+    for e in events:
+        if e["type"].startswith("draft."):
+            continue
+        if e["type"] == "representation.created" and e["item_id"] in withheld:
+            e = {**e, "text": "", "content_withheld": True}
+        elif e["type"] == "annotation.added" and e.get("target_id") in withheld:
+            e = {**e, "text": "", "content_withheld": True}
+        kept.append(e)
+    return kept
+
+
+def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None = None, *, expected_languages: set[str] | None = None,
+                  shareable: bool = False) -> Path:
+    """`shareable=True` is for handing the bundle to someone else: files and
+    texts of every source not explicitly recorded as redistributable are left
+    out ("unknown" is not permission). Their records and hashes stay."""
     store_root = Path(store_root)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -77,6 +101,7 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
     version = corpus_version_at(event_log, seq)
     events = list(event_log.read_up_to(seq) if seq is not None else event_log.read_all())
     projection = fold(events)
+    withheld = {i for i, item in projection.items.items() if item.acquisition.redistributable is not True} if shareable else set()
 
     (out_dir / "manifest.json").write_text(
         json.dumps({**version.to_manifest_dict(), "manifest_hash": version.manifest_hash}, indent=2, sort_keys=True),
@@ -90,7 +115,7 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
     )
 
     with (out_dir / "events.jsonl").open("w", encoding="utf-8") as f:
-        for e in events:
+        for e in _for_sharing(events, withheld) if shareable else events:
             f.write(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n")
 
     with (out_dir / "items.jsonl").open("w", encoding="utf-8") as f:
@@ -110,6 +135,7 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
                         "licence_id": item.acquisition.licence_id,
                         "redistributable": item.acquisition.redistributable,
                         "original_reference": item.acquisition.original_reference,
+                        "content_withheld": item.item_id in withheld,
                         "currently_excluded": excl is not None,
                         "exclusion_reason": excl.reason.value if excl else None,
                     },
@@ -118,6 +144,8 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
                 )
                 + "\n"
             )
+            if item.item_id in withheld:
+                continue
             blob_dir = out_dir / "blobs" / item.blob_sha256[:2]
             blob_dir.mkdir(parents=True, exist_ok=True)
             (blob_dir / item.blob_sha256).write_bytes(blob_store.get(item.blob_sha256))
@@ -135,7 +163,8 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
                         "producer_version": rep.producer_version,
                         "parameters": rep.parameters,
                         "created_at": rep.created_at.isoformat(),
-                        "text": rep.text,
+                        "text": "" if rep.item_id in withheld else rep.text,
+                        "content_withheld": rep.item_id in withheld,
                     },
                     ensure_ascii=False,
                     sort_keys=True,
@@ -218,6 +247,8 @@ def reconstruct_from_export(export_dir: str | Path) -> dict:
         sha256 = rec["blob_sha256"]
         blob_path = export_dir / "blobs" / sha256[:2] / sha256
         if not blob_path.exists():
+            if rec.get("content_withheld"):
+                continue
             checksum_errors.append(f"{item_id}: blob file missing for {sha256}")
             continue
         actual = hashlib.sha256(blob_path.read_bytes()).hexdigest()

@@ -97,6 +97,7 @@ from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translat
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
+from dhra.web.work_routes import WorkContext, register_work_routes
 from dhra.web.oidc import OIDCClient, Provider, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
 from dhra.web.session import (
@@ -109,6 +110,7 @@ from dhra.web.session import (
 )
 from dhra.transcribe import UnreadTranscriber
 from dhra.trace import audit_narrative, trace_decisions, trace_raw, trace_summary
+from dhra.variants import parse_variants, suggest_variants
 from dhra.websearch import WebSearchClient, WebSearchConfig, WebSearchError
 
 RESEARCH_DRAFT_KINDS = ("research_questions", "peer_review", "disconfirmation")
@@ -654,12 +656,28 @@ def build_app(
     # --- Evidence search (section 12: evidence above, narrative below;
     # was search.html's q-driven view) -------------------------------------
 
-    def _evidence_page(request: Request, q: str | None, lang: str | None) -> HTMLResponse:
+    def _evidence_page(request: Request, q: str | None, lang: str | None, *, suggestions: list[str] | None = None,
+                       error: str = "", status: int = 200) -> HTMLResponse:
         repo = _current_repo(request)
         response = None
-        if q:
-            response = evidence_search(repo, q)
-        return templates.TemplateResponse(request, "evidence.html", _ctx("evidence", request, lang=lang, q=q or "", response=response))
+        picked = request.query_params.getlist("v")
+        variants = parse_variants("\n".join([request.query_params.get("variants", ""), *picked]), exclude=q or "")
+        if q and suggestions is None and not error:
+            response = evidence_search(repo, q, variants=variants or None)
+        return templates.TemplateResponse(request, "evidence.html", _ctx(
+            "evidence", request, lang=lang, q=q or "", response=response, variants=variants, suggestions=suggestions or [],
+            error=error, llm_configured=_llm_client_or_none(request) is not None), status_code=status)
+
+    @app.post("/evidence/variants", response_class=HTMLResponse)
+    def evidence_variants(request: Request, q: str = Form("")) -> HTMLResponse:
+        client = _require_llm(request)
+        if not q.strip():
+            return _evidence_page(request, q, None, error="Enter a search term first.", status=400)
+        try:
+            found = suggest_variants(_current_repo(request), client, q.strip())
+        except LLMError as exc:
+            return _evidence_page(request, q, None, error=str(exc), status=502)
+        return _evidence_page(request, q, None, suggestions=found, error="" if found else "The model proposed no variants.")
 
     @app.get("/evidence", response_class=HTMLResponse)
     def evidence_page(request: Request, q: str | None = None) -> HTMLResponse:
@@ -824,6 +842,7 @@ def build_app(
         text: str = Form(""),
         model_id: str = Form(""),
         read_later: str = Form(""),
+        redistributable: str = Form(""),
         file: UploadFile | None = None,
     ) -> RedirectResponse:
         repo = _current_repo(request)
@@ -834,6 +853,7 @@ def build_app(
             "access_basis": access_basis,
             "licence_id": licence_id or None,
             "original_reference": original_reference or None,
+            "redistributable": {"yes": True, "no": False}.get(redistributable),
         }
         read_next = False  # an image or scan that still has no text
         with _writing(repo), _readable_upload():
@@ -1434,6 +1454,9 @@ def build_app(
         usage=usage, writing=_writing, refusal_text=_refusal_text, actor=_actor, jobs=ocr_jobs,
         account_store=account_store,
         secret=session_secret,
+    ))
+    register_work_routes(app, WorkContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
     ))
 
     return app

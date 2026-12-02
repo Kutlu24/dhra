@@ -13,8 +13,23 @@
   <img src="/blob/{{ item.item_id }}" class="passage-image">
 {% endif %}
 
-{% if item and (is_image or item.media_type == 'application/pdf') %}
-<p><a href="/ocr/{{ item.item_id }}">{{ t('ocr.read_link') }}</a></p>
+{% if item %}
+<p>{% if is_image or item.media_type == 'application/pdf' %}<a href="/ocr/{{ item.item_id }}">{{ t('ocr.read_link') }}</a> &middot; {% endif %}<a href="/correct/{{ item.item_id }}?rep={{ rep.rep_id if rep else '' }}">{{ t('correct.link') }}</a></p>
+{% endif %}
+
+{% if rep and rep.text %}
+<h2>{{ t('cite.title') }}</h2>
+<p class="muted">{{ t('cite.how') }}</p>
+<div id="cite-text" class="cite-text" dir="auto" data-item="{{ locator.item_id }}" data-rep="{{ locator.rep_id }}" data-start="{{ locator.start }}" data-end="{{ locator.end }}"></div>
+<script type="application/json" id="cite-data">{{ rep.text | tojson }}</script>
+<p class="cite-actions">
+  <button type="button" data-role="supporting" disabled>{{ t('cite.supporting') }}</button>
+  <button type="button" data-role="contradicting" class="secondary" disabled>{{ t('cite.contradicting') }}</button>
+  <button type="button" data-role="negating" class="secondary" disabled>{{ t('cite.negating') }}</button>
+</p>
+<p id="cite-status" aria-live="polite" data-added="{{ t('cite.added') }}"></p>
+<p><a href="/claims/new">{{ t('cite.to_claim') }}</a></p>
+<script src="/static/js/cite.js"></script>
 {% endif %}
 
 {% if item %}

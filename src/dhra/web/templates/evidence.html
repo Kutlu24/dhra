@@ -9,7 +9,15 @@
   <label for="evidence-q" class="visually-hidden">{{ t('search.placeholder') }}</label>
   <input type="text" id="evidence-q" name="q" value="{{ q }}" placeholder="{{ t('search.placeholder') }}" autofocus>
   <button type="submit">{{ t('search.button') }}</button>
+  <details class="variants" {{ 'open' if variants or suggestions }}>
+    <summary>{{ t('variants.title') }}</summary>
+    <p><label>{{ t('variants.own') }}<br><input type="text" name="variants" value="{{ variants | join(', ') }}"></label></p>
+    {% if suggestions %}<p>{{ t('variants.pick') }}<br>
+      {% for s in suggestions %}<label class="check"><input type="checkbox" name="v" value="{{ s }}"> {{ s }}</label> {% endfor %}</p>{% endif %}
+    {% if llm_configured %}<button type="submit" class="secondary" formaction="/evidence/variants" formmethod="post">{{ t('variants.suggest') }}</button>{% endif %}
+  </details>
 </form>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
 
 {% if response is not none %}
   {% if response.variant_expansion %}

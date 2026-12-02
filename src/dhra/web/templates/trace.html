@@ -19,6 +19,14 @@
 <p class="muted">{{ t('trace.audit_none') }}</p>
 {% endif %}
 
+<h2>{{ t('export.title') }}</h2>
+<ul>
+  <li><a href="/export/methods.docx">{{ t('export.methods_word') }}</a></li>
+  <li><a href="/export/methods" target="_blank" rel="noopener">{{ t('export.methods_print') }}</a></li>
+  <li><a href="/export/corpus.zip">{{ t('export.corpus') }}</a></li>
+  <li><a href="/export/corpus.zip?sharing=1">{{ t('export.corpus_sharing') }}</a></li>
+</ul>
+
 <details>
 <summary>{{ t('trace.decisions_toggle') }}</summary>
 <h2>{{ t('trace.level1') }}</h2>

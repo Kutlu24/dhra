@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ t('correct.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('correct.title') }}</h1>
+<p class="muted">{{ t('correct.lede') | safe }}</p>
+<p><a href="/item/{{ item.item_id }}">{{ item.acquisition.source_id }}</a>
+{% if versions | length > 1 %} &middot; {{ t('correct.versions') }}
+  {% for v in versions %}<a href="/correct/{{ item.item_id }}?rep={{ v.rep_id }}">{% if v.rep_id == rep.rep_id %}<strong>{{ loop.index }}. {{ v.producer }}</strong>{% else %}{{ loop.index }}. {{ v.producer }}{% endif %}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+{% endif %}</p>
+<div class="correct-grid">
+  {% if pages %}
+  <div class="correct-picture">
+    {% if pages > 1 %}<p><label>{{ t('correct.page') }} <input type="number" id="page-no" min="1" max="{{ pages }}" value="1"></label> / {{ pages }}</p>{% endif %}
+    <img id="page-img" src="/page/{{ item.item_id }}/1.png" alt="" data-item="{{ item.item_id }}">
+  </div>
+  {% endif %}
+  <form method="post" action="/correct/{{ item.item_id }}">
+    <input type="hidden" name="parent" value="{{ rep.rep_id }}">
+    <p><textarea name="text" rows="28" dir="auto" spellcheck="false">
+{{ rep.text }}</textarea></p>
+    <p><label>{{ t('locator.your_name') }}<br><input type="text" name="actor" value="{{ current_user.username if current_user else '' }}" required></label></p>
+    <button type="submit">{{ t('correct.save') }}</button>
+  </form>
+</div>
+{% if pages > 1 %}<script>
+document.getElementById('page-no').addEventListener('change', function () {
+  var img = document.getElementById('page-img');
+  var n = Math.min(Math.max(parseInt(this.value, 10) || 1, 1), parseInt(this.max, 10));
+  this.value = n;
+  img.src = '/page/' + img.dataset.item + '/' + n + '.png';
+});
+</script>{% endif %}
+{% endblock %}

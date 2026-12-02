@@ -36,9 +36,16 @@ class Connection:
     base_url: str
 
 
-def local_secret(directory: Path) -> str:
-    """For single-user installations without a configured session secret."""
-    path = Path(directory) / "connections.key"
+def local_secret(data_root: Path, key_dir: Path | None = None) -> str:
+    """For single-user installations without a configured secret. The key file
+    lives in the person's configuration directory ($DHRA_KEY_DIR, default
+    ~/.config/dhra), never inside the data it protects: a copy or backup of the
+    store must not carry both. A multi-user server gets no such fallback."""
+    directory = Path(key_dir or os.environ.get("DHRA_KEY_DIR") or Path.home() / ".config" / "dhra").resolve()
+    if directory.is_relative_to(Path(data_root).resolve()):
+        raise OCRError("DHRA_KEY_DIR must lie outside the data directory.")
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = directory / "connections.key"
     with _lock:
         try:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

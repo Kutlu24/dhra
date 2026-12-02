@@ -273,7 +273,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "OCR &mdash; not simulated. You'll land on the new item's page once it's in.",
         "tutorial.terminal_equivalent": "Terminal equivalent:",
         "tutorial.step2_heading": "2. Search it",
-        "tutorial.step2_body": '<a href="/">Search &rarr;</a> is literal, case-insensitive full-text '
+        "tutorial.step2_body": '<a href="/evidence">Search &rarr;</a> is literal, case-insensitive full-text '
         "search. A hit shows you exactly where it came from (a locator you can "
         "click to see the full source and its provenance) and why it matched. A "
         "miss tells you how much of the corpus was actually searched and how "
@@ -557,8 +557,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         '<p>DHRA is not an authority and does not resolve disagreements between sources for you: when '
         'sources disagree, that disagreement is the finding (status E4, contested), preserved and shown, '
         'never silently picked for you.</p>'
-        '<p>The same corpus is reachable three ways: this web interface, a scriptable CLI, and an MCP '
-        'server for AI-agent workflows &mdash; see <a href="/tutorial">Getting started</a> for all three.</p>',
+        '<p>People use DHRA through the web interface or the scriptable CLI. An MCP server also supports agent workflows. '
+        'These interfaces share a corpus only when they point to the same store &mdash; see <a href="/tutorial">Getting started</a>.</p>',
         "evidence_based_research.title": "Evidence-Based Research, Grounded in Your Own Sources",
         "evidence_based_research.body": "<p>Evidence-based research starts with a simple discipline: never assert "
         "more than your sources actually support, and always keep the path from a conclusion back to its "
@@ -630,11 +630,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "answering more slowly, or not answering at all. The difference shows up everywhere: a chat that refuses "
         "to answer without evidence, a claim status a model is structurally barred from assigning, a bias report "
         "that runs before any aggregate view rather than after you've already drawn a conclusion.</p>"
-        "<p>DHRA is also reachable three ways over the exact same corpus -- a web interface for reading and "
-        "reviewing, a scriptable command-line tool for batch work, and an MCP server so an AI coding agent (Claude "
-        "Code, Claude Desktop, or any other MCP client) can search, ingest and assess claims directly, under the "
-        "same evidence rules as everything else. Use whichever surface fits the moment -- the underlying corpus "
-        "and the rules governing it never change.</p>",
+        "<p>DHRA has two main user access channels: the hosted web interface and an installable command-line tool. "
+        "An MCP server additionally supports agent workflows under the same evidence rules. A local CLI and this "
+        'hosted demo do not automatically share data; see <a href="/tutorial">Getting started</a>.</p>',
         "historical_docs_page.title": "Working With Historical Documents and Primary Sources",
         "historical_docs_page.body": "<p>A historical source rarely arrives as clean text. It's a scan, then an "
         "OCR or manual transcription, sometimes a translation or normalisation on top of that -- each step a real "
@@ -935,7 +933,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "Tesseract-OCR &mdash; nicht simuliert. Sie landen auf der Seite des neuen Objekts, sobald es da ist.",
         "tutorial.terminal_equivalent": "Entsprechung im Terminal:",
         "tutorial.step2_heading": "2. Durchsuchen",
-        "tutorial.step2_body": '<a href="/">Suche &rarr;</a> ist eine wörtliche, Groß-/Kleinschreibung ignorierende '
+        "tutorial.step2_body": '<a href="/evidence">Suche &rarr;</a> ist eine wörtliche, Groß-/Kleinschreibung ignorierende '
         "Volltextsuche. Ein Treffer zeigt genau, woher er stammt (eine Fundstelle, die Sie "
         "anklicken können, um die vollständige Quelle und ihre Provenienz zu sehen) und "
         "warum er passte. Ein Fehlschlag sagt Ihnen, wie viel vom Korpus tatsächlich durchsucht "
@@ -1227,8 +1225,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "verknüpften Belege liest, nie durch das Urteil eines Modells.</p>"
         '<p>DHRA ist keine Autorität und löst Widersprüche zwischen Quellen nicht für Sie auf: Wenn Quellen widersprechen, ist '
         'dieser Widerspruch selbst der Befund (Status E4, umstritten), erhalten und angezeigt, nie stillschweigend für Sie entschieden.</p>'
-        '<p>Dasselbe Korpus ist auf drei Wegen erreichbar: diese Weboberfläche, eine skriptfähige CLI und ein MCP-Server für '
-        'KI-Agenten-Workflows &mdash; siehe <a href="/tutorial">Erste Schritte</a> für alle drei.</p>',
+        '<p>DHRA wird über die Weboberfläche oder die skriptfähige CLI genutzt. Ein MCP-Server unterstützt zusätzlich Agenten. '
+        'Diese Schnittstellen teilen ein Korpus nur bei Zugriff auf dasselbe Store-Verzeichnis &mdash; siehe <a href="/tutorial">Erste Schritte</a>.</p>',
         "evidence_based_research.title": "Beleggestützte Forschung, verankert in Ihren eigenen Quellen",
         "evidence_based_research.body": "<p>Beleggestützte Forschung beginnt mit einer einfachen Disziplin: nie mehr behaupten, "
         "als Ihre Quellen tatsächlich stützen, und den Weg von einer Schlussfolgerung zurück zu ihrer Quelle immer intakt "
@@ -1303,11 +1301,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "ein Chat, der ohne Beleg nicht antwortet, ein Behauptungsstatus, den ein Modell strukturell nicht vergeben "
         "darf, ein Bias-Bericht, der vor jeder Aggregatansicht läuft statt nachdem Sie bereits eine Schlussfolgerung "
         "gezogen haben.</p>"
-        "<p>DHRA ist außerdem auf drei Wegen über dasselbe Korpus erreichbar -- eine Weboberfläche zum Lesen und "
-        "Prüfen, ein skriptfähiges Kommandozeilenwerkzeug für Stapelarbeiten, und ein MCP-Server, damit ein "
-        "KI-Coding-Agent (Claude Code, Claude Desktop oder jeder andere MCP-Client) direkt suchen, aufnehmen und "
-        "Behauptungen prüfen kann, unter denselben Belegregeln wie alles andere. Nutzen Sie, was gerade passt -- "
-        "das zugrundeliegende Korpus und seine Regeln ändern sich nie.</p>",
+        "<p>DHRA hat zwei Hauptzugänge für Menschen: die gehostete Weboberfläche und ein installierbares "
+        "Kommandozeilenwerkzeug. Ein MCP-Server unterstützt zusätzlich Agenten unter denselben Belegregeln. "
+        'Eine lokale CLI und diese Demo teilen Daten nicht automatisch; siehe <a href="/tutorial">Erste Schritte</a>.</p>',
         "historical_docs_page.title": "Arbeiten mit historischen Dokumenten und Primärquellen",
         "historical_docs_page.body": "<p>Eine historische Quelle kommt selten als sauberer Text an. Es ist ein "
         "Scan, dann eine OCR- oder manuelle Transkription, manchmal darauf eine Übersetzung oder Normalisierung -- "
@@ -1616,7 +1612,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "sur la page du nouvel élément une fois importé.",
         "tutorial.terminal_equivalent": "Équivalent en terminal :",
         "tutorial.step2_heading": "2. Le rechercher",
-        "tutorial.step2_body": '<a href="/">Recherche &rarr;</a> est une recherche plein texte littérale, '
+        "tutorial.step2_body": '<a href="/evidence">Recherche &rarr;</a> est une recherche plein texte littérale, '
         "insensible à la casse. Un résultat montre exactement d'où il vient (un repère "
         "que vous pouvez cliquer pour voir la source complète et sa provenance) et "
         "pourquoi il correspond. Une absence de résultat vous dit combien du corpus a "
@@ -1909,8 +1905,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "<p>DHRA n'est pas une autorité et ne résout pas les désaccords entre sources à votre place : lorsque les sources se "
         "contredisent, ce désaccord est lui-même le résultat (statut E4, contesté), conservé et affiché, jamais tranché "
         "silencieusement à votre place.</p>"
-        '<p>Le même corpus est accessible de trois façons : cette interface web, une CLI scriptable, et un serveur MCP pour les '
-        'workflows d\'agents IA &mdash; voir <a href="/tutorial">Premiers pas</a> pour les trois.</p>',
+        '<p>DHRA s’utilise par l’interface web ou la CLI scriptable. Un serveur MCP permet aussi l’intégration d’agents. '
+        'Ces interfaces ne partagent un corpus que si elles accèdent au même dossier de stockage &mdash; voir <a href="/tutorial">Prise en main</a>.</p>',
         "evidence_based_research.title": "Une recherche fondée sur des preuves, ancrée dans vos propres sources",
         "evidence_based_research.body": "<p>La recherche fondée sur des preuves commence par une discipline simple : ne jamais "
         "affirmer plus que ce que vos sources soutiennent réellement, et toujours garder intact le chemin d'une conclusion "
@@ -1988,12 +1984,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "partout : un chat qui refuse de répondre sans preuve, un statut d'affirmation qu'un modèle ne peut "
         "structurellement pas attribuer, un rapport de biais qui s'exécute avant toute vue agrégée plutôt qu'après "
         "que vous ayez déjà tiré une conclusion.</p>"
-        "<p>DHRA est aussi accessible de trois façons sur exactement le même corpus -- une interface web pour lire "
-        "et examiner, un outil en ligne de commande scriptable pour le travail par lots, et un serveur MCP pour "
-        "qu'un agent de codage IA (Claude Code, Claude Desktop, ou tout autre client MCP) puisse chercher, "
-        "importer et évaluer des affirmations directement, sous les mêmes règles de preuve que tout le reste. "
-        "Utilisez la surface qui convient au moment -- le corpus sous-jacent et les règles qui le gouvernent ne "
-        "changent jamais.</p>",
+        "<p>DHRA propose deux accès principaux aux personnes : l’interface web hébergée et l’outil en ligne de commande "
+        "à installer. Un serveur MCP permet aussi l’intégration d’agents selon les mêmes règles de preuve. "
+        'Une CLI locale et cette démo ne partagent pas automatiquement leurs données; voir <a href="/tutorial">Prise en main</a>.</p>',
         "historical_docs_page.title": "Travailler avec des documents historiques et des sources primaires",
         "historical_docs_page.body": "<p>Une source historique arrive rarement comme un texte propre. C'est un "
         "scan, puis une transcription OCR ou manuelle, parfois une traduction ou une normalisation par-dessus -- "
@@ -2294,6 +2287,61 @@ _COMPLIANCE = {
 }
 for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _COMPLIANCE.items()})
+
+
+# Help text for the two user-facing access channels. MCP remains an
+# integration surface, and a local CLI does not connect to the hosted demo.
+_ACCESS_HELP = {
+    'access.heading': ('Two ways to use DHRA', 'Zwei Wege zu DHRA', 'Deux façons d’utiliser DHRA'),
+    'access.web_title': ('Web browser', 'Webbrowser', 'Navigateur web'),
+    'access.web_body': (
+        'Use the hosted demo without installing software. It is shared, temporary and unsuitable for confidential sources.',
+        'Nutzen Sie die gehostete Demo ohne Installation. Sie ist gemeinsam genutzt, vorübergehend und nicht für vertrauliche Quellen geeignet.',
+        'Utilisez la démo hébergée sans installer de logiciel. Elle est partagée, temporaire et inadaptée aux sources confidentielles.',
+    ),
+    'access.web_cta': ('Open the web demo', 'Web-Demo öffnen', 'Ouvrir la démo web'),
+    'access.terminal_title': ('Terminal / command line', 'Terminal / Kommandozeile', 'Terminal / ligne de commande'),
+    'access.terminal_body': (
+        'Install DHRA from the source repository to run scriptable commands against a store on your computer or server.',
+        'Installieren Sie DHRA aus dem Quellcode, um skriptfähige Befehle mit einem Store auf Ihrem Rechner oder Server auszuführen.',
+        'Installez DHRA depuis le dépôt source pour exécuter des commandes automatisables sur un corpus de votre ordinateur ou serveur.',
+    ),
+    'access.terminal_cta': ('Installation and source code', 'Installation und Quellcode', 'Installation et code source'),
+    'access.brochure': ('Download brochure (PDF)', 'Broschüre herunterladen (PDF)', 'Télécharger la brochure (PDF)'),
+    'access.store_note': (
+        'Web and terminal use the same corpus only when both can access the same store directory. A local terminal does not sync with the hosted demo. MCP is an additional integration for agents.',
+        'Web und Terminal nutzen nur dann dasselbe Korpus, wenn beide auf dasselbe Store-Verzeichnis zugreifen. Ein lokales Terminal synchronisiert sich nicht mit der gehosteten Demo. MCP ist eine zusätzliche Schnittstelle für Agenten.',
+        'Le web et le terminal partagent un corpus seulement s’ils accèdent au même dossier de stockage. Un terminal local ne se synchronise pas avec la démo hébergée. MCP est une interface supplémentaire pour les agents.',
+    ),
+    'access.feedback_heading': ('Feedback and bug reports', 'Rückmeldungen und Fehlermeldungen', 'Avis et signalement d’erreurs'),
+    'access.feedback_body': (
+        'Send platform feedback and error reports to the contact address below. Include the page, what you tried and the error message; do not email confidential source material.',
+        'Senden Sie Rückmeldungen und Fehlermeldungen an die folgende Adresse. Nennen Sie Seite, Aktion und Fehlermeldung; senden Sie keine vertraulichen Quellen per E-Mail.',
+        'Envoyez vos avis et signalements à l’adresse ci-dessous. Indiquez la page, l’action et le message d’erreur ; n’envoyez pas de sources confidentielles par e-mail.',
+    ),
+    'tutorial.lede': (
+        'DHRA keeps claims traceable to sources. Use the hosted web demo without installing anything, or install the terminal tool for local, scriptable work.',
+        'DHRA macht Aussagen bis zu ihren Quellen nachvollziehbar. Nutzen Sie die gehostete Web-Demo ohne Installation oder installieren Sie das Terminalwerkzeug für lokale, skriptfähige Arbeit.',
+        'DHRA relie les affirmations à leurs sources. Utilisez la démo web hébergée sans installation, ou installez l’outil en ligne de commande pour travailler localement.',
+    ),
+    'tutorial.terminal_body': (
+        'The CLI remains available. Set --store or DHRA_STORE_DIR to the store directory on the computer or server where the commands run:',
+        'Die CLI ist weiterhin verfügbar. Geben Sie mit --store oder DHRA_STORE_DIR das Store-Verzeichnis auf dem Rechner oder Server der Befehle an:',
+        'La CLI reste disponible. Indiquez avec --store ou DHRA_STORE_DIR le dossier de stockage sur l’ordinateur ou le serveur qui exécute les commandes :',
+    ),
+    'documentation_page.body': (
+        '<p>DHRA has two main user access channels: a hosted web interface that needs no local installation, and an installable terminal tool for local or server use. <a href="/tutorial">Getting started</a> explains both. MCP is an additional agent integration.</p>',
+        '<p>DHRA hat zwei Hauptzugänge: eine gehostete Weboberfläche ohne lokale Installation und ein installierbares Terminalwerkzeug für Rechner oder Server. <a href="/tutorial">Erste Schritte</a> erklärt beide. MCP ist eine zusätzliche Schnittstelle für Agenten.</p>',
+        '<p>DHRA propose deux accès principaux : une interface web hébergée sans installation locale et un outil de terminal à installer sur ordinateur ou serveur. <a href="/tutorial">Prise en main</a> explique les deux. MCP est une interface supplémentaire pour les agents.</p>',
+    ),
+    'documentation_page.cli_note': (
+        'These commands operate on the store directory supplied with --store or DHRA_STORE_DIR.',
+        'Diese Befehle arbeiten mit dem über --store oder DHRA_STORE_DIR angegebenen Store-Verzeichnis.',
+        'Ces commandes utilisent le dossier de stockage indiqué par --store ou DHRA_STORE_DIR.',
+    ),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _ACCESS_HELP.items()})
 
 
 def translate(lang: str, key: str, **kwargs: object) -> Markup:

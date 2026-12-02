@@ -92,6 +92,24 @@ def test_switching_to_french_translates_the_tutorial_page(client):
     assert "Ajouter un" in page.text  # step 1 heading, contains an apostrophe-adjacent word
 
 
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_help_describes_both_access_channels_and_feedback(client, lang):
+    page = client.get(f"/{lang}/tutorial")
+    assert page.status_code == 200
+    assert str(translate(lang, "access.web_title")) in page.text
+    assert str(translate(lang, "access.terminal_title")) in page.text
+    assert 'href="https://dhra.onrender.com/"' in page.text
+    assert 'href="/static/dhra-brochure.pdf"' in page.text
+    assert "kutşuhan.yilmaz@faculty.unibe.ch" in page.text
+
+
+def test_brochure_is_served_as_pdf(client):
+    response = client.get("/static/dhra-brochure.pdf")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/pdf")
+    assert response.content.startswith(b"%PDF-")
+
+
 def test_invalid_language_code_falls_back_to_english(client):
     client.cookies.set(LANGUAGE_COOKIE, "xx")
     page = client.get("/")

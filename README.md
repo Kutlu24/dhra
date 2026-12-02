@@ -12,6 +12,23 @@ unless shown wrong). Open design questions not yet resolved:
 path from source to claim shorter to travel and easier to audit — never
 shorter to travel at the cost of being harder to audit.
 
+## Two ways to use DHRA
+
+| Access | What you need | Where the data lives |
+| --- | --- | --- |
+| [Hosted web demo](https://dhra.onrender.com/) | A browser; nothing to install on your computer | The shared demo on Render. Data can reset on restart and is not suitable for confidential material. |
+| Terminal (`dhra`) | Install DHRA locally or on a server; run `dhra --help` | The store directory selected with `--store` or `DHRA_STORE_DIR`. |
+
+The terminal remains available for ingest, search, claim assessment, reports,
+and starting a local web UI (`dhra web --port 8420`). A local terminal does
+not sync with the hosted demo; both interfaces share data only when they can
+access the same store directory. MCP is an additional agent integration, not
+a third user access channel. See the in-app [Help](https://dhra.onrender.com/tutorial).
+
+Platform feedback and error reports: [kutşuhan.yilmaz@faculty.unibe.ch](mailto:kutşuhan.yilmaz@faculty.unibe.ch).
+Share the two-page [Turkish / English brochure](src/dhra/web/static/dhra-brochure.pdf)
+or edit its [HTML source](docs/DHRA_Brochure.html).
+
 ## Status: Phase 4 (Practice) — all four spec phases now implemented
 
 Phase 4 implemented per spec section 6 (below). Phases 0-3 are unchanged

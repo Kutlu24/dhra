@@ -5,6 +5,26 @@
 <h1>{{ t('tutorial.title') }}</h1>
 <p class="lede">{{ t('tutorial.lede') }}</p>
 
+<h2>{{ t('access.heading') }}</h2>
+<div class="feature-grid">
+  <div class="feature-card">
+    <div class="feature-body">
+      <h3>{{ t('access.web_title') }}</h3>
+      <p>{{ t('access.web_body') }}</p>
+      <p><a href="https://dhra.onrender.com/">{{ t('access.web_cta') }}</a></p>
+    </div>
+  </div>
+  <div class="feature-card">
+    <div class="feature-body">
+      <h3>{{ t('access.terminal_title') }}</h3>
+      <p>{{ t('access.terminal_body') }}</p>
+      <p><a href="https://github.com/Kutlu24/dhra">{{ t('access.terminal_cta') }}</a></p>
+    </div>
+  </div>
+</div>
+<p class="muted">{{ t('access.store_note') }}</p>
+<p><a href="/static/dhra-brochure.pdf">{{ t('access.brochure') }}</a></p>
+
 <h2>{{ t('tutorial.step1_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.step1_body') }}</p>
@@ -88,5 +108,11 @@ dhra web --port 8420   # launch this UI against the same store</code></pre>
 <h2>{{ t('tutorial.download_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.download_body') }}</p>
+</div>
+
+<h2>{{ t('access.feedback_heading') }}</h2>
+<div class="card">
+  <p>{{ t('access.feedback_body') }}</p>
+  <p><a href="mailto:kutşuhan.yilmaz@faculty.unibe.ch">kutşuhan.yilmaz@faculty.unibe.ch</a></p>
 </div>
 {% endblock %}

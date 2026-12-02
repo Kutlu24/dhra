@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DHRA — Tanıtım broşürü / Introduction brochure</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #19302e; background: #e7ebe8; }
+  .sheet { width: 210mm; min-height: 297mm; margin: 12mm auto; padding: 17mm 18mm 15mm;
+    background: #faf9f5; position: relative; overflow: hidden; box-shadow: 0 10px 40px #172d2a30;
+    display: flex; flex-direction: column; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .sheet::before { content: ''; position: absolute; width: 125mm; height: 125mm; right: -60mm; top: -67mm;
+    border-radius: 50%; background: #dcece5; }
+  header, main, footer { position: relative; z-index: 1; }
+  header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6mm; border-bottom: 1px solid #d2dbd4; }
+  .brand { display: flex; align-items: center; gap: 3mm; font-family: Georgia, serif; font-size: 20pt; font-weight: bold; letter-spacing: .03em; }
+  .brand img { width: 11mm; height: 11mm; }
+  .tag { font-size: 8pt; font-weight: bold; letter-spacing: .12em; text-transform: uppercase; color: #17615a; }
+  .kicker { margin-top: 12mm; font-size: 8.5pt; letter-spacing: .14em; text-transform: uppercase; color: #17615a; font-weight: bold; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 28pt; line-height: 1.12; letter-spacing: -.03em; margin: 3mm 0 4mm; max-width: 150mm; color: #192b28; }
+  .lead { font-size: 11.5pt; line-height: 1.45; max-width: 160mm; margin: 0; color: #41544f; }
+  .journey { display: flex; gap: 2mm; margin: 10mm 0 8mm; }
+  .journey div { flex: 1; min-width: 0; padding: 4mm 3mm; background: white; border: 1px solid #dce5de;
+    border-top: 2.5mm solid #17615a; border-radius: 2mm; }
+  .journey div:nth-child(2) { border-top-color: #b18a2c; }
+  .journey div:nth-child(3) { border-top-color: #17615a; }
+  .journey b { display: block; font-family: Georgia, serif; font-size: 14pt; margin-bottom: 1mm; }
+  .journey span { font-size: 8.5pt; line-height: 1.35; color: #596961; }
+  h2 { font-size: 10pt; letter-spacing: .1em; text-transform: uppercase; color: #17615a; margin: 5mm 0 3mm; }
+  .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3mm; }
+  .feature { padding: 3.5mm 4mm; background: #f0f4ee; border-left: 1.2mm solid #b18a2c; min-height: 19mm; }
+  .feature strong { display: block; font-size: 10pt; margin-bottom: 1mm; }
+  .feature p { margin: 0; font-size: 8.5pt; line-height: 1.35; color: #40514b; }
+  .channels { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 2mm; }
+  .channel { padding: 4mm; border: 1px solid #cbded6; border-radius: 2mm; background: #fff; }
+  .channel strong { display: block; font-size: 10.5pt; margin-bottom: 1.5mm; }
+  .channel p { font-size: 8.5pt; line-height: 1.4; margin: 0 0 2mm; color: #42534e; }
+  a { color: #17615a; text-decoration: none; font-weight: bold; overflow-wrap: anywhere; }
+  .note { margin: 5mm 0 0; padding: 3mm 4mm; background: #f7eed9; border-left: 1.2mm solid #b18a2c;
+    font-size: 8pt; line-height: 1.4; color: #564c33; }
+  footer { margin-top: auto; padding-top: 6mm; border-top: 1px solid #d2dbd4; display: flex; justify-content: space-between; gap: 4mm; }
+  footer p { margin: 0; font-size: 8.5pt; line-height: 1.45; }
+  footer strong { display: block; color: #19302e; }
+  footer a { font-size: 9pt; }
+  @media print { body { background: white; } .sheet { margin: 0; box-shadow: none; } }
+</style>
+</head>
+<body>
+<section class="sheet" lang="tr" aria-label="Türkçe broşür">
+  <header><div class="brand"><img src="../src/dhra/web/static/logo.svg" alt="">DHRA</div><div class="tag">Digital Humanities Research Assistant</div></header>
+  <main>
+    <div class="kicker">Dijital beşeri bilimler için araştırma çalışma alanı</div>
+    <h1>Kaynaktan iddiaya uzanan yolu görünür kılın.</h1>
+    <p class="lead">DHRA, tarihî belgeleri ve araştırma kaynaklarını bir araya getirir; kanıtı geçtiği yere bağlar, çelişkileri saklamaz ve araştırma kararlarının izini korur.</p>
+    <div class="journey" aria-label="Araştırma akışı">
+      <div><b>Kaynak</b><span>Metin, PDF, görüntü veya TEI/XML ekleyin.</span></div>
+      <div><b>Kanıt</b><span>Alıntıyı ve kaynak içindeki yerini birlikte görün.</span></div>
+      <div><b>İddia</b><span>Destekleyen ve çelişen bulguları değerlendirin.</span></div>
+    </div>
+    <h2>DHRA ile neler yapılır?</h2>
+    <div class="features">
+      <div class="feature"><strong>Kaynakları okuyun</strong><p>OCR ile taramaları metne dönüştürün; model okumalarını görüntüyle karşılaştırın.</p></div>
+      <div class="feature"><strong>İzlenebilir arama yapın</strong><p>Bulunan pasajın kaynağına ve konumuna tek adımda dönün.</p></div>
+      <div class="feature"><strong>İddiaları sınayın</strong><p>Kanıt durumlarını ve çelişkileri açıkça görün; son kararı araştırmacı versin.</p></div>
+      <div class="feature"><strong>Yöntemi belgeleyin</strong><p>Korpus yanlılığına, dışlamalara ve karar izine bakın; yöntem çıktısı alın.</p></div>
+    </div>
+    <h2>İki erişim yolu</h2>
+    <div class="channels">
+      <div class="channel"><strong>Web tarayıcısı</strong><p>Bilgisayarınıza kurulum yapmadan barındırılan demoyu açın.</p><a href="https://dhra.onrender.com/">dhra.onrender.com</a></div>
+      <div class="channel"><strong>Terminal</strong><p>DHRA’yı bilgisayarınıza veya sunucunuza kurup <code>dhra</code> komutuyla yerel veriniz üzerinde çalışın.</p><a href="https://github.com/Kutlu24/dhra">github.com/Kutlu24/dhra</a></div>
+    </div>
+    <p class="note">Web demosu paylaşımlı ve geçicidir; yeniden başlatıldığında veriler sıfırlanabilir. Gizli veya kalıcı araştırma verileri için kendi kurulumunuzu kullanın. Yerel terminal, web demosuyla otomatik eşitlenmez.</p>
+  </main>
+  <footer><p><strong>Geri bildirim ve hata bildirimleri</strong><a href="mailto:kutşuhan.yilmaz@faculty.unibe.ch">kutşuhan.yilmaz@faculty.unibe.ch</a></p><p><strong>Çevrim içi yardım</strong><a href="https://dhra.onrender.com/tutorial">dhra.onrender.com/tutorial</a></p></footer>
+</section>
+<section class="sheet" lang="en" aria-label="English brochure">
+  <header><div class="brand"><img src="../src/dhra/web/static/logo.svg" alt="">DHRA</div><div class="tag">Digital Humanities Research Assistant</div></header>
+  <main>
+    <div class="kicker">A research workspace for the digital humanities</div>
+    <h1>Make the path from source to claim visible.</h1>
+    <p class="lead">DHRA brings historical documents and research sources together. It ties evidence to its exact location, preserves contradictions, and keeps research decisions traceable.</p>
+    <div class="journey" aria-label="Research workflow">
+      <div><b>Source</b><span>Add text, PDF, images or TEI/XML.</span></div>
+      <div><b>Evidence</b><span>See each excerpt with its source locator.</span></div>
+      <div><b>Claim</b><span>Review supporting and contradicting passages.</span></div>
+    </div>
+    <h2>What can you do with DHRA?</h2>
+    <div class="features">
+      <div class="feature"><strong>Read sources</strong><p>Use OCR on scans and check model readings against the image.</p></div>
+      <div class="feature"><strong>Search with provenance</strong><p>Return from a found passage to its source and exact location.</p></div>
+      <div class="feature"><strong>Test claims</strong><p>See evidence status and contradictions clearly; the researcher decides.</p></div>
+      <div class="feature"><strong>Document the method</strong><p>Inspect corpus bias, exclusions and decision history; export a methods record.</p></div>
+    </div>
+    <h2>Two access channels</h2>
+    <div class="channels">
+      <div class="channel"><strong>Web browser</strong><p>Open the hosted demo without installing anything on your computer.</p><a href="https://dhra.onrender.com/">dhra.onrender.com</a></div>
+      <div class="channel"><strong>Terminal</strong><p>Install DHRA on a computer or server and use the <code>dhra</code> command on your own store.</p><a href="https://github.com/Kutlu24/dhra">github.com/Kutlu24/dhra</a></div>
+    </div>
+    <p class="note">The hosted demo is shared and temporary; data may reset on restart. Use your own installation for private or persistent research. A local terminal does not automatically sync with the hosted demo.</p>
+  </main>
+  <footer><p><strong>Feedback and bug reports</strong><a href="mailto:kutşuhan.yilmaz@faculty.unibe.ch">kutşuhan.yilmaz@faculty.unibe.ch</a></p><p><strong>Online help</strong><a href="https://dhra.onrender.com/tutorial">dhra.onrender.com/tutorial</a></p></footer>
+</section>
+</body>
+</html>

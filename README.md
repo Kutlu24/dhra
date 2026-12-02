@@ -26,8 +26,10 @@ access the same store directory. MCP is an additional agent integration, not
 a third user access channel. See the in-app [Help](https://dhra.onrender.com/tutorial).
 
 Platform feedback and error reports: [kutşuhan.yilmaz@faculty.unibe.ch](mailto:kutşuhan.yilmaz@faculty.unibe.ch).
-Share the two-page [Turkish / English brochure](src/dhra/web/static/dhra-brochure.pdf)
-or edit its [HTML source](docs/DHRA_Brochure.html).
+Share the two-page [English / German brochure](src/dhra/web/static/dhra-brochure.pdf)
+or edit its [HTML source](docs/DHRA_Brochure.html). Print A4 portrait,
+double-sided, flipping on the long edge at 100% scale: English is the front,
+German the back.
 
 ## Status: Phase 4 (Practice) — all four spec phases now implemented
 

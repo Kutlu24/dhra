@@ -398,7 +398,7 @@ def build_app(
         if account_store is None or account_store.session_ended(user_id, sid):
             return None
         account = account_store.get_by_id(user_id)
-        if account is not None and issued < int(account.sessions_valid_from):
+        if account is not None and issued < account.sessions_valid_from:
             return None  # signed in before the password was changed or a sign-in method removed
         return account
 

@@ -13,6 +13,7 @@ uses it) signs the cookie so tampering is detectable, not just discouraged.
 from __future__ import annotations
 
 import secrets
+import time
 
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
@@ -28,7 +29,10 @@ def session_cookie_value(serializer: URLSafeTimedSerializer, user_id: str) -> st
     # `sid` is a server-issued nonce inside the signed payload: logout
     # revokes by (user_id, sid), never by the cookie's raw text, which can
     # be written several ways (non-canonical base64) that all verify.
-    return serializer.dumps({"user_id": user_id, "sid": secrets.token_urlsafe(9)})
+    # `iat` carries the issue time with sub-second precision: itsdangerous'
+    # own timestamp is whole seconds, which is too coarse to tell a session
+    # issued just after a password change from one issued just before it.
+    return serializer.dumps({"user_id": user_id, "sid": secrets.token_urlsafe(9), "iat": time.time()})
 
 
 def user_id_from_cookie(serializer: URLSafeTimedSerializer, cookie_value: str | None) -> str | None:
@@ -59,6 +63,13 @@ def session_from_cookie(serializer: URLSafeTimedSerializer, cookie_value: str | 
 
 
 def session_issued_at(serializer: URLSafeTimedSerializer, cookie_value: str) -> float:
-    """When a cookie that already passed `session_from_cookie` was signed."""
-    _data, issued = serializer.loads(cookie_value, max_age=SESSION_MAX_AGE, return_timestamp=True)
+    """When a cookie that already passed `session_from_cookie` was signed.
+
+    Cookies issued since `iat` was added carry the time with sub-second
+    precision; older ones fall back to itsdangerous' whole-second timestamp,
+    which is the resolution revocation had before."""
+    data, issued = serializer.loads(cookie_value, max_age=SESSION_MAX_AGE, return_timestamp=True)
+    precise = data.get("iat") if isinstance(data, dict) else None
+    if isinstance(precise, (int, float)) and not isinstance(precise, bool):
+        return float(precise)
     return issued.timestamp()

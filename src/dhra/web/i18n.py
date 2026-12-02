@@ -2055,6 +2055,121 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     },
 }
 
+# --- empty states and page furniture for the v4 visual refresh -----------
+# One tuple per key (en, de, fr) so the three language tables can never
+# drift apart -- the parity test in tests/acceptance/test_i18n.py checks
+# the key sets, this structure makes adding a key all-but-impossible to
+# do in only one language.
+_V4_COPY: dict[str, tuple[str, str, str]] = {
+    "search.empty_title": (
+        "Start from a word in your sources",
+        "Beginnen Sie mit einem Wort aus Ihren Quellen",
+        "Commencez par un mot de vos sources",
+    ),
+    "search.empty_body": (
+        'Every hit shows the exact passage and its locator. Try a word, a name or a date &mdash; or <a href="/ingest">add a source</a> first.',
+        'Jeder Treffer zeigt die genaue Passage und ihren Locator. Versuchen Sie ein Wort, einen Namen oder ein Datum &mdash; oder <a href="/ingest">fügen Sie zuerst eine Quelle hinzu</a>.',
+        'Chaque résultat montre le passage exact et son localisateur. Essayez un mot, un nom ou une date &mdash; ou <a href="/ingest">ajoutez d\'abord une source</a>.',
+    ),
+    "claims.empty_body": (
+        "A claim is a sentence you want to stand behind. Assess it against the passages that support or contradict it.",
+        "Eine Behauptung ist ein Satz, den Sie vertreten wollen. Prüfen Sie ihn an den Passagen, die ihn stützen oder ihm widersprechen.",
+        "Une affirmation est une phrase que vous défendez. Évaluez-la à partir des passages qui la soutiennent ou la contredisent.",
+    ),
+    "sources.empty_body": (
+        "Add a PDF, a scan, a TEI file or plain text &mdash; everything you search later comes from here.",
+        "Fügen Sie ein PDF, einen Scan, eine TEI-Datei oder Klartext hinzu &mdash; alles, was Sie später durchsuchen, kommt von hier.",
+        "Ajoutez un PDF, un scan, un fichier TEI ou du texte brut &mdash; tout ce que vous rechercherez plus tard vient d\'ici.",
+    ),
+    "trace.empty_body": (
+        "Every search, assessment and export is written here as it happens. The trail begins with your first action.",
+        "Jede Suche, Bewertung und jeder Export wird hier beim Geschehen festgehalten. Das Protokoll beginnt mit Ihrer ersten Aktion.",
+        "Chaque recherche, évaluation et export est écrit ici au fil de l\'eau. Le journal commence avec votre première action.",
+    ),
+    "entities.empty_body": (
+        "Open a source and ask the model for proposals &mdash; only what you accept appears here, each with the passage it comes from.",
+        "Öffnen Sie eine Quelle und fragen Sie das Modell nach Vorschlägen &mdash; nur das, was Sie annehmen, erscheint hier, jeweils mit der Passage, aus der es stammt.",
+        "Ouvrez une source et demandez des propositions au modèle &mdash; seules celles que vous acceptez apparaissent ici, chacune avec son passage d\'origine.",
+    ),
+    "jobs.empty_body": (
+        "Scans and images are read in the background &mdash; you can leave this page while they run. Finished transcriptions stay.",
+        "Scans und Bilder werden im Hintergrund gelesen &mdash; Sie können die Seite verlassen, während sie laufen. Fertige Transkriptionen bleiben erhalten.",
+        "Les scans et les images sont lus en arrière-plan &mdash; vous pouvez quitter cette page pendant ce temps. Les transcriptions terminées restent.",
+    ),
+    "events.empty_title": (
+        "No events checked yet",
+        "Noch keine Events geprüft",
+        "Aucun événement vérifié",
+    ),
+    "events.empty_body": (
+        "Press <strong>Check now</strong> to scan the feeds for calls for papers, workshops and conferences matching your keywords.",
+        "Klicken Sie auf <strong>Jetzt prüfen</strong>, um die Feeds nach Calls for Papers, Workshops und Konferenzen zu Ihren Stichwörtern zu durchsuchen.",
+        "Cliquez sur <strong>Vérifier maintenant</strong> pour analyser les flux d\'appels à communications, ateliers et colloques correspondant à vos mots-clés.",
+    ),
+    "updates.empty_title": (
+        "No new works yet",
+        "Noch keine neuen Werke",
+        "Pas de nouveaux travaux",
+    ),
+    "updates.empty_body": (
+        "Save a query and press <strong>Check now</strong> to look for new publications matching it in OpenAlex.",
+        "Speichern Sie eine Abfrage und klicken Sie auf <strong>Jetzt prüfen</strong>, um in OpenAlex nach passenden neuen Publikationen zu suchen.",
+        "Enregistrez une requête et cliquez sur <strong>Vérifier maintenant</strong> pour chercher de nouvelles publications correspondantes dans OpenAlex.",
+    ),
+    "exclusions.empty_body": (
+        "Items you exclude stay in the history and can be restored here with one click.",
+        "Ausgeschlossene Objekte bleiben in der Geschichte und können hier mit einem Klick wiederhergestellt werden.",
+        "Les éléments exclus restent dans l\'historique et peuvent être restaurés ici en un clic.",
+    ),
+    "chat.empty_title": (
+        "Ask the corpus a question",
+        "Stellen Sie dem Korpus eine Frage",
+        "Posez une question au corpus",
+    ),
+    "chat.empty_body": (
+        "Answers are grounded in a real search and cited by locator &mdash; no evidence, no answer.",
+        "Antworten basieren auf einer echten Suche und werden mit Locator zitiert &mdash; keine Belege, keine Antwort.",
+        "Les réponses s\'appuient sur une vraie recherche et citent le localisateur &mdash; pas de preuve, pas de réponse.",
+    ),
+    "assistant.empty_drafts_title": (
+        "No drafts yet",
+        "Noch keine Entwürfe",
+        "Aucun brouillon",
+    ),
+    "assistant.empty_drafts_body": (
+        "Everything the model proposes lands here as a draft for you to review &mdash; nothing is sent, submitted or published.",
+        "Alles, was das Modell vorschlägt, landet hier als Entwurf zur Prüfung &mdash; nichts wird gesendet, eingereicht oder veröffentlicht.",
+        "Tout ce que le modèle propose arrive ici comme brouillon à examiner &mdash; rien n\'est envoyé, soumis ni publié.",
+    ),
+    "conn.empty_body": (
+        "Add an API key to let the assistant search and draft. Keys stay on this server and are never shared.",
+        "Fügen Sie einen API-Schlüssel hinzu, damit der Assistent suchen und entwerfen kann. Schlüssel bleiben auf diesem Server und werden nie weitergegeben.",
+        "Ajoutez une clé API pour permettre à l\'assistant de rechercher et de rédiger. Les clés restent sur ce serveur et ne sont jamais partagées.",
+    ),
+    "dashboard.recent_empty_title": (
+        "Nothing recorded yet",
+        "Noch nichts aufgezeichnet",
+        "Rien d'enregistré",
+    ),
+    "ingest.section_provenance": (
+        "Provenance and licence",
+        "Herkunft und Lizenz",
+        "Provenance et licence",
+    ),
+    "ingest.section_content": (
+        "Content",
+        "Inhalt",
+        "Contenu",
+    ),
+    "ingest.section_reading": (
+        "Reading (OCR / HTR)",
+        "Lesen (OCR / HTR)",
+        "Lecture (OCR / HTR)",
+    ),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _V4_COPY.items()})
+
 
 # --- text recognition (OCR/HTR) and personal model connections -------------
 _OCR = {

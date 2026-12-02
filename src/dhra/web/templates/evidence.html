@@ -1,21 +1,26 @@
 {% extends "base.html" %}
-{% from "macros/cards.html" import evidence_card with context %}
+{% from "macros/cards.html" import evidence_card, page_head, empty_state with context %}
 {% block title %}Evidence search -- DHRA{% endblock %}
 {% block description %}Literal, locator-bound evidence search across your corpus. Every hit shows exactly where it came from and why it matched -- every miss says how much was actually searched, never just &quot;not found&quot;.{% endblock %}
 {% block content %}
-<h1>{{ t('search.title') }}</h1>
-<p class="lede">{{ t('search.lede') | safe }}</p>
-<form method="get" action="/evidence" class="search-box">
-  <label for="evidence-q" class="visually-hidden">{{ t('search.placeholder') }}</label>
-  <input type="text" id="evidence-q" name="q" value="{{ q }}" placeholder="{{ t('search.placeholder') }}" autofocus>
-  <button type="submit">{{ t('search.button') }}</button>
-  <details class="variants" {{ 'open' if variants or suggestions }}>
-    <summary>{{ t('variants.title') }}</summary>
-    <p><label>{{ t('variants.own') }}<br><input type="text" name="variants" value="{{ variants | join(', ') }}"></label></p>
-    {% if suggestions %}<p>{{ t('variants.pick') }}<br>
-      {% for s in suggestions %}<label class="check"><input type="checkbox" name="v" value="{{ s }}"> {{ s }}</label> {% endfor %}</p>{% endif %}
-    {% if llm_configured %}<button type="submit" class="secondary" formaction="/evidence/variants" formmethod="post">{{ t('variants.suggest') }}</button>{% endif %}
-  </details>
+{% set head_actions %}<a href="/ingest" class="btn btn-secondary">{{ t('nav.add_sources') }}</a>{% endset %}
+{{ page_head(t('search.title'), t('search.lede'), actions=head_actions) }}
+
+<form method="get" action="/evidence" class="panel search-panel">
+  <div class="panel__body">
+    <div class="search-box">
+      <label for="evidence-q" class="visually-hidden">{{ t('search.placeholder') }}</label>
+      <input type="text" id="evidence-q" name="q" value="{{ q }}" placeholder="{{ t('search.placeholder') }}" autofocus>
+      <button type="submit">{{ t('search.button') }}</button>
+    </div>
+    <details class="variants" {{ 'open' if variants or suggestions }}>
+      <summary>{{ t('variants.title') }}</summary>
+      <p><label>{{ t('variants.own') }}<br><input type="text" name="variants" value="{{ variants | join(', ') }}"></label></p>
+      {% if suggestions %}<p>{{ t('variants.pick') }}<br>
+        {% for s in suggestions %}<label class="check"><input type="checkbox" name="v" value="{{ s }}"> {{ s }}</label> {% endfor %}</p>{% endif %}
+      {% if llm_configured %}<button type="submit" class="secondary" formaction="/evidence/variants" formmethod="post">{{ t('variants.suggest') }}</button>{% endif %}
+    </details>
+  </div>
 </form>
 <p><a href="/meaning">{{ t('meaning.link') }}</a></p>
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
@@ -26,7 +31,7 @@
   {% endif %}
 
   {% if response.evidence %}
-    <h2>{{ t('search.evidence_heading', n=response.evidence | length) }}</h2>
+    <h2>{{ t('search.evidence_heading', n=response.evidence | length) }} <span class="chip">{{ response.evidence | length }}</span></h2>
     {% for p in response.evidence %}
       {{ evidence_card(p.locator, p.text, rationale=t('search.rationale_prefix') ~ ' ' ~ p.rationale,
          use_as_evidence_url='/claims/new?item_id=' ~ p.locator.item_id ~ '&rep_id=' ~ p.locator.rep_id ~ '&start=' ~ p.locator.start ~ '&end=' ~ p.locator.end) }}
@@ -45,5 +50,11 @@
   {% endif %}
 
   <p class="muted"><a href="/trace?task={{ response.trace.task or '' }}">{{ t('search.decision_trace') | safe }}</a></p>
+{% elif not q %}
+  {% set empty_actions %}
+    <a href="/ingest" class="btn">{{ t('nav.add_sources') }}</a>
+    <a href="/meaning" class="btn btn-secondary">{{ t('meaning.link') }}</a>
+  {% endset %}
+  {{ empty_state('&#128269;', t('search.empty_title'), t('search.empty_body'), actions=empty_actions) }}
 {% endif %}
 {% endblock %}

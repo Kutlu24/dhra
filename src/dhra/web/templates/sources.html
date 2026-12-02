@@ -1,22 +1,29 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head, empty_state with context %}
 {% block title %}Corpus -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('sources.title') }}</h1>
-<p class="lede">{{ t('sources.lede') }}</p>
-<p><a href="/ingest">{{ t('nav.add_sources') }} &rarr;</a></p>
-<table>
-  <tr><th>{{ t('sources.col_source') }}</th><th>{{ t('sources.col_items') }}</th></tr>
-  {% for b in result.buckets %}
-  <tr>
-    <td>{{ b.label }}</td>
-    <td>
-      {% for iid in b.item_ids %}
-        <a href="/item/{{ iid }}">{{ iid }}</a>{% if not loop.last %}, {% endif %}
-      {% endfor %}
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="2" class="muted">{{ t('sources.none') }}</td></tr>
-  {% endfor %}
-</table>
+{% set head_actions %}<a href="/ingest" class="btn">{{ t('nav.add_sources') }}</a>{% endset %}
+{{ page_head(t('sources.title'), t('sources.lede'), actions=head_actions) }}
+
+{% if result.buckets %}
+<div class="table-wrap">
+  <table>
+    <tr><th>{{ t('sources.col_source') }}</th><th>{{ t('sources.col_items') }}</th></tr>
+    {% for b in result.buckets %}
+    <tr>
+      <td><strong>{{ b.label }}</strong></td>
+      <td>
+        <span class="chip chip--plain">{{ b.item_ids | length }}</span>
+        {% for iid in b.item_ids %}
+          <a href="/item/{{ iid }}">{{ iid }}</a>{% if not loop.last %}, {% endif %}
+        {% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+{% set empty_actions %}<a href="/ingest" class="btn">{{ t('nav.add_sources') }}</a>{% endset %}
+{{ empty_state('&#128193;', t('sources.none'), t('sources.empty_body'), actions=empty_actions) }}
+{% endif %}
 {% endblock %}

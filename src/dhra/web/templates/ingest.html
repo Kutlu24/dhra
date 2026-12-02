@@ -1,42 +1,65 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}Add item -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('ingest.title') }}</h1>
-<p class="muted">{{ t('ingest.description') | safe }}</p>
-<p><a href="/import">{{ t('import.link') }}</a> &middot; <a href="/archives">{{ t('archives.title') }}</a></p>
+{{ page_head(t('ingest.title'), t('ingest.description')) }}
+
+<div class="tile-grid">
+  <a class="tile-link" href="/import">
+    <span class="tile-title">{{ t('import.link') }}</span>
+    <span class="tile-arrow" aria-hidden="true">&rarr;</span>
+  </a>
+  <a class="tile-link" href="/archives">
+    <span class="tile-title">{{ t('archives.title') }}</span>
+    <span class="tile-arrow" aria-hidden="true">&rarr;</span>
+  </a>
+</div>
+
 <form method="post" action="/ingest" enctype="multipart/form-data">
-  <p><label>{{ t('ingest.source_id_label') }}<br><input type="text" name="source_id" value="manual_upload" required></label></p>
-  <p><label>{{ t('ingest.access_basis_label') }}<br>
-    <select name="access_basis">
-      <option value="public_domain">public_domain</option>
-      <option value="licensed">licensed</option>
-      <option value="tdm_exception">tdm_exception</option>
-      <option value="permission">permission</option>
-      <option value="unknown">unknown</option>
-    </select>
-  </label></p>
-  <p><label>{{ t('ingest.redistributable') }}<br>
-    <select name="redistributable">
-      <option value="">{{ t('ingest.redist_unknown') }}</option>
-      <option value="yes">{{ t('ingest.redist_yes') }}</option>
-      <option value="no">{{ t('ingest.redist_no') }}</option>
-    </select>
-  </label></p>
-  <p><label>{{ t('ingest.licence_label') }}<br><input type="text" name="licence_id"></label></p>
-  <p><label>{{ t('ingest.reference_label') }}<br><input type="text" name="original_reference"></label></p>
-  <p><label>{{ t('ingest.paste_label') }}<br><textarea name="text" rows="6" placeholder="{{ t('ingest.paste_placeholder') }}"></textarea></label></p>
-  <p><label>{{ t('ingest.file_label') }}<br><input type="file" name="file"></label></p>
-  <p><label class="check"><input type="checkbox" name="read_later" value="1"> {{ t('ingest.read_later') }}</label></p>
-  <p class="muted">{{ t('ingest.read_hint') | safe }}</p>
+  <fieldset class="form-section">
+    <legend>{{ t('ingest.section_provenance') }}</legend>
+    <p><label>{{ t('ingest.source_id_label') }}<br><input type="text" name="source_id" value="manual_upload" required></label></p>
+    <p><label>{{ t('ingest.access_basis_label') }}<br>
+      <select name="access_basis">
+        <option value="public_domain">public_domain</option>
+        <option value="licensed">licensed</option>
+        <option value="tdm_exception">tdm_exception</option>
+        <option value="permission">permission</option>
+        <option value="unknown">unknown</option>
+      </select>
+    </label></p>
+    <p><label>{{ t('ingest.redistributable') }}<br>
+      <select name="redistributable">
+        <option value="">{{ t('ingest.redist_unknown') }}</option>
+        <option value="yes">{{ t('ingest.redist_yes') }}</option>
+        <option value="no">{{ t('ingest.redist_no') }}</option>
+      </select>
+    </label></p>
+    <p><label>{{ t('ingest.licence_label') }}<br><input type="text" name="licence_id"></label></p>
+    <p class="mb-0"><label>{{ t('ingest.reference_label') }}<br><input type="text" name="original_reference"></label></p>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>{{ t('ingest.section_content') }}</legend>
+    <p><label>{{ t('ingest.paste_label') }}<br><textarea name="text" rows="6" placeholder="{{ t('ingest.paste_placeholder') }}"></textarea></label></p>
+    <p><label>{{ t('ingest.file_label') }}<br><input type="file" name="file"></label></p>
+    <p><label class="check"><input type="checkbox" name="read_later" value="1"> {{ t('ingest.read_later') }}</label></p>
+    <p class="muted mb-0">{{ t('ingest.read_hint') | safe }}</p>
+  </fieldset>
+
   {% if htr_models %}
-  <p><label>{{ t('models.htr_label') }}<br>
-    <select name="model_id">
-      <option value="">{{ t('models.default_engine') }}</option>
-      {% for m in htr_models %}<option value="{{ m.id }}" title="{{ m.description }}">{{ m.label }}</option>{% endfor %}
-    </select>
-  </label></p>
-  <p class="muted">{{ t('models.gateway_note') }}</p>
+  <fieldset class="form-section">
+    <legend>{{ t('ingest.section_reading') }}</legend>
+    <p><label>{{ t('models.htr_label') }}<br>
+      <select name="model_id">
+        <option value="">{{ t('models.default_engine') }}</option>
+        {% for m in htr_models %}<option value="{{ m.id }}" title="{{ m.description }}">{{ m.label }}</option>{% endfor %}
+      </select>
+    </label></p>
+    <p class="muted mb-0">{{ t('models.gateway_note') }}</p>
+  </fieldset>
   {% endif %}
-  <button type="submit">{{ t('ingest.submit') }}</button>
+
+  <p><button type="submit">{{ t('ingest.submit') }}</button></p>
 </form>
 {% endblock %}

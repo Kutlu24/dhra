@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "macros/warnings.html" import warning_item with context %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}Corpus Analysis -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('aggregate.bias_title') }}</h1>
-<p class="muted">{{ t('aggregate.bias_description', n=result.bias_report.total_items) }}</p>
+{{ page_head(t('aggregate.bias_title'), t('aggregate.bias_description', n=result.bias_report.total_items)) }}
 
 {% if result.bias_report.has_warnings() %}
   <p class="muted">{{ t('aggregate.limitations_detected', n=result.bias_report.warnings | length) }}</p>
@@ -17,8 +17,13 @@
 {% if result.bias_report.source_concentration %}
 <h2>{{ t('aggregate.source_concentration_heading') }}</h2>
 {% for sc in result.bias_report.source_concentration %}
-  <div class="muted">{{ sc.source_id }} &mdash; {{ '%.0f' | format(sc.share * 100) }}% ({{ sc.item_count }})</div>
-  <div class="progress-bar"><div class="fill" data-tone="{{ 'warn' if sc.share > 0.5 else '' }}" style="width: {{ '%.0f' | format(sc.share * 100) }}%"></div></div>
+  <div class="bar-row" data-tone="{{ 'warn' if sc.share > 0.5 else '' }}">
+    <div class="bar-row__top">
+      <span class="bar-row__label">{{ sc.source_id }}</span>
+      <span class="chip {{ 'chip--amber' if sc.share > 0.5 else '' }}">{{ '%.0f' | format(sc.share * 100) }}% &middot; {{ sc.item_count }}</span>
+    </div>
+    <div class="bar-row__track"><div class="bar-row__fill" style="width: {{ '%.0f' | format(sc.share * 100) }}%"></div></div>
+  </div>
 {% endfor %}
 {% endif %}
 
@@ -38,19 +43,28 @@
 <p class="muted">{{ result.bias_report.missing_languages | join(', ') }}</p>
 {% endif %}
 
-<h1>{{ t('aggregate.title') }}</h1>
-<table>
-  <tr><th>{{ t('aggregate.col_source') }}</th><th>{{ t('aggregate.col_items') }}</th><th>{{ t('aggregate.col_drilldown') }}</th></tr>
-  {% for b in result.buckets %}
-  <tr>
-    <td>{{ b.label }}</td>
-    <td>{{ b.item_ids | length }}</td>
-    <td>
-      {% for iid in b.item_ids %}
-        <a href="/item/{{ iid }}">{{ iid }}</a>{% if not loop.last %}, {% endif %}
-      {% endfor %}
-    </td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="panel">
+  <div class="panel__head">
+    <p class="panel__title">{{ t('aggregate.title') }}</p>
+    <span class="chip chip--plain panel__spacer">{{ result.buckets | length }}</span>
+  </div>
+  <div class="panel__body">
+    <div class="table-wrap">
+      <table>
+        <tr><th>{{ t('aggregate.col_source') }}</th><th>{{ t('aggregate.col_items') }}</th><th>{{ t('aggregate.col_drilldown') }}</th></tr>
+        {% for b in result.buckets %}
+        <tr>
+          <td><strong>{{ b.label }}</strong></td>
+          <td><span class="chip chip--plain">{{ b.item_ids | length }}</span></td>
+          <td>
+            {% for iid in b.item_ids %}
+              <a href="/item/{{ iid }}">{{ iid }}</a>{% if not loop.last %}, {% endif %}
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
 {% endblock %}

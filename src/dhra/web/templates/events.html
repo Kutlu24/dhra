@@ -1,69 +1,86 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head, empty_state with context %}
 {% block title %}{{ t('events.title') }} -- DHRA{% endblock %}
 {% block description %}{{ t('events.meta') }}{% endblock %}
 {% block content %}
-<h1>{{ t('events.title') }}</h1>
-<p class="lede">{{ t('events.lede') | safe }}</p>
+{% set head_actions %}
+<form method="post" action="/events/check" class="inline"><button type="submit">{{ t('updates.check_now') }}</button></form>
+<a href="/events/report.md" class="btn btn-secondary">{{ t('events.report_link') }}</a>
+{% endset %}
+{{ page_head(t('events.title'), t('events.lede'), actions=head_actions) }}
 
-{% if can_mail_report %}<form method="post" action="/events/send"><button type="submit" class="secondary">{{ t('archives.mail_report') }}</button></form>{% endif %}
+{% if can_mail_report %}<form method="post" action="/events/send" class="toolbar"><button type="submit" class="secondary">{{ t('archives.mail_report') }}</button></form>{% endif %}
 {% if error %}<div class="warning">{{ t('events.error_prefix') }} {{ error }}</div>{% endif %}
 {% if warnings %}<div class="warning">{{ t('events.warn_prefix') }} {{ warnings }}</div>{% endif %}
 
-<h2>{{ t('events.keywords_heading') }}</h2>
-{% if keywords %}
-<table>
-  <tr><th>{{ t('events.col_keyword') }}</th><th>{{ t('updates.col_added_by') }}</th><th></th></tr>
-  {% for k in keywords %}
-  <tr>
-    <td>{{ k.text }}</td>
-    <td class="muted">{{ k.actor }}</td>
-    <td><form class="inline" method="post" action="/events/keywords/{{ k.keyword_id }}/remove"><button type="submit">{{ t('updates.remove') }}</button></form></td>
-  </tr>
-  {% endfor %}
-</table>
-{% else %}
-<p class="muted">{{ t('events.no_keywords') }}</p>
-{% endif %}
-<form method="post" action="/events/keywords" class="search-box">
-  <input type="text" name="text" maxlength="200" placeholder="{{ t('events.keyword_placeholder') }}" required>
-  <button type="submit">{{ t('events.add_keyword') }}</button>
-</form>
+<div class="panel">
+  <div class="panel__head">
+    <p class="panel__title">{{ t('events.keywords_heading') }}</p>
+    <span class="chip chip--plain panel__spacer">{{ keywords | length }}</span>
+  </div>
+  <div class="panel__body">
+    {% if keywords %}
+    <div class="chip-row">
+      {% for k in keywords %}
+      <span class="chip chip--gold">{{ k.text }}
+        <form class="inline" method="post" action="/events/keywords/{{ k.keyword_id }}/remove"><button type="submit" aria-label="{{ t('updates.remove') }}">&times;</button></form>
+      </span>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted mt-0">{{ t('events.no_keywords') }}</p>
+    {% endif %}
+    <form method="post" action="/events/keywords" class="toolbar mt-0 mb-0">
+      <label for="event-keyword" class="visually-hidden">{{ t('events.keyword_placeholder') }}</label>
+      <input type="text" id="event-keyword" name="text" maxlength="200" placeholder="{{ t('events.keyword_placeholder') }}" required>
+      <button type="submit">{{ t('events.add_keyword') }}</button>
+    </form>
+  </div>
+</div>
 
-<h2>{{ t('events.feeds_heading') }}</h2>
-<ul>
-  {% for f in feeds %}<li>{{ f.label }} <span class="muted">&mdash; {{ f.url }}</span></li>{% endfor %}
-</ul>
-<p class="muted">{{ t('events.feeds_note') | safe }}</p>
-
-<form method="post" action="/events/check" style="margin: .5rem 0 1rem;">
-  <button type="submit">{{ t('updates.check_now') }}</button>
-  <a href="/events/report.md" style="margin-left:1rem;">{{ t('events.report_link') }}</a>
-</form>
+<div class="panel">
+  <div class="panel__head">
+    <p class="panel__title">{{ t('events.feeds_heading') }}</p>
+    <span class="chip chip--plain panel__spacer">{{ feeds | length }}</span>
+  </div>
+  <div class="panel__body">
+    <ul class="muted mt-0">
+      {% for f in feeds %}<li>{{ f.label }} <span class="muted">&mdash; {{ f.url }}</span></li>{% endfor %}
+    </ul>
+    <p class="muted mb-0">{{ t('events.feeds_note') | safe }}</p>
+  </div>
+</div>
 
 <h2>{{ t('events.list_heading', n=candidates | length) }}</h2>
+{% if candidates %}
 {% for c in candidates %}
 <div class="card">
-  <strong>{% if c.link %}<a href="{{ c.link }}" target="_blank" rel="noopener">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</strong>
-  <p class="muted" style="margin:.3rem 0;">
-    {% if c.deadline %}{{ t('events.deadline') }} <strong>{{ c.deadline }}</strong> &middot; {% endif %}
-    {% if c.event_date %}{{ t('events.event_date') }} {{ c.event_date }} &middot; {% endif %}
-    {% if not c.deadline and not c.event_date %}{{ t('events.no_date') }} &middot; {% endif %}
-    {{ c.feed_label }}
-    {% if c.matched_keywords %} &middot; {{ c.matched_keywords | join(", ") }}{% endif %}
-  </p>
-  {% if c.summary %}<p style="margin:.3rem 0;">{{ c.summary[:300] }}{% if c.summary | length > 300 %}&hellip;{% endif %}</p>{% endif %}
-  <form class="inline" method="post" action="/events/{{ c.event_id }}/dismiss"><button type="submit">{{ t('updates.dismiss') }}</button></form>
+  <div class="page-head mb-0">
+    <div class="page-head__main">
+      <strong>{% if c.link %}<a href="{{ c.link }}" target="_blank" rel="noopener">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</strong>
+    </div>
+    <div class="page-head__actions">
+      {% if c.deadline %}<span class="chip chip--red">{{ t('events.deadline') }} {{ c.deadline }}</span>{% endif %}
+      {% if c.event_date %}<span class="chip chip--blue">{{ t('events.event_date') }} {{ c.event_date }}</span>{% endif %}
+      {% if not c.deadline and not c.event_date %}<span class="chip chip--plain">{{ t('events.no_date') }}</span>{% endif %}
+      <span class="chip chip--plain">{{ c.feed_label }}</span>
+      {% for kw in c.matched_keywords %}<span class="chip chip--gold">{{ kw }}</span>{% endfor %}
+    </div>
+  </div>
+  {% if c.summary %}<p class="muted mt-0 mb-0">{{ c.summary[:300] }}{% if c.summary | length > 300 %}&hellip;{% endif %}</p>{% endif %}
+  <form class="inline" method="post" action="/events/{{ c.event_id }}/dismiss"><button type="submit" class="secondary">{{ t('updates.dismiss') }}</button></form>
 </div>
-{% else %}
-<p class="muted">{{ t('events.none') }}</p>
 {% endfor %}
+{% else %}
+{{ empty_state('&#128197;', t('events.empty_title'), t('events.empty_body')) }}
+{% endif %}
 
 {% if dismissed %}
 <h2>{{ t('updates.dismissed_heading', n=dismissed | length) }}</h2>
 {% for c in dismissed %}
 <div class="card" style="opacity:.7;">
   <strong>{{ c.title }}</strong>
-  <form class="inline" method="post" action="/events/{{ c.event_id }}/restore"><button type="submit">{{ t('updates.restore') }}</button></form>
+  <form class="inline" method="post" action="/events/{{ c.event_id }}/restore"><button type="submit" class="secondary">{{ t('updates.restore') }}</button></form>
 </div>
 {% endfor %}
 {% endif %}

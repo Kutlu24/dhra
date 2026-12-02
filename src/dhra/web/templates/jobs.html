@@ -1,25 +1,39 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head, empty_state with context %}
 {% block title %}{{ t('jobs.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('jobs.title') }}</h1>
-<p class="muted">{{ t('jobs.lede') | safe }}</p>
-<p><a href="/connections">{{ t('conn.title') }}</a></p>
+{% set head_actions %}<a href="/connections" class="btn btn-secondary">{{ t('conn.title') }}</a>{% endset %}
+{{ page_head(t('jobs.title'), t('jobs.lede'), actions=head_actions) }}
 {% if running %}<script>setTimeout(function () { location.reload(); }, 4000);</script>
 <noscript><p><a href="/jobs">{{ t('jobs.refresh') }}</a></p></noscript>{% endif %}
+
 {% if jobs %}
-<table>
-  <tr><th>{{ t('locator.source') }}</th><th>{{ t('ocr.engine') }}</th><th>{{ t('jobs.progress') }}</th><th>{{ t('jobs.state') }}</th><th></th></tr>
-  {% for j in jobs %}
-  <tr>
-    <td>{% if j.item_id in labels %}<a href="/item/{{ j.item_id }}">{{ labels[j.item_id] }}</a>{% else %}&mdash;{% endif %}</td>
-    <td>{{ j.producer }}</td>
-    <td>{{ j.done }} / {{ j.total }}</td>
-    <td>{{ t('jobs.state_' ~ j.state) }}{% if j.message %}<br><span class="muted">{{ j.message }}</span>{% endif %}</td>
-    <td>{% if j.state in ('queued', 'running') %}<form method="post" action="/jobs/{{ j.id }}/cancel" class="inline"><button type="submit" class="secondary">{{ t('jobs.cancel') }}</button></form>{% endif %}</td>
-  </tr>
-  {% endfor %}
-</table>
-{% else %}<p class="muted">{{ t('jobs.none') }}</p>{% endif %}
+<div class="table-wrap">
+  <table>
+    <tr><th>{{ t('locator.source') }}</th><th>{{ t('ocr.engine') }}</th><th>{{ t('jobs.progress') }}</th><th>{{ t('jobs.state') }}</th><th></th></tr>
+    {% for j in jobs %}
+    <tr>
+      <td>{% if j.item_id in labels %}<a href="/item/{{ j.item_id }}">{{ labels[j.item_id] }}</a>{% else %}&mdash;{% endif %}</td>
+      <td>{{ j.producer }}</td>
+      <td>
+        <span class="chip chip--plain">{{ j.done }} / {{ j.total }}</span>
+        {% if j.total %}
+        <div class="progress-bar"><div class="fill" data-tone="{{ 'warn' if j.state in ('queued', 'running') else '' }}" style="width: {{ ((j.done / j.total * 100) | round | int) if j.total else 0 }}%"></div></div>
+        {% endif %}
+      </td>
+      <td>
+        <span class="chip {{ 'chip--red' if j.state == 'failed' else ('chip' if j.state == 'running' else 'chip--plain') }}">{{ t('jobs.state_' ~ j.state) }}</span>
+        {% if j.message %}<br><span class="muted">{{ j.message }}</span>{% endif %}
+      </td>
+      <td>{% if j.state in ('queued', 'running') %}<form method="post" action="/jobs/{{ j.id }}/cancel" class="inline"><button type="submit" class="secondary">{{ t('jobs.cancel') }}</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+{{ empty_state('&#128196;', t('jobs.none'), t('jobs.empty_body')) }}
+{% endif %}
+
 {% if unread %}
 <h2>{{ t('jobs.unread') }}</h2>
 <ul>{% for i in unread %}<li><a href="/ocr/{{ i.item_id }}">{{ i.acquisition.source_id }}</a> <span class="muted">{{ i.media_type }} &middot; {{ i.item_id }}</span></li>{% endfor %}</ul>

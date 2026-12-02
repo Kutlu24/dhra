@@ -73,3 +73,28 @@
   {% if sublabel %}<span class="sublabel">{{ sublabel }}</span>{% endif %}
 {% if href %}</a>{% else %}</div>{% endif %}
 {% endmacro %}
+
+{# Standard page header: serif h1 + lede on the left, action buttons and
+   count chips on the right. Every inner page should open with this so
+   the heading rhythm stays identical across the app. #}
+{% macro page_head(title, lede=None, actions='') %}
+<div class="page-head">
+  <div class="page-head__main">
+    <h1>{{ title }}</h1>
+    {% if lede %}<p class="lede">{{ lede }}</p>{% endif %}
+  </div>
+  {% if actions %}<div class="page-head__actions">{{ actions }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{# Empty state: icon medallion, title, optional body and call-to-action
+   row -- replaces the bare "No X yet." paragraphs that used to leave
+   pages looking unfinished. #}
+{% macro empty_state(icon, title, body=None, actions='') %}
+<div class="empty-state">
+  <div class="empty-state__icon" aria-hidden="true">{{ icon | safe }}</div>
+  <p class="empty-state__title">{{ title }}</p>
+  {% if body %}<div class="empty-state__body">{{ body }}</div>{% endif %}
+  {% if actions %}<div class="action-row">{{ actions }}</div>{% endif %}
+</div>
+{% endmacro %}

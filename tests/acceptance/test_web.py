@@ -479,7 +479,7 @@ def test_updates_dismiss_and_restore_candidate(repo, client, monkeypatch):
     assert dismiss_resp.status_code == 303
 
     page = client.get("/updates")
-    assert "No new matches" in page.text
+    assert "No new works yet" in page.text
     assert "Dismissed (1)" in page.text
 
     client.post("/updates/candidates/W111/restore", data={"actor": "researcher"})

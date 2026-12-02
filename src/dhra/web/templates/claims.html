@@ -1,18 +1,27 @@
 {% extends "base.html" %}
-{% from "macros/cards.html" import status_badge with context %}
+{% from "macros/cards.html" import status_badge, page_head, empty_state, stat_tile with context %}
 {% block title %}Claims -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('claims.title') }}</h1>
-<p><a href="/claims/new">{{ t('claims.new_link') }}</a></p>
-<table>
-  <tr><th>{{ t('claims.col_status') }}</th><th>{{ t('claims.col_claim') }}</th></tr>
-  {% for c in claims %}
-  <tr>
-    <td>{{ status_badge(c.status, lang) }}</td>
-    <td><a href="/claims/{{ c.claim_id }}">{{ c.claim_text }}</a></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="2" class="muted">{{ t('claims.none') }}</td></tr>
-  {% endfor %}
-</table>
+{% set head_actions %}<a href="/claims/new" class="btn">{{ t('claims.new_link') }}</a>{% endset %}
+{{ page_head(t('claims.title'), actions=head_actions) }}
+
+{% if claims %}
+<div class="stat-tiles">
+  {{ stat_tile(t('dashboard.stat_claims'), claims | length) }}
+</div>
+<div class="table-wrap">
+  <table>
+    <tr><th>{{ t('claims.col_status') }}</th><th>{{ t('claims.col_claim') }}</th></tr>
+    {% for c in claims %}
+    <tr>
+      <td>{{ status_badge(c.status, lang) }}</td>
+      <td><a href="/claims/{{ c.claim_id }}">{{ c.claim_text }}</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+{% set empty_actions %}<a href="/claims/new" class="btn">{{ t('claims.new_link') }}</a>{% endset %}
+{{ empty_state('&#128203;', t('claims.none'), t('claims.empty_body'), actions=empty_actions) }}
+{% endif %}
 {% endblock %}

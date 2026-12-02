@@ -31,6 +31,8 @@ class OCRContext:
     templates: Any
     ctx: Callable[..., dict]
     current_repo: Callable[[Request], DHRARepo]
+    personal_repo: Callable[[Request], DHRARepo]
+    may_write: Callable[[str, DHRARepo], bool]
     current_user: Callable[[Request], Any]
     who: Callable[[Request], tuple[str, bool]]
     usage: Any
@@ -55,7 +57,7 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
         configured secret."""
         if o.account_store is not None and (o.current_user(request) is None or not o.secret):
             return None
-        repo = o.current_repo(request)
+        repo = o.personal_repo(request)
         try:
             return ConnectionStore(repo.root, o.secret or local_secret(repo.root))
         except OCRError as exc:
@@ -144,8 +146,8 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
                     return None if refusal is None else o.refusal_text(request, refusal)
             account = o.current_user(request) if o.account_store is not None else None
             if account is not None:
-                def still_allowed(user_id=account.user_id) -> bool:
-                    return o.account_store.get_by_id(user_id) is not None
+                def still_allowed(user_id=account.user_id, repo=repo) -> bool:
+                    return o.account_store.get_by_id(user_id) is not None and o.may_write(user_id, repo)
             o.jobs.submit(owner=owner(request), repo=repo, item_id=item_id, engine=chosen, pages=numbers, hint=hint[:300],
                           before_page=before_page, writing=lambda: o.writing(repo), room=room, still_allowed=still_allowed)
         except OCRError as exc:

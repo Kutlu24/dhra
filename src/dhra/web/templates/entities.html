@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t('entities.title') }} -- DHRA{% endblock %}
+{% macro cite(a) %}{% set l = a.evidence_locator %}{% if l %}<a class="locator" href="/locator/{{ l.item_id }}/{{ l.rep_id }}/{{ l.start }}/{{ l.end }}">&ldquo;{{ a.original_expression }}&rdquo;</a>{% else %}{{ a.original_expression }}{% endif %}{% endmacro %}
+{% block content %}
+<h1>{{ t('entities.title') }}</h1>
+<p class="muted">{{ t('entities.lede') }}</p>
+<h2>{{ t('entities.timeline') }}</h2>
+{% if dates %}<table>{% for a in dates %}<tr><td><strong>{{ a.value }}</strong></td><td>{{ cite(a) }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">{{ t('entities.none') }}</p>{% endif %}
+<h2>{{ t('entities.places') }}</h2>
+{% if places %}<table>{% for name, found in places %}<tr><td><strong>{{ name }}</strong>{% if name in points %}<br><a href="https://www.openstreetmap.org/?mlat={{ points[name][0] }}&amp;mlon={{ points[name][1] }}#map=9/{{ points[name][0] }}/{{ points[name][1] }}" target="_blank" rel="noopener noreferrer">{{ t('entities.map') }}</a>{% endif %}</td><td>{% for a in found %}{{ cite(a) }} {% endfor %}</td></tr>{% endfor %}</table>
+<p><a href="/entities/places.geojson">GeoJSON</a></p>{% else %}<p class="muted">{{ t('entities.none') }}</p>{% endif %}
+<h2>{{ t('entities.persons') }}</h2>
+{% if persons %}<table>{% for name, found in persons %}<tr><td><strong>{{ name }}</strong></td><td>{% for a in found %}{{ cite(a) }} {% endfor %}</td></tr>{% endfor %}</table>{% else %}<p class="muted">{{ t('entities.none') }}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ t('projects.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('projects.title') }}</h1>
+<p class="muted">{{ t('projects.lede') }}</p>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% for project, role, sources in rows %}
+<div class="card">
+  <h2>{{ project.name }}</h2>
+  <p>{{ t('projects.your_role') }}: {{ t('projects.role_' ~ role) }}</p>
+  <form method="post" action="/projects/switch" class="inline"><input type="hidden" name="project_id" value="{{ project.project_id }}"><button type="submit">{{ t('projects.open') }}</button></form>
+  <ul>{% for uid, r in project.members.items() %}<li>{{ names.get(uid, uid) }}: {{ t('projects.role_' ~ r) }}</li>{% endfor %}</ul>
+  {% if role == 'owner' %}
+  <form method="post" action="/projects/{{ project.project_id }}/members">
+    <label>{{ t('projects.who') }} <input type="text" name="who" required></label>
+    <select name="role" aria-label="{{ t('projects.your_role') }}">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == 'editor' }}>{{ t('projects.role_' ~ r) }}</option>{% endfor %}<option value="remove">{{ t('projects.remove') }}</option></select>
+    <button type="submit">{{ t('projects.apply') }}</button>
+  </form>
+  <details><summary>{{ t('projects.danger') }}</summary>
+    {% for item_id, label in sources %}
+    <form method="post" action="/projects/{{ project.project_id }}/erase"><input type="hidden" name="item_id" value="{{ item_id }}">{{ label }} <span class="muted">{{ item_id }}</span> <button type="submit" class="secondary">{{ t('projects.erase') }}</button></form>
+    {% endfor %}
+    <form method="post" action="/projects/{{ project.project_id }}/close"><label>{{ t('projects.confirm') }} <input type="text" name="confirm_name" required></label> <button type="submit" class="secondary">{{ t('projects.close') }}</button></form>
+  </details>
+  {% endif %}
+  <form method="post" action="/projects/{{ project.project_id }}/leave" class="inline"><button type="submit" class="secondary">{{ t('projects.leave') }}</button></form>
+</div>
+{% endfor %}
+<h2>{{ t('projects.new') }}</h2>
+<form method="post" action="/projects"><label>{{ t('projects.name') }} <input type="text" name="name" maxlength="120" required></label> <button type="submit">{{ t('projects.create') }}</button></form>
+{% endblock %}

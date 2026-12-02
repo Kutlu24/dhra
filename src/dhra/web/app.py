@@ -90,6 +90,7 @@ from dhra.provenance import claim_provenance
 from dhra.repo import DHRARepo
 from dhra.ocr import OCRError, load_ocr_profiles, prepare_image, tesseract_languages
 from dhra.ocr_jobs import JobManager
+from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
@@ -99,6 +100,7 @@ from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translat
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
+from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
 from dhra.web.oidc import OIDCClient, Provider, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
@@ -223,7 +225,8 @@ def _readable_upload() -> Iterator[None]:
 
 _SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
 _CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
-_ALWAYS_ALLOWED = ("/connections", "/jobs", "/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
+_ALWAYS_ALLOWED = ("/projects", "/connections", "/jobs", "/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
+_READER_POSTS = ("/projects", "/account", "/logout", "/login", "/lang", "/llm", "/connections", "/jobs", "/password", "/auth", "/meaning", "/interpreter")
 _INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp"})
 _BLOB_EXT = {"application/pdf": ".pdf", "application/tei+xml": ".xml", "text/plain": ".txt"}
 
@@ -286,6 +289,14 @@ def build_app(
             # a shared computer or an intermediate cache must not keep someone's research
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.middleware("http")
+    async def _readers_only_read(request: Request, call_next: Any) -> Response:
+        if request.method not in ("GET", "HEAD", "OPTIONS") and projects is not None and request.cookies.get(PROJECT_COOKIE):
+            active = _active_project(request, _current_user(request))
+            if active and active[1] == "reader" and not request.url.path.startswith(_READER_POSTS):
+                return JSONResponse({"detail": "You can only read in this project."}, status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def _usage_limits(request: Request, call_next: Any) -> Response:
@@ -359,6 +370,8 @@ def build_app(
     usage = None if accounts_dir is None else Usage(limits or Limits.from_env(), Ledger(Path(accounts_dir) / "usage.json"))
     _serializer = make_serializer(session_secret or secrets.token_urlsafe(32)) if account_store is not None else None
     _user_repos: dict[str, DHRARepo] = {}
+    _project_repos: dict[str, DHRARepo] = {}
+    projects = None if accounts_dir is None else ProjectStore(accounts_dir)
     ocr_jobs = JobManager()
     load_ocr_profiles()  # a typo in the operator's configuration stops the start, not the first upload
 
@@ -418,6 +431,20 @@ def build_app(
         if usage is not None and (refusal := usage.room(repo, _who(request)[1], **new)) is not None:
             raise HTTPException(status_code=413, detail=_refusal_text(request, refusal))
 
+    def _active_project(request: Request, account: Account | None) -> tuple[str, str] | None:
+        """(project id, role) the signed-in person is working in. The cookie
+        only names a project; membership is checked on every request."""
+        wanted = request.cookies.get(PROJECT_COOKIE, "")
+        if projects is None or account is None or not wanted:
+            return None
+        role = projects.role(wanted, account.user_id)
+        return None if role is None else (wanted, role)
+
+    def _project_repo(project_id: str) -> DHRARepo:
+        if project_id not in _project_repos:
+            _project_repos[project_id] = DHRARepo(projects.store_path(project_id))  # type: ignore[union-attr]
+        return _project_repos[project_id]
+
     def _current_repo(request: Request) -> DHRARepo:
         """No accounts configured, or no valid session -> the shared
         `repo` (the public/guest corpus -- unauthenticated visitors keep
@@ -427,12 +454,25 @@ def build_app(
         construction is cheap -- two mkdirs and a touch -- but there's no
         reason to repeat it every request)."""
         account = _current_user(request)
-        return repo if account is None else _repo_of(account)
+        if account is None:
+            return repo
+        active = _active_project(request, account)
+        return _project_repo(active[0]) if active else _repo_of(account)
 
     def _repo_of(account: Account) -> DHRARepo:
         if account.user_id not in _user_repos:
             _user_repos[account.user_id] = DHRARepo(account_store.user_store_path(account.user_id))  # type: ignore[union-attr]
         return _user_repos[account.user_id]
+
+    def _forget_everywhere(user_id: str) -> None:
+        if projects is not None:
+            projects.forget_user(user_id)
+        _forget_user(user_id)
+
+    def _may_write(user_id: str, store: DHRARepo) -> bool:
+        """Whether this account may still add to that store (its own always)."""
+        project_id = next((pid for pid, r in _project_repos.items() if r is store), None)
+        return project_id is None or projects.role(project_id, user_id) in ("owner", "editor")  # type: ignore[union-attr]
 
     def _cookie_secure(request: Request) -> bool:
         if security.cookie_secure is not None:
@@ -479,6 +519,8 @@ def build_app(
             "t": lambda key, **kw: translate(lang, key, **kw),
             "current_user": _current_user(request),
             "accounts_enabled": account_store is not None,
+            "active_project": ((projects.get(p[0]).name, p[1]) if (p := _active_project(request, _current_user(request))) else None),
+            "can_mail_report": mailer is not None and bool(getattr(_current_user(request), "email", None)),
             "admin": account_store is not None and is_admin(_current_user(request)),
             "sign_in_providers": [] if account_store is None else [(p.id, p.label) for p in sign_in_providers.values()],
             "email_signup": mailer is not None,
@@ -615,7 +657,7 @@ def build_app(
             lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
             client_ip=_client_ip, cookie_secure=_cookie_secure,
             user_repo=lambda account: _repo_of(account),
-            forget_user=_forget_user,
+            forget_user=_forget_everywhere,
             usage=usage,
             signup_closed=security.signup_closed, public_url=public_url, mailer=mailer,
             providers=sign_in_providers, oidc=oidc_client or OIDCClient(),
@@ -1454,9 +1496,17 @@ def build_app(
 
     register_ocr_routes(app, OCRContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
+        personal_repo=lambda r: _repo_of(u) if (u := _current_user(r)) else repo, may_write=_may_write,
         usage=usage, writing=_writing, refusal_text=_refusal_text, actor=_actor, jobs=ocr_jobs,
         account_store=account_store,
         secret=session_secret,
+    ))
+    register_team_routes(app, TeamContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
+        account_store=account_store, projects=projects, project_repo=_project_repo,
+        forget_project=lambda pid: _project_repos.pop(pid, None), usage=usage, writing=_writing, refusal_text=_refusal_text,
+        actor=_actor, llm=_require_llm, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)), mailer=mailer,
+        cookie_secure=_cookie_secure,
     ))
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,

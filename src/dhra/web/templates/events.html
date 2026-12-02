@@ -5,6 +5,7 @@
 <h1>{{ t('events.title') }}</h1>
 <p class="lede">{{ t('events.lede') | safe }}</p>
 
+{% if can_mail_report %}<form method="post" action="/events/send"><button type="submit" class="secondary">{{ t('archives.mail_report') }}</button></form>{% endif %}
 {% if error %}<div class="warning">{{ t('events.error_prefix') }} {{ error }}</div>{% endif %}
 {% if warnings %}<div class="warning">{{ t('events.warn_prefix') }} {{ warnings }}</div>{% endif %}
 

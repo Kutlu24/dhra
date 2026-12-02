@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ t('archives.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('archives.title') }}</h1>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% if done %}<div class="card"><p>{% if counts is defined %}{{ t(done, added=counts.added, known=counts.known, seen=counts.seen) }}{% else %}{{ t(done) }}{% endif %}</p></div>{% endif %}
+<h2>Zenodo</h2>
+<p class="muted">{{ t('archives.zenodo_lede') }}</p>
+{% if spec %}
+<div class="card"><p>{{ t('archives.confirm') }}</p><p><strong>{{ spec.summary }}</strong></p>
+  <form method="post" action="/archives/zenodo/approve"><input type="hidden" name="record_id" value="{{ spec.record_id }}">
+    <button type="submit" name="decision" value="approve">{{ t('archives.approve') }}</button>
+    <button type="submit" name="decision" value="deny" class="secondary">{{ t('archives.deny') }}</button></form></div>
+{% endif %}
+<form method="post" action="/archives/zenodo/preview"><label>{{ t('archives.record') }} <input type="text" name="record_id" inputmode="numeric" required></label> <button type="submit">{{ t('archives.preview') }}</button></form>
+<h2>Zotero</h2>
+<p class="muted">{{ t('archives.zotero_lede') }}</p>
+<form method="post" action="/archives/zotero" autocomplete="off">
+  <p><select name="library_type" aria-label="Zotero"><option value="users">{{ t('archives.user_library') }}</option><option value="groups">{{ t('archives.group_library') }}</option></select>
+  <label>{{ t('archives.library_id') }} <input type="text" name="library_id" inputmode="numeric" required></label></p>
+  <p><label>{{ t('conn.key') }} <input type="password" name="api_key" autocomplete="new-password"></label></p>
+  <p><label>{{ t('archives.start') }} <input type="number" name="start" value="0" min="0" step="50"></label></p>
+  <button type="submit">{{ t('ingest.submit') }}</button>
+</form>
+<p><a href="/export/zotero.json">{{ t('archives.zotero_export') }}</a></p>
+{% endblock %}

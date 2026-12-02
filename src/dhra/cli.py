@@ -16,6 +16,7 @@ from pathlib import Path
 
 from dhra.aggregate import aggregate_by_source
 from dhra.evidence import search as evidence_search
+from dhra.delivery import DeliveryError, send_telegram
 from dhra import event_watch
 from dhra.literature_watch import (
     LiteratureWatchError,
@@ -317,10 +318,16 @@ def cmd_events_report(args: argparse.Namespace) -> None:
     report = event_watch.build_report(
         repo, horizon_days=args.days, since_last=not args.all, mark_generated=not args.dry_run, actor=args.actor
     )
+    if args.telegram:
+        try:
+            send_telegram(report)
+        except DeliveryError as exc:
+            raise SystemExit(str(exc))
+        print("report sent to Telegram")
     if args.out:
         Path(args.out).write_text(report, encoding="utf-8")
         print(f"report written to {args.out}")
-    else:
+    elif not args.telegram:
         print(report)
 
 
@@ -502,6 +509,7 @@ def build_parser() -> argparse.ArgumentParser:
     ep = ev.add_parser("report", help="markdown digest: upcoming deadlines + new since last report (cron-friendly)")
     ep.add_argument("--check", action="store_true", help="fetch feeds first")
     ep.add_argument("--out", help="write to this file instead of stdout")
+    ep.add_argument("--telegram", action="store_true", help="send to DHRA_TELEGRAM_CHAT_ID with DHRA_TELEGRAM_BOT_TOKEN")
     ep.add_argument("--days", type=int, default=90, help="deadline horizon in days (default 90)")
     ep.add_argument("--all", action="store_true", help="not only new since last report")
     ep.add_argument("--dry-run", action="store_true", help="do not mark this report as the last one")

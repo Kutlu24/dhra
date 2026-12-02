@@ -663,3 +663,4 @@ input[type=file]::file-selector-button:hover { background: color-mix(in srgb, va
 .correct-picture img { width: 100%; }
 .correct-grid textarea { width: 100%; font-size: 1.05em; }
 label.check input { width: auto; }
+.project-banner { display: flex; gap: .75em; align-items: center; flex-wrap: wrap; }

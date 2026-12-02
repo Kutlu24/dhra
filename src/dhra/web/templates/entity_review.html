@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t('entities.review') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('entities.review') }}</h1>
+<p class="muted">{{ t('entities.review_lede') }}{% if body.partial %} {{ t('entities.partial') }}{% endif %}</p>
+<p><a href="/item/{{ body.item_id }}">{{ body.item_id }}</a></p>
+{% if body.entries %}
+<form method="post">
+  <table>
+    {% for e in body.entries %}
+    <tr><td><label class="check"><input type="checkbox" name="take" value="{{ loop.index0 }}"> {{ t('entities.kind_' ~ e.type) }}</label></td>
+      <td><a class="locator" href="/locator/{{ body.item_id }}/{{ body.rep_id }}/{{ e.start }}/{{ e.end }}">&ldquo;{{ e.quote }}&rdquo;</a></td>
+      <td><input type="text" name="value{{ loop.index0 }}" value="{{ e.value }}" aria-label="{{ t('entities.value') }}"></td>
+      <td>{% if e.type == 'place' %}<input type="text" name="point{{ loop.index0 }}" placeholder="{{ t('entities.point') }}" aria-label="{{ t('entities.point') }}">{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  <p><label>{{ t('locator.your_name') }} <input type="text" name="actor" value="{{ current_user.username if current_user else '' }}" required></label></p>
+  <button type="submit">{{ t('entities.accept') }}</button>
+</form>
+{% else %}<p>{{ t('entities.nothing') }}</p>{% endif %}
+{% endblock %}

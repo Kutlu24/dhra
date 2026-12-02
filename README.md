@@ -160,6 +160,14 @@ languages; they are never presented as evidence of a mention. `/import` takes ZI
 image) and IIIF manifests. `/admin` is a read-only operator view for the accounts listed in `DHRA_ADMINS`. Turkish
 notes: [`docs/tr/arama_ice_aktarma_yonetim.md`](docs/tr/arama_ice_aktarma_yonetim.md).
 
+## Projects, entities, archives
+
+`/projects` (accounts) are shared stores with owner/editor/reader roles. On a source a model can propose people,
+places and dates; only literally quoted and humanly accepted ones become assertions (`/entities`: timeline, places,
+GeoJSON). `/archives` fetches Zenodo record metadata after an on-screen approval and reads Zotero libraries
+(read-only). Reports go by mail from `/events` or by `dhra events report --telegram`. Turkish notes:
+[`docs/tr/ekip_varliklar_arsivler.md`](docs/tr/ekip_varliklar_arsivler.md).
+
 ## Event watch (conferences, workshops, CFPs)
 
 `dhra.event_watch` scans public RSS/Atom feeds and iCalendar (`.ics`) files (defaults: WikiCFP history

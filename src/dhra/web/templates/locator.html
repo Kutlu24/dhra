@@ -15,6 +15,7 @@
 
 {% if item %}
 <p>{% if is_image or item.media_type == 'application/pdf' %}<a href="/ocr/{{ item.item_id }}">{{ t('ocr.read_link') }}</a> &middot; {% endif %}<a href="/correct/{{ item.item_id }}?rep={{ rep.rep_id if rep else '' }}">{{ t('correct.link') }}</a></p>
+{% if llm_profiles %}<form method="post" action="/entities/propose/{{ item.item_id }}"><button type="submit" class="secondary">{{ t('entities.propose') }}</button></form>{% endif %}
 {% endif %}
 
 {% if rep and rep.text %}

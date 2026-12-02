@@ -71,6 +71,7 @@
     ], active) }}
     {{ nav_section(t('nav.section_sources'), [
       ('/sources', '&#128193;', t('nav.corpus'), 'sources'),
+      ('/entities', '&#128205;', t('nav.entities'), 'entities'),
       ('/ingest', '&#128228;', t('nav.add_sources'), 'ingest'),
       ('/jobs', '&#128196;', t('nav.reading'), 'reading'),
       ('/exclusions', '&#8635;', t('nav.exclusions'), 'exclusions'),
@@ -122,6 +123,8 @@
       <span class="sep">&middot;</span>
       <a href="/account">{{ t('account.title') }}</a>
       <span class="sep">&middot;</span>
+      <a href="/projects">{{ t('projects.title') }}</a>
+      <span class="sep">&middot;</span>
       <form method="post" action="/logout" class="inline"><button type="submit">{{ t('auth.log_out') }}</button></form>
     {% else %}
       <a href="/login">{{ t('auth.log_in') }}</a>
@@ -131,6 +134,10 @@
   </div>
   {% endif %}
 </div>
+{% endif %}
+{% if active_project is defined and active_project %}
+<div class="card project-banner">{{ t('projects.working_in') }} <strong>{{ active_project[0] }}</strong> ({{ t('projects.role_' ~ active_project[1]) }})
+  <form method="post" action="/projects/switch" class="inline"><button type="submit" class="secondary">{{ t('projects.back') }}</button></form></div>
 {% endif %}
 {% block content %}{% endblock %}
 </main>

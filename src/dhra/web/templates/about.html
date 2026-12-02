@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}About DHRA{% endblock %}
 {% block description %}DHRA is an evidence-grounded research workspace for the humanities, available through a web interface or installable CLI, with MCP agent integration.{% endblock %}
 {% block content %}
-<h1>{{ t('about.title') }}</h1>
+{{ page_head(t('about.title')) }}
 {{ t('about.body') | safe }}
 <p><a href="/tutorial">{{ t('nav.help') }} &rarr;</a></p>
 {% endblock %}

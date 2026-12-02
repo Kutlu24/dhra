@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}{{ t('archives.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('archives.title') }}</h1>
+{{ page_head(t('archives.title')) }}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 {% if done %}<div class="card"><p>{% if counts is defined %}{{ t(done, added=counts.added, known=counts.known, seen=counts.seen) }}{% else %}{{ t(done) }}{% endif %}</p></div>{% endif %}
 <h2>Zenodo</h2>

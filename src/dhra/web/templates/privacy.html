@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}{{ t('legal.title') }} -- DHRA{% endblock %}
 {% block description %}{{ t('legal.overview_p') }}{% endblock %}
 {% block content %}
 <article class="legal-page">
-  <h1>{{ t('legal.title') }}</h1>
+  {{ page_head(t('legal.title')) }}
   <p class="muted">{{ t('legal.updated') }}: 30 September 2026</p>
 
   <h2>{{ t('legal.overview_h') }}</h2>

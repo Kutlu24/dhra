@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}Documentation{% endblock %}
 {% block description %}DHRA reference: use the hosted web interface without local installation or install the scriptable CLI; MCP supports agent integrations.{% endblock %}
 {% block content %}
-<h1>{{ t('documentation_page.title') }}</h1>
+{{ page_head(t('documentation_page.title')) }}
 {{ t('documentation_page.body') | safe }}
 
 <h2>{{ t('tutorial.terminal_heading') }}</h2>

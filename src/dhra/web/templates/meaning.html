@@ -1,9 +1,9 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% from "macros/cards.html" import evidence_card with context %}
 {% block title %}{{ t('meaning.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('meaning.title') }}</h1>
-<p class="muted">{{ t('meaning.lede') | safe }}</p>
+{{ page_head(t('meaning.title'), t('meaning.lede')) }}
 <p><a href="/evidence">{{ t('meaning.literal') }}</a></p>
 {% if not configured %}<p>{{ t('meaning.off') }}</p>{% else %}
 <form method="post" action="/meaning" class="search-box">

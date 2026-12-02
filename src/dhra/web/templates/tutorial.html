@@ -1,9 +1,9 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}Getting started -- DHRA{% endblock %}
 {% block description %}A walkthrough of DHRA: adding sources, literal search, assessing claims with a real epistemic status, checking corpus bias, and tracking new publications -- in the web UI or the terminal.{% endblock %}
 {% block content %}
-<h1>{{ t('tutorial.title') }}</h1>
-<p class="lede">{{ t('tutorial.lede') }}</p>
+{{ page_head(t('tutorial.title'), t('tutorial.lede')) }}
 
 <h2>{{ t('access.heading') }}</h2>
 <div class="feature-grid">

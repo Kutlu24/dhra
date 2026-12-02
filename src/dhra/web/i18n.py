@@ -2274,6 +2274,28 @@ for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _EXTRA.items()})
 
 
+# --- compliance assistant ----------------------------------------------------
+_COMPLIANCE = {
+    'compliance.nav': ('Compliance (this server)', 'Compliance (dieser Server)', 'Conformité (ce serveur)'),
+    'compliance.title': ('Swiss compliance assistant (DSG / DSA)', 'Compliance-Assistent (DSG / DSA)', 'Assistant de conformité (LPD / DSA)'),
+    'compliance.lede': ("Answers with the passages it relies on, from this installation's own copy of the assistant. Your question is sent to that service and its language models. Answers come in English or German.", 'Antworten mit den zugrunde liegenden Textstellen, aus der eigenen Kopie des Assistenten dieser Installation. Ihre Frage geht an diesen Dienst und seine Sprachmodelle. Antworten auf Deutsch oder Englisch.', "Réponses avec les passages sur lesquels elles s'appuient, fournies par la copie de l'assistant propre à cette installation. Votre question est transmise à ce service et à ses modèles. Réponses en anglais ou en allemand."),
+    'compliance.not_advice': ('Information, not legal advice. Check the original text before relying on an answer.', 'Information, keine Rechtsberatung. Prüfen Sie den Originaltext, bevor Sie sich auf eine Antwort stützen.', 'Information, pas un conseil juridique. Vérifiez le texte original avant de vous fier à une réponse.'),
+    'compliance.law': ('Law', 'Gesetz', 'Loi'),
+    'compliance.dsg': ('Swiss Data Protection Act (DSG)', 'Datenschutzgesetz (DSG)', 'Loi suisse sur la protection des données (LPD)'),
+    'compliance.dsa': ('EU Digital Services Act (DSA)', 'EU Digital Services Act (DSA)', 'Règlement européen sur les services numériques (DSA)'),
+    'compliance.question': ('Question', 'Frage', 'Question'),
+    'compliance.ask': ('Ask', 'Fragen', 'Demander'),
+    'compliance.model': ('Answered by', 'Beantwortet von', 'Réponse de'),
+    'compliance.sources': ('Passages used', 'Verwendete Textstellen', 'Passages utilisés'),
+    'compliance.original': ('Original source', 'Originalquelle', 'Source originale'),
+    'compliance.length': ('Write a question of 3 to 2000 characters.', 'Schreiben Sie eine Frage mit 3 bis 2000 Zeichen.', 'Écrivez une question de 3 à 2000 caractères.'),
+    'compliance.down': ('The compliance service did not answer. If it uses a university model, check the network connection.', 'Der Compliance-Dienst hat nicht geantwortet. Prüfen Sie die Netzverbindung zum Universitätsmodell.', "Le service de conformité n'a pas répondu. Vérifiez la connexion au réseau universitaire."),
+    'compliance.busy': ('The compliance service is busy; try again in a few minutes.', 'Der Compliance-Dienst ist ausgelastet; versuchen Sie es in einigen Minuten erneut.', 'Le service de conformité est occupé ; réessayez dans quelques minutes.'),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _COMPLIANCE.items()})
+
+
 def translate(lang: str, key: str, **kwargs: object) -> Markup:
     """Returns a markupsafe.Markup, not a plain str -- every translation
     value is static and developer-authored (never user input), including

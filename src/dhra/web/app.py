@@ -95,6 +95,7 @@ from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
+from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
 from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
@@ -226,7 +227,7 @@ def _readable_upload() -> Iterator[None]:
 _SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
 _CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
 _ALWAYS_ALLOWED = ("/projects", "/connections", "/jobs", "/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
-_READER_POSTS = ("/projects", "/account", "/logout", "/login", "/lang", "/llm", "/connections", "/jobs", "/password", "/auth", "/meaning", "/interpreter")
+_READER_POSTS = ("/projects", "/account", "/logout", "/login", "/lang", "/llm", "/connections", "/jobs", "/password", "/auth", "/meaning", "/interpreter", "/compliance")
 _INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp"})
 _BLOB_EXT = {"application/pdf": ".pdf", "application/tei+xml": ".xml", "text/plain": ".txt"}
 
@@ -520,6 +521,7 @@ def build_app(
             "current_user": _current_user(request),
             "accounts_enabled": account_store is not None,
             "active_project": ((projects.get(p[0]).name, p[1]) if (p := _active_project(request, _current_user(request))) else None),
+            "compliance_here": bool(service_url()),
             "can_mail_report": mailer is not None and bool(getattr(_current_user(request), "email", None)),
             "admin": account_store is not None and is_admin(_current_user(request)),
             "sign_in_providers": [] if account_store is None else [(p.id, p.label) for p in sign_in_providers.values()],
@@ -1507,6 +1509,10 @@ def build_app(
         forget_project=lambda pid: _project_repos.pop(pid, None), usage=usage, writing=_writing, refusal_text=_refusal_text,
         actor=_actor, llm=_require_llm, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)), mailer=mailer,
         cookie_secure=_cookie_secure,
+    ))
+    register_compliance_routes(app, ComplianceContext(
+        templates=templates, ctx=_ctx, personal_repo=lambda r: _repo_of(u) if (u := _current_user(r)) else repo, who=_who,
+        usage=usage, refusal_text=_refusal_text, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
     ))
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,

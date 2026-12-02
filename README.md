@@ -168,6 +168,12 @@ GeoJSON). `/archives` fetches Zenodo record metadata after an on-screen approval
 (read-only). Reports go by mail from `/events` or by `dhra events report --telegram`. Turkish notes:
 [`docs/tr/ekip_varliklar_arsivler.md`](docs/tr/ekip_varliklar_arsivler.md).
 
+## Compliance assistant (DSG / DSA)
+
+With `DHRA_COMPLIANCE_URL` pointing at an own copy of [dsg-compliance](https://github.com/Kutlu24/dsg-compliance),
+`/compliance` asks it server-side and shows answer, model and passages. Without the variable the page does not exist.
+Turkish note: [`docs/tr/compliance.md`](docs/tr/compliance.md).
+
 ## Event watch (conferences, workshops, CFPs)
 
 `dhra.event_watch` scans public RSS/Atom feeds and iCalendar (`.ics`) files (defaults: WikiCFP history

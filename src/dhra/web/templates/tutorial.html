@@ -71,6 +71,11 @@ dhra watch candidates</code></pre>
 <h2>{{ t('tutorial.team_title') }}</h2>
 <p>{{ t('tutorial.team_body') | safe }}</p>
 
+{% if compliance_here is defined and compliance_here %}
+<h2>{{ t('compliance.title') }}</h2>
+<p><a href="/compliance">{{ t('compliance.nav') }}</a>: {{ t('compliance.lede') }} {{ t('compliance.not_advice') }}</p>
+{% endif %}
+
 <h2>{{ t('tutorial.terminal_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.terminal_body') }}</p>

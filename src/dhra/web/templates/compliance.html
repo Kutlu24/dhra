@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t('compliance.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('compliance.title') }}</h1>
+<p class="muted">{{ t('compliance.lede') }}</p>
+<div class="warning">{{ t('compliance.not_advice') }}</div>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+<form method="post" action="/compliance">
+  <p><label>{{ t('compliance.law') }}
+    <select name="domain"><option value="dsg" {{ 'selected' if domain == 'dsg' }}>{{ t('compliance.dsg') }}</option><option value="dsa" {{ 'selected' if domain == 'dsa' }}>{{ t('compliance.dsa') }}</option></select></label></p>
+  <p><label>{{ t('compliance.question') }}<textarea name="question" rows="4" maxlength="2000" required>{{ question }}</textarea></label></p>
+  <button type="submit">{{ t('compliance.ask') }}</button>
+</form>
+{% if result %}
+<div class="card">
+  <p class="muted">{{ t('compliance.model') }}: {{ result.model }}</p>
+  <div style="white-space: pre-wrap">{{ result.answer }}</div>
+</div>
+<h2>{{ t('compliance.sources') }}</h2>
+{% for s in result.sources %}
+<details><summary>[{{ loop.index }}] {{ s.label }}</summary>
+  <p style="white-space: pre-wrap">{{ s.excerpt }}</p>
+  {% if s.url %}<p><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ t('compliance.original') }}</a></p>{% endif %}
+</details>
+{% endfor %}
+{% endif %}
+{% endblock %}

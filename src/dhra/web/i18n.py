@@ -2107,7 +2107,7 @@ _OCR = {
     'conn.kind': ('Type', 'Typ', 'Type'),
     'conn.kind_anthropic': ('Claude (Anthropic), e.g. Fable', 'Claude (Anthropic), z. B. Fable', 'Claude (Anthropic), p. ex. Fable'),
     'conn.kind_openai': ('Other service with an OpenAI-compatible API that accepts images', 'Anderer Dienst mit OpenAI-kompatibler API, die Bilder annimmt', 'Autre service avec une API compatible OpenAI acceptant les images'),
-    'conn.model': ('Model name (empty = Claude Fable)', 'Modellname (leer = Claude Fable)', 'Nom du modèle (vide = Claude Fable)'),
+    'conn.model': ('Model name (empty = Claude Fable or Gemini Neon, by type)', 'Modellname (leer = Claude Fable bzw. Gemini Neon)', 'Nom du modèle (vide = Claude Fable ou Gemini Neon selon le type)'),
     'conn.base_url': ('API address (only for other services; public https)', 'API-Adresse (nur für andere Dienste; öffentliches https)', "Adresse de l'API (autres services uniquement ; https public)"),
     'conn.key': ('API key', 'API-Schlüssel', 'Clé API'),
     'tutorial.ocr_title': ('Reading scans and handwriting', 'Scans und Handschriften lesen', 'Lire numérisations et manuscrits'),
@@ -2200,7 +2200,7 @@ _TEAM = {
     'projects.role_editor': ('editor', 'Mitarbeit', 'éditeur'),
     'projects.role_reader': ('reader', 'Lesen', 'lecteur'),
     'projects.open': ('Work in this project', 'In diesem Projekt arbeiten', 'Travailler dans ce projet'),
-    'projects.who': ('User name or e-mail of an existing account', 'Benutzername oder E-Mail eines bestehenden Kontos', "Nom d'utilisateur ou e-mail d'un compte existant"),
+    'projects.who': ('User name or confirmed e-mail of an existing account', 'Benutzername oder E-Mail eines bestehenden Kontos', "Nom d'utilisateur ou e-mail d'un compte existant"),
     'projects.remove': ('remove', 'entfernen', 'retirer'),
     'projects.apply': ('Apply', 'Übernehmen', 'Appliquer'),
     'projects.danger': ('Delete content', 'Inhalte löschen', 'Supprimer du contenu'),
@@ -2239,7 +2239,7 @@ _TEAM = {
     'entities.accept': ('Accept the ticked ones', 'Angekreuzte übernehmen', 'Accepter la sélection'),
     'entities.nothing': ('The model proposed nothing that stands in the text.', 'Das Modell hat nichts vorgeschlagen, was im Text steht.', "Le modèle n'a rien proposé qui figure dans le texte."),
     'archives.title': ('Zenodo and Zotero', 'Zenodo und Zotero', 'Zenodo et Zotero'),
-    'archives.zenodo_lede': ('Fetches the title and description of one record, after you approve the exact request. Files are not downloaded.', 'Holt Titel und Beschreibung eines Datensatzes, nachdem Sie die genaue Anfrage genehmigt haben. Dateien werden nicht geladen.', "Récupère le titre et la description d'une notice après approbation de la requête exacte. Les fichiers ne sont pas téléchargés."),
+    'archives.zenodo_lede': ('Without a file name: the title, description and file list of one record. With a file name: that one file (up to 100 MB). Nothing is fetched before you approve the exact request.', 'Ohne Dateinamen: Titel, Beschreibung und Dateiliste eines Datensatzes. Mit Dateinamen: diese eine Datei (bis 100 MB). Vor Ihrer Genehmigung der genauen Anfrage wird nichts geladen.', "Sans nom de fichier : titre, description et liste des fichiers d'une notice. Avec un nom : ce seul fichier (jusqu'à 100 Mo). Rien n'est récupéré avant approbation de la requête exacte."),
     'archives.record': ('Record number', 'Datensatznummer', 'Numéro de notice'),
     'archives.preview': ('Show the request', 'Anfrage anzeigen', 'Afficher la requête'),
     'archives.confirm': ('DHRA would do exactly this:', 'DHRA würde genau dies tun:', 'DHRA ferait exactement ceci :'),
@@ -2262,6 +2262,16 @@ _TEAM = {
 }
 for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _TEAM.items()})
+
+
+# --- Gemini connections, Zenodo files ---------------------------------------
+_EXTRA = {
+    "conn.kind_gemini": ("Gemini (Google), e.g. Neon", "Gemini (Google), z. B. Neon", "Gemini (Google), p. ex. Neon"),
+    "archives.filename": ("File name (optional)", "Dateiname (optional)", "Nom du fichier (facultatif)"),
+    "archives.token": ("Your Zenodo token (only for restricted records; not stored)", "Ihr Zenodo-Token (nur für beschränkte Datensätze; wird nicht gespeichert)", "Votre jeton Zenodo (notices restreintes seulement ; non conservé)"),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _EXTRA.items()})
 
 
 def translate(lang: str, key: str, **kwargs: object) -> Markup:

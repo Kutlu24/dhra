@@ -8,11 +8,13 @@
 <p class="muted">{{ t('archives.zenodo_lede') }}</p>
 {% if spec %}
 <div class="card"><p>{{ t('archives.confirm') }}</p><p><strong>{{ spec.summary }}</strong></p>
-  <form method="post" action="/archives/zenodo/approve"><input type="hidden" name="record_id" value="{{ spec.record_id }}">
+  <form method="post" action="/archives/zenodo/approve"><input type="hidden" name="record_id" value="{{ spec.record_id }}"><input type="hidden" name="filename" value="{{ spec.filename }}">
+    <p><label>{{ t('archives.token') }} <input type="password" name="token" autocomplete="new-password"></label></p>
     <button type="submit" name="decision" value="approve">{{ t('archives.approve') }}</button>
     <button type="submit" name="decision" value="deny" class="secondary">{{ t('archives.deny') }}</button></form></div>
 {% endif %}
-<form method="post" action="/archives/zenodo/preview"><label>{{ t('archives.record') }} <input type="text" name="record_id" inputmode="numeric" required></label> <button type="submit">{{ t('archives.preview') }}</button></form>
+<form method="post" action="/archives/zenodo/preview"><label>{{ t('archives.record') }} <input type="text" name="record_id" inputmode="numeric" required></label>
+  <label>{{ t('archives.filename') }} <input type="text" name="filename" maxlength="200"></label> <button type="submit">{{ t('archives.preview') }}</button></form>
 <h2>Zotero</h2>
 <p class="muted">{{ t('archives.zotero_lede') }}</p>
 <form method="post" action="/archives/zotero" autocomplete="off">

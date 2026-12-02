@@ -10,12 +10,16 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 
+from dhra.accounts import AccountStore
 from dhra.delivery import DeliveryError, send_telegram
 from dhra.entities import parse_proposals
 from dhra.llm import LLMClient
 from dhra.repo import DHRARepo
 from dhra.web.app import build_app
 from dhra.web.limits import Limits
+from dhra.rate_limit import RateLimiter
+from dhra.web.team_routes import ZENODO
+from dhra.zenodo import ZenodoAccessError, download_file
 from dhra.zotero_import import ZoteroError, fetch_items, import_items
 
 SITE = "https://testserver"
@@ -129,7 +133,8 @@ def test_accepted_entities_appear_with_their_passage(tmp_path, monkeypatch):
 def test_zenodo_is_asked_only_after_approval(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr("dhra.web.team_routes.fetch_record_metadata",
-                        lambda rid, **kw: calls.append(rid) or {"metadata": {"title": "ZEBRA data", "license": {"id": "cc-by-4.0"}}})
+                        lambda rid, **kw: calls.append(rid) or {"metadata": {"title": "ZEBRA data", "license": {"id": "cc-by-4.0"}},
+                                               "files": [{"key": "a.txt", "size": 5, "links": {"self": "https://zenodo.org/a"}}]})
     repo = DHRARepo(tmp_path)
     c = TestClient(build_app(repo))
     assert "Acquire Zenodo record 123" in c.post("/archives/zenodo/preview", data={"record_id": "123"}).text and not calls
@@ -164,3 +169,42 @@ def test_pages_render(tmp_path):
     c = user(app, "anna")
     for path in ("/projects", "/entities", "/archives", "/events", "/account"):
         assert c.get(path).status_code == 200, path
+
+
+def test_one_approved_zenodo_file_is_added(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr("dhra.web.team_routes.fetch_record_metadata", lambda rid, **kw: {
+        "metadata": {}, "files": [{"key": "a.txt", "size": 5, "links": {"self": "https://zenodo.org/a"}}]})
+
+    class Reply:
+        content = b"ZEBRA"
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(requests.Session, "get", lambda self, url, **kw: asked.append((url, kw["headers"])) or Reply())
+    repo = DHRARepo(tmp_path)
+    c = TestClient(build_app(repo))
+    form = {"record_id": "5", "filename": "a.txt", "decision": "approve", "token": "abc123"}
+    assert c.post("/archives/zenodo/approve", data=form).status_code == 200
+    assert asked[0][1]["Authorization"] == "Bearer abc123" and found(c)
+    assert "abc123" not in repo.events.path.read_text()
+    assert c.post("/archives/zenodo/approve", data={**form, "filename": "x.exe"}).status_code == 400
+
+
+def test_the_zenodo_token_only_goes_to_zenodo_and_files_are_capped():
+    source = ZENODO
+    for entry in ({"links": {"self": "https://evil.example/f"}}, {"links": {"self": "https://zenodo.org/f"}, "size": 10**10}):
+        with pytest.raises(ZenodoAccessError):
+            download_file(entry, source=source, limiter=RateLimiter(), token="abc", session=SimpleNamespace())
+
+
+def test_members_are_named_by_user_name_or_proven_address_only(tmp_path):
+    app = app_at(tmp_path)
+    anna = user(app, "anna")
+    user(app, "ben")
+    pid = new_project(anna)
+    ben_id = AccountStore(tmp_path / "accounts").get_by_username("ben").user_id
+    for who in (ben_id, "ben@unproven.example", "nobody"):
+        assert anna.post(f"/projects/{pid}/members", data={"who": who, "role": "editor"}).status_code == 400, who
+    assert anna.post(f"/projects/{pid}/members", data={"who": "Ben", "role": "editor"}).status_code == 303

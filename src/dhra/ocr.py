@@ -48,6 +48,8 @@ MAX_PAGES = 300
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_OUTPUT_TOKENS = 16_000
 DEFAULT_ANTHROPIC_MODEL = "claude-fable-5-2"
+DEFAULT_GEMINI_MODEL = "gemini-4-neon"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"  # Google's OpenAI-compatible address
 # models whose declined requests the API can re-run on another model by itself
 _FALLBACK_MODELS = frozenset({"claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"})
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")

@@ -12,7 +12,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from dhra.erasure import erase_item
-from dhra.importers import ImportRefused, import_iiif, import_zip
+from dhra.transcribe import TeiTranscriber
+from dhra.importers import ImportRefused, PageXmlTranscriber, import_iiif, import_zip
 from dhra.repo import DHRARepo
 from dhra.semantic import EmbedConfig, Embedder, chunks, search_by_meaning
 from dhra.web.app import build_app
@@ -130,3 +131,17 @@ def test_new_pages_render(tmp_path):
         assert c.get(path).status_code == 200
     r = c.post("/import/zip", data={"source_id": "s", "access_basis": "unknown"}, files={"file": ("a.zip", archive(a_txt="t"))})
     assert "1 sources added" in r.text
+
+
+@pytest.mark.parametrize("data", [
+    b'<!DOCTYPE PcGts [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;">]><PcGts>&b;</PcGts>',
+    b'<!DOCTYPE PcGts [<!ENTITY x SYSTEM "file:///etc/passwd">]><PcGts>&x;</PcGts>',
+])
+def test_xml_with_entity_declarations_is_refused(tmp_path, data):
+    with pytest.raises(ValueError):
+        PageXmlTranscriber().transcribe(data)
+    with pytest.raises(ValueError):
+        TeiTranscriber().transcribe(data)
+    repo = DHRARepo(tmp_path)
+    report = import_zip(repo, archive(x_xml=data), source_id="s", access_basis="unknown")
+    assert not report.added and not repo.projection().items

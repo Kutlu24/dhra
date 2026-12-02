@@ -270,3 +270,9 @@ def test_local_key_file_is_kept_outside_the_data(tmp_path, monkeypatch):
     assert not list(repo.root.rglob("*.key"))
     monkeypatch.setenv("DHRA_KEY_DIR", str(repo.root / "k"))
     assert c.get("/connections").status_code == 500
+
+
+def test_gemini_connection_uses_googles_address(tmp_path):
+    store = ConnectionStore(tmp_path, "s" * 40)
+    engine = store.engine(store.add(label="g", kind="gemini", api_key="AIzaTest"))
+    assert engine.producer == "gemini:gemini-4-neon" and engine._client.config.base_url == ocr.GEMINI_BASE_URL

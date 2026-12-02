@@ -11,6 +11,7 @@
   rate_limit: { requests: 60, per_seconds: 60 }
   identify_as: "DHRA/0.1 (research prototype; https://github.com/Kutlu24/dhra)"
   bulk_download: prohibited
+  file_download: permitted
   redistribution: prohibited
   tdm_basis: licensed
   robots_respected: true

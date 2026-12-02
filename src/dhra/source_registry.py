@@ -31,6 +31,7 @@ class SourceEntry:
     tdm_basis: str  # matches Acquisition.access_basis vocabulary
     robots_respected: bool
     notes: str = ""
+    file_download: str = "prohibited"  # single files, one approval each; bulk_download covers the rest
 
 
 def load_registry(path: str | Path) -> dict[str, SourceEntry]:
@@ -49,5 +50,6 @@ def load_registry(path: str | Path) -> dict[str, SourceEntry]:
             tdm_basis=entry["tdm_basis"],
             robots_respected=entry.get("robots_respected", True),
             notes=entry.get("notes", ""),
+            file_download=entry.get("file_download", "prohibited"),
         )
     return registry

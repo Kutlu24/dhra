@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import smtplib
+import subprocess
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -15,15 +17,17 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from dhra.delivery import full_report
 from dhra.entities import accept, geojson, overview, propose_entities, proposals
 from dhra.erasure import erase_item
+from dhra.importers import ImportRefused, add_file, file_kind
 from dhra.interchange.zotero import to_zotero_item
 from dhra.llm import LLMError
+from dhra.ocr import OCRError
 from dhra.permissions import ActionSpec, PermissionClass, check_permission
 from dhra.projects import ROLES, ProjectError, ProjectStore
 from dhra.rate_limit import RateLimiter, RateLimitExceeded
 from dhra.repo import DHRARepo
 from dhra.source_registry import RateLimitSpec, SourceEntry
 from dhra.web.i18n import translate
-from dhra.zenodo import ZenodoAccessError, fetch_record_metadata
+from dhra.zenodo import ZenodoAccessError, download_file, fetch_record_metadata
 from dhra.zotero_import import ZoteroError, fetch_items, import_items
 
 log = logging.getLogger(__name__)
@@ -31,7 +35,7 @@ PROJECT_COOKIE = "dhra_project"
 # the zenodo entry of config/sources.yaml (that file is not part of an installed package)
 ZENODO = SourceEntry(id="zenodo", name="Zenodo (CERN)", access="api", rate_limit=RateLimitSpec(60, 60),
                      identify_as="DHRA/0.1 (research prototype; https://github.com/Kutlu24/dhra)", bulk_download="prohibited",
-                     redistribution="prohibited", tdm_basis="licensed", robots_respected=True)
+                     redistribution="prohibited", tdm_basis="licensed", robots_respected=True, file_download="permitted")
 
 
 @dataclass
@@ -137,9 +141,10 @@ def register_team_routes(app: FastAPI, c: TeamContext) -> None:
     @app.post("/projects/{project_id}/members", response_model=None)
     def project_member(request: Request, project_id: str, who: str = Form(""), role: str = Form("")) -> Response:
         store, _user, _project = member(request, project_id, owner=True)
-        wanted = who.strip().lower()
-        account = next((a for a in c.account_store.accounts()
-                        if wanted and wanted in (a.username.lower(), (a.email or "").lower(), a.user_id.lower())), None)
+        wanted = who.strip()
+        # an address means whoever proved they own it, never an account that merely calls itself that
+        account = (c.account_store.get_by_email(wanted) if "@" in wanted
+                   else c.account_store.get_by_username(wanted) if wanted else None)
         if account is None:
             return projects_view(request, 400, "projects.no_account")
         try:
@@ -235,19 +240,26 @@ def register_team_routes(app: FastAPI, c: TeamContext) -> None:
     def archives_page(request: Request) -> HTMLResponse:
         return archives(request)
 
-    def zenodo_spec(record_id: str) -> dict:
+    def zenodo_spec(record_id: str, filename: str) -> dict:
         if not record_id.isdigit() or len(record_id) > 12:
             raise HTTPException(status_code=400, detail="Give the number of a Zenodo record.")
+        if filename and (len(filename) > 200 or file_kind(filename) is None):
+            raise HTTPException(status_code=400, detail="Only text, PDF, image, XML or ZIP files can be added.")
+        what = f" file {filename!r}" if filename else " (metadata only)"
         # the exact wording dhra.zenodo asks permission for
-        return {"record_id": record_id, "summary": f"Acquire Zenodo record {record_id} (metadata only) from {ZENODO.id}."}
+        return {"record_id": record_id, "filename": filename, "summary": f"Acquire Zenodo record {record_id}{what} from {ZENODO.id}."}
 
     @app.post("/archives/zenodo/preview", response_class=HTMLResponse)
-    def zenodo_preview(request: Request, record_id: str = Form("")) -> HTMLResponse:
-        return archives(request, spec=zenodo_spec(record_id.strip()))
+    def zenodo_preview(request: Request, record_id: str = Form(""), filename: str = Form("")) -> HTMLResponse:
+        return archives(request, spec=zenodo_spec(record_id.strip(), filename.strip()))
 
     @app.post("/archives/zenodo/approve", response_class=HTMLResponse)
-    def zenodo_approve(request: Request, record_id: str = Form(""), decision: str = Form("")) -> HTMLResponse:
-        spec = zenodo_spec(record_id.strip())
+    def zenodo_approve(request: Request, record_id: str = Form(""), filename: str = Form(""), token: str = Form(""),
+                       decision: str = Form("")) -> HTMLResponse:
+        spec = zenodo_spec(record_id.strip(), filename.strip())
+        token = token.strip()
+        if token and not (token.isascii() and token.isalnum() and len(token) <= 200):
+            raise HTTPException(status_code=400, detail="This does not look like a Zenodo token.")
         repo = c.current_repo(request)
         who = c.actor(request, "researcher")
         if decision != "approve":
@@ -258,21 +270,36 @@ def register_team_routes(app: FastAPI, c: TeamContext) -> None:
         repo.grant_approval(tool="acquire_from_zenodo", summary=spec["summary"], actor=who)
         check_permission(repo, PermissionClass.ASK, ActionSpec("acquire_from_zenodo", spec["summary"], {}), actor=who)
         try:
-            record = fetch_record_metadata(spec["record_id"], source=ZENODO, limiter=limiter)
+            record = fetch_record_metadata(spec["record_id"], source=ZENODO, limiter=limiter, token=token)
             meta = record.get("metadata") or {}
-            text = "\n\n".join(str(meta[k])[:50_000] for k in ("title", "description") if meta.get(k))
+            files = [f for f in record.get("files") or [] if isinstance(f, dict) and f.get("key")]
+            data = b""
+            if spec["filename"]:
+                entry = next((f for f in files if f["key"] == spec["filename"]), None)
+                if entry is None:
+                    return archives(request, 404, "The record has no file of that name.")
+                data = download_file(entry, source=ZENODO, limiter=limiter, token=token)
         except (ZenodoAccessError, RateLimitExceeded) as exc:
             return archives(request, 502, str(exc))
-        except (requests.exceptions.RequestException, ValueError, AttributeError) as exc:
-            log.warning("zenodo request failed: %s", exc)
-            return archives(request, 502, "Zenodo did not answer properly.")
+        except (requests.exceptions.RequestException, ValueError, AttributeError, KeyError, TypeError) as exc:
+            log.warning("zenodo request failed: %s", type(exc).__name__)
+            return archives(request, 502, "Zenodo did not answer properly (a restricted record needs your token).")
+        licence = (meta.get("license") or {}).get("id") if isinstance(meta.get("license"), dict) else None
+        common = dict(source_id=ZENODO.id, access_basis=ZENODO.tdm_basis, licence_id=licence, redistributable=False,
+                      original_reference=f"https://zenodo.org/records/{spec['record_id']}" + (f" # {spec['filename']}" if spec["filename"] else ""))
+        if not spec["filename"]:
+            listing = "".join(f"\n{f['key']} ({int(f.get('size') or 0)} bytes)" for f in files[:200])
+            data = ("\n\n".join(str(meta[k])[:50_000] for k in ("title", "description") if meta.get(k))
+                    or f"Zenodo record {spec['record_id']}") + (f"\n\nFiles:{listing}" if listing else "")
+            data = data.encode()
         with c.writing(repo):
-            if (refusal := room(request, repo)(len(text.encode()))) is not None:
+            if (refusal := room(request, repo)(len(data))) is not None:
                 return archives(request, 413, refusal)
-            licence = (meta.get("license") or {}).get("id") if isinstance(meta.get("license"), dict) else None
-            repo.ingest_text(text or f"Zenodo record {spec['record_id']}", source_id=ZENODO.id, access_basis=ZENODO.tdm_basis,
-                             licence_id=licence, redistributable=False,
-                             original_reference=f"https://zenodo.org/records/{spec['record_id']}")
+            try:
+                add_file(repo, spec["filename"] or "record.txt", data, room=room(request, repo), **common)
+            except (ImportRefused, OCRError, ET.ParseError, subprocess.SubprocessError, ValueError, OSError) as exc:
+                log.warning("zenodo file rejected: %s", type(exc).__name__)
+                return archives(request, 400, "The file was fetched but could not be read.")
         return archives(request, done="archives.acquired")
 
     @app.post("/archives/zotero", response_class=HTMLResponse)

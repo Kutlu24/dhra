@@ -17,10 +17,11 @@
   <p><label>{{ t('conn.kind') }}<br>
     <select name="kind">
       <option value="anthropic">{{ t('conn.kind_anthropic') }}</option>
+      <option value="gemini">{{ t('conn.kind_gemini') }}</option>
       <option value="openai">{{ t('conn.kind_openai') }}</option>
     </select></label></p>
   <p><label>{{ t('conn.model') }}<br><input type="text" name="model" list="claude-models" placeholder="{{ default_model }}"></label>
-    <datalist id="claude-models"><option value="claude-fable-5-2"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"></datalist></p>
+    <datalist id="claude-models"><option value="claude-fable-5-2"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="gemini-4-neon"></datalist></p>
   <p><label>{{ t('conn.base_url') }}<br><input type="url" name="base_url" placeholder="https://.../v1"></label></p>
   <p><label>{{ t('conn.key') }}<br><input type="password" name="api_key" required autocomplete="new-password"></label></p>
   <button type="submit">{{ t('conn.add') }}</button>

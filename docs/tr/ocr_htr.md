@@ -3,7 +3,7 @@
 1. **Kaynak ekle** sayfasından bir görsel ya da taranmış PDF yükleyin. Metni olmayan dosyalar sizi doğrudan okuma sayfasına götürür.
 2. Motor seçin:
    - **Tesseract:** sunucuda çalışır, yalnızca basılı metin için.
-   - **Kendi API anahtarınız** (`/connections`): Claude (ör. `claude-fable-5-2`) ya da görsel kabul eden, OpenAI uyumlu herhangi bir servis (açık https adresi).
+   - **Kendi API anahtarınız** (`/connections`): Claude (ör. `claude-fable-5-2`), Gemini (ör. `gemini-4-neon`) ya da görsel kabul eden, OpenAI uyumlu herhangi bir servis (açık https adresi).
    - **Sunucunun modelleri:** yönetici `DHRA_OCR_MODELS` ile tanımlar.
 3. Sayfa aralığını (`1-3, 7`) ve malzemenin tarifini girin; dış servise gönderme iznini onaylayın.
 4. İlerleme **Metin tanıma** (`/jobs`) sayfasında. Sonuç yeni bir transkripsiyon olarak eklenir; hiçbir şeyin üzerine yazılmaz.

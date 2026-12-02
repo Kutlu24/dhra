@@ -24,18 +24,23 @@ from dhra.rate_limit import RateLimiter
 from dhra.source_registry import SourceEntry
 
 ZENODO_API_BASE = "https://zenodo.org/api"
+MAX_FILE_BYTES = 100 * 1024 * 1024
 
 
 class ZenodoAccessError(Exception):
     pass
 
 
-def fetch_record_metadata(record_id: str, *, source: SourceEntry, limiter: RateLimiter, session: requests.Session | None = None, timeout: float = 30.0) -> dict:
+def _headers(source: SourceEntry, token: str) -> dict:
+    return {"User-Agent": source.identify_as, **({"Authorization": f"Bearer {token}"} if token else {})}
+
+
+def fetch_record_metadata(record_id: str, *, source: SourceEntry, limiter: RateLimiter, session: requests.Session | None = None, timeout: float = 30.0, token: str = "") -> dict:
     limiter.check(source)
     session = session or requests.Session()
     resp = session.get(
         f"{ZENODO_API_BASE}/records/{record_id}",
-        headers={"User-Agent": source.identify_as},
+        headers=_headers(source, token),
         timeout=timeout,
     )
     if resp.status_code == 404:
@@ -44,15 +49,33 @@ def fetch_record_metadata(record_id: str, *, source: SourceEntry, limiter: RateL
     return resp.json()
 
 
-def download_file(file_entry: dict, *, source: SourceEntry, limiter: RateLimiter, session: requests.Session | None = None, timeout: float = 60.0) -> bytes:
-    if source.bulk_download == "prohibited":
-        raise ZenodoAccessError(f"{source.id}: bulk_download is prohibited by the source registry")
+def download_file(file_entry: dict, *, source: SourceEntry, limiter: RateLimiter, session: requests.Session | None = None, timeout: float = 60.0, token: str = "", max_bytes: int = MAX_FILE_BYTES) -> bytes:
+    if source.bulk_download == "prohibited" and source.file_download != "permitted":
+        raise ZenodoAccessError(f"{source.id}: downloading files is prohibited by the source registry")
+    url = file_entry["links"]["self"]
+    if token and not str(url).startswith("https://zenodo.org/"):  # the token goes nowhere else
+        raise ZenodoAccessError("the record points to a file outside zenodo.org")
+    too_large = ZenodoAccessError(f"the file is larger than {max_bytes // 1048576} MB")
+    if isinstance(file_entry.get("size"), int) and file_entry["size"] > max_bytes:
+        raise too_large
     limiter.check(source)
     session = session or requests.Session()
-    url = file_entry["links"]["self"]
-    resp = session.get(url, headers={"User-Agent": source.identify_as}, timeout=timeout)
+    resp = session.get(url, headers=_headers(source, token), timeout=timeout, stream=True)
     resp.raise_for_status()
-    return resp.content
+    if not hasattr(resp, "iter_content"):  # injected test double
+        data = resp.content
+    else:
+        chunks, size = [], 0
+        for chunk in resp.iter_content(65536):
+            size += len(chunk)
+            if size > max_bytes:
+                resp.close()
+                raise too_large
+            chunks.append(chunk)
+        data = b"".join(chunks)
+    if len(data) > max_bytes:
+        raise too_large
+    return data
 
 
 def acquire_from_zenodo(

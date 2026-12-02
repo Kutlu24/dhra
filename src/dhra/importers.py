@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Callable
 
+from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity declarations and external references
+
 from dhra.event_watch import EventWatchError, check_feed_url, fetch_public
 from dhra.ocr import OCRError, prepare_image
 from dhra.repo import DHRARepo
@@ -38,7 +40,7 @@ def _local(element: ET.Element) -> str:
 
 def is_page_xml(data: bytes) -> bool:
     try:
-        return _local(ET.fromstring(data)) == "PcGts"
+        return _local(parse_xml(data)) == "PcGts"
     except (ET.ParseError, ValueError, RecursionError):
         return False
 
@@ -50,7 +52,7 @@ class PageXmlTranscriber:
     producer_version = "1"
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
-        root = ET.fromstring(data)
+        root = parse_xml(data)
         regions = [e for e in root.iter() if _local(e) == "TextRegion"]
         order = {e.get("regionRef"): int(e.get("index", 0)) for e in root.iter()
                  if _local(e) == "RegionRefIndexed" and str(e.get("index", "0")).isdigit()}
@@ -160,6 +162,30 @@ def import_zip(repo: DHRARepo, data: bytes, *, room: Callable[[int, int], str | 
             continue
         report.added.append((name, item_id))
     return report
+
+
+def file_kind(name: str) -> str | None:
+    suffix = PurePosixPath(name).suffix.lower()
+    return ("zip" if suffix == ".zip" else "pdf" if suffix == ".pdf" else "image" if suffix in IMAGE_TYPES
+            else "xml" if suffix in XML_SUFFIXES else "text" if suffix in TEXT_SUFFIXES | {".csv", ".tsv", ".json"} else None)
+
+
+def add_file(repo: DHRARepo, name: str, content: bytes, *, room: Callable[[int], str | None] = lambda size: None, **kwargs) -> None:
+    """One downloaded file as a source (or, for a ZIP, as many)."""
+    kind = file_kind(name)
+    if kind == "zip":
+        import_zip(repo, content, room=lambda files, text=0: room(files), **kwargs)
+    elif kind == "pdf":
+        repo.ingest_pdf(content, **kwargs)
+    elif kind == "image":
+        prepare_image(content)
+        repo.ingest_image(content, media_type=IMAGE_TYPES[PurePosixPath(name).suffix.lower()], transcriber=UnreadTranscriber(), **kwargs)
+    elif kind == "xml":
+        ingest_xml(repo, content, **kwargs)
+    elif kind == "text":
+        repo.ingest_text(content.decode("utf-8"), **kwargs)
+    else:
+        raise ImportRefused("This kind of file cannot be added.")
 
 
 # --- IIIF ---------------------------------------------------------------------

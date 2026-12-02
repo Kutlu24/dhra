@@ -20,7 +20,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from dhra.ocr import DEFAULT_ANTHROPIC_MODEL, AnthropicEngine, Engine, OCRError, OpenAIVisionEngine, check_endpoint
+from dhra.ocr import DEFAULT_ANTHROPIC_MODEL, DEFAULT_GEMINI_MODEL, GEMINI_BASE_URL, AnthropicEngine, Engine, OCRError, OpenAIVisionEngine, check_endpoint
 
 FILE_NAME = "connections.json"
 MAX_CONNECTIONS = 10
@@ -31,7 +31,7 @@ _lock = threading.Lock()
 class Connection:
     id: str
     label: str
-    kind: str  # "anthropic" | "openai"
+    kind: str  # "anthropic" | "gemini" | "openai"
     model: str
     base_url: str
 
@@ -82,10 +82,12 @@ class ConnectionStore:
 
     def add(self, *, label: str, kind: str, api_key: str, model: str = "", base_url: str = "") -> str:
         label, model, base_url, api_key = label.strip(), model.strip(), base_url.strip(), api_key.strip()
-        if kind not in ("anthropic", "openai"):
+        if kind not in ("anthropic", "gemini", "openai"):
             raise OCRError("Unknown kind of connection.")
         if kind == "anthropic":
             model, base_url = model or DEFAULT_ANTHROPIC_MODEL, ""
+        elif kind == "gemini":
+            model, base_url = model or DEFAULT_GEMINI_MODEL, ""
         else:
             if not model:
                 raise OCRError("Give the model's name.")
@@ -120,4 +122,6 @@ class ConnectionStore:
             raise OCRError("The stored key can no longer be decrypted; delete the connection and add it again.") from exc
         if row["kind"] == "anthropic":
             return AnthropicEngine(key, row["model"])
+        if row["kind"] == "gemini":
+            return OpenAIVisionEngine(GEMINI_BASE_URL, key, row["model"], public_only=True, label="gemini")
         return OpenAIVisionEngine(row["base_url"], key, row["model"], public_only=True, label="user")

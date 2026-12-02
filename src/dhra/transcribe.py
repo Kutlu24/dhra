@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity declarations and external references
+
 from dhra.models import Quality
 
 
@@ -189,7 +191,7 @@ class TeiTranscriber:
     producer_version = "stdlib-xml.etree"
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
-        root = ET.fromstring(data)
+        root = parse_xml(data)
         texts = []
         for elem in root.iter():
             tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag

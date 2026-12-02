@@ -30,6 +30,8 @@ Share the two-page [English / German brochure](src/dhra/web/static/dhra-brochure
 or edit its [HTML source](docs/DHRA_Brochure.html). Print A4 portrait,
 double-sided, flipping on the long edge at 100% scale: English is the front,
 German the back.
+The brochure leaves the final web and installation addresses open until the
+university VM is set up; replace its access placeholders before distribution.
 
 ## Status: Phase 4 (Practice) — all four spec phases now implemented
 

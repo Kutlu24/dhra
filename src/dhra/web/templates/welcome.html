@@ -3,13 +3,32 @@
 {% block description %}DHRA helps humanities researchers find, test and trace claims across their own source corpus. Every result has a locator. Contradicting evidence is preserved, never hidden. AI proposes, humans decide.{% endblock %}
 {% block content %}
 <section class="hero welcome-hero">
-  <h1>{{ t('welcome_page.hero_title') }}</h1>
-  <p class="lede welcome-lede">{{ t('welcome_page.hero_lede') }}</p>
-  <div class="action-buttons welcome-cta">
-    <a href="/start" class="btn">{{ t('welcome_page.cta_try') }}</a>
-    {% if accounts_enabled is defined and accounts_enabled %}
-    <a href="/signup" class="btn btn-secondary">{{ t('welcome_page.cta_signup') }}</a>
-    {% endif %}
+  <div class="welcome-copy">
+    <h1>{{ t('welcome_page.hero_title') }}</h1>
+    <p class="lede welcome-lede">{{ t('welcome_page.hero_lede') }}</p>
+    <div class="action-buttons welcome-cta">
+      <a href="/start" class="btn">{{ t('welcome_page.cta_try') }}</a>
+      {% if accounts_enabled is defined and accounts_enabled %}
+      <a href="/signup" class="btn btn-secondary">{{ t('welcome_page.cta_signup') }}</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="research-visual" aria-hidden="true">
+    <div class="research-visual__document">
+      <span class="research-visual__seal"></span>
+      <span class="research-visual__line long"></span>
+      <span class="research-visual__line"></span>
+      <span class="research-visual__line medium"></span>
+      <span class="research-visual__highlight"></span>
+      <span class="research-visual__line short"></span>
+    </div>
+    <div class="research-visual__evidence">
+      <span>{{ t('welcome_page.flow_evidence') }}</span>
+      <span class="research-visual__locator">01 · 24–38</span>
+    </div>
+    <div class="research-visual__claim">
+      <span class="research-visual__dot"></span>{{ t('welcome_page.flow_claim') }}
+    </div>
   </div>
 </section>
 

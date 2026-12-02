@@ -4,12 +4,13 @@ limits."""
 
 from __future__ import annotations
 
+import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
 from dhra.repo import DHRARepo
 from dhra.web.app import build_app
-from dhra.web.security import AttemptLimiter, SecurityConfig
+from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware
 
 PW = "correct-horse-1"
 
@@ -62,8 +63,64 @@ def test_cross_origin_post_refused_same_origin_and_no_origin_allowed(tmp_path):
 
 def test_allowed_origin_override(tmp_path):
     c = TestClient(make(tmp_path, accounts=False, allowed_origins=frozenset({"https://dhra.example"})))
-    r = c.post("/ingest", data={"source_id": "s", "text": "t"}, headers={"Origin": "https://dhra.example"}, follow_redirects=False)
+    r = c.post("/ingest", data={"source_id": "s", "text": "t"},
+               headers={"Origin": "https://dhra.example", "Sec-Fetch-Site": "cross-site"}, follow_redirects=False)
     assert r.status_code == 303
+
+
+def test_origin_scheme_and_fetch_metadata_are_checked(tmp_path):
+    c = TestClient(make(tmp_path, accounts=False, trust_proxy=True))
+    data = {"source_id": "s", "text": "t"}
+    assert c.post("/ingest", data=data, headers={"Origin": "https://testserver"}, follow_redirects=False).status_code == 403
+    assert c.post("/ingest", data=data, headers={"Sec-Fetch-Site": "cross-site"}, follow_redirects=False).status_code == 403
+    secure = {"Origin": "https://testserver", "X-Forwarded-Proto": "https"}
+    assert c.post("/ingest", data=data, headers=secure, follow_redirects=False).status_code == 303
+
+
+def test_websocket_origin_uses_http_equivalent_scheme():
+    accepted = []
+    sent = []
+
+    async def app(scope, receive, send):
+        accepted.append(scope["path"])
+
+    async def send(message):
+        sent.append(message)
+
+    async def receive():
+        return {"type": "websocket.connect"}
+
+    middleware = SecurityMiddleware(app, SecurityConfig())
+    scope = {"type": "websocket", "scheme": "wss", "path": "/interpreter/ws/test",
+             "headers": [(b"host", b"example.org"), (b"origin", b"https://example.org")]}
+    asyncio.run(middleware(scope, receive, send))
+    assert accepted == ["/interpreter/ws/test"] and not sent
+
+
+def test_http_middleware_rejects_cross_site_without_origin():
+    accepted = []
+    sent = []
+
+    async def app(scope, receive, send):
+        accepted.append(scope["path"])
+
+    async def send(message):
+        sent.append(message)
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    middleware = SecurityMiddleware(app, SecurityConfig())
+    scope = {"type": "http", "scheme": "https", "method": "POST", "path": "/ingest",
+             "headers": [(b"host", b"example.org"), (b"sec-fetch-site", b"cross-site")]}
+    asyncio.run(middleware(scope, receive, send))
+    assert not accepted and sent[0]["status"] == 403
+
+
+def test_malformed_origin_is_rejected_without_server_error():
+    middleware = SecurityMiddleware(None, SecurityConfig())
+    assert not middleware._origin_ok({"host": "example.org", "origin": "http://[bad"})
+    assert not middleware._origin_ok({"host": "example.org", "referer": "http://[bad"})
 
 
 # -- 2. auth gate -----------------------------------------------------------

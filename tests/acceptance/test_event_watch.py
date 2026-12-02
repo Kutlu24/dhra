@@ -177,6 +177,11 @@ def test_javascript_link_dropped():
     assert ew.parse_feed(xml)[0]["link"] is None
 
 
+@pytest.mark.parametrize("link", ["http:relative", "https://user@evil.example/x", "https://evil.example\nscript", "http://[bad"])
+def test_malformed_feed_link_dropped(link):
+    assert ew._safe_link(link) is None
+
+
 def test_dtd_refused_even_with_comment_padding_or_utf16():
     pad = b"<?xml version='1.0'?>" + b"<!-- " + b"x" * 9000 + b" -->" + b"<!DOCTYPE r [<!ENTITY a 'b'>]><rss/>"
     with pytest.raises(ew.EventWatchError):

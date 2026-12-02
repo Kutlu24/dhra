@@ -264,24 +264,42 @@ class SecurityMiddleware:
 
     # -- helpers ---------------------------------------------------------
 
-    def _origin_ok(self, headers: dict[str, str]) -> bool:
-        """Browsers always send Origin on cross-origin POSTs and WebSocket
-        handshakes. If one is present it must be this site (or explicitly
-        allowed); requests without Origin/Referer are non-browser clients
-        (curl, scripts) and are not a CSRF vector."""
+    def _origin_ok(self, headers: dict[str, str], scheme: str = "http") -> bool:
+        """Validate the browser's source origin against this request's target.
+
+        Fetch Metadata rejects cross-site requests even when Origin and Referer
+        are absent. Requests without any browser origin signals still support
+        command-line clients such as curl.
+        """
         origin = headers.get("origin")
         if origin is None:
             referer = headers.get("referer")
             if not referer:
-                return True
-            parts = urlsplit(referer)
+                return headers.get("sec-fetch-site", "").lower() != "cross-site"
+            try:
+                parts = urlsplit(referer)
+            except ValueError:
+                return False
             origin = f"{parts.scheme}://{parts.netloc}"
         origin = origin.rstrip("/").lower()
         if origin == "null":
             return False
         if origin in self.config.allowed_origins:
             return True
-        netloc = urlsplit(origin).netloc
+        # Fetch Metadata is supplied by browsers even when privacy settings
+        # suppress Origin and Referer. Explicitly allowed origins above may
+        # cross sites; every other cross-site command is refused.
+        if headers.get("sec-fetch-site", "").lower() == "cross-site":
+            return False
+        try:
+            parsed = urlsplit(origin)
+        except ValueError:
+            return False
+        if parsed.scheme not in ("http", "https") or parsed.path or parsed.query or parsed.fragment:
+            return False
+        if parsed.scheme != scheme:
+            return False
+        netloc = parsed.netloc
         hosts = {headers.get("host", "").lower()}
         if self.config.trust_proxy and headers.get("x-forwarded-host"):
             hosts.add(headers["x-forwarded-host"].split(",")[0].strip().lower())
@@ -313,7 +331,11 @@ class SecurityMiddleware:
         method = scope.get("method", "GET")
 
         expected_cross_site = method == "POST" and path in _CROSS_SITE_POSTS and headers.get("origin") == _CROSS_SITE_POSTS[path]
-        if (is_ws or method not in _SAFE_METHODS) and not expected_cross_site and not self._origin_ok(headers):
+        transport_scheme = scope.get("scheme", "http")
+        scheme = {"ws": "http", "wss": "https"}.get(transport_scheme, transport_scheme)
+        if self.config.trust_proxy and headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https":
+            scheme = "https"
+        if (is_ws or method not in _SAFE_METHODS) and not expected_cross_site and not self._origin_ok(headers, scheme):
             await self._deny(scope, send, 403, "Cross-origin request refused.")
             return
 

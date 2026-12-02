@@ -114,6 +114,16 @@ def test_check_for_updates_finds_real_candidates_and_logs_them(repo):
     assert candidates[0].work_id == "W111"
 
 
+@pytest.mark.parametrize("unsafe", ["javascript:alert(1)", "https://user@evil.example/x", "https://evil.example\njavascript:alert(1)", "http://[bad"])
+def test_external_candidate_links_are_not_rendered(repo, unsafe):
+    add_watch_query(repo, query_text="Ottoman manuscripts", actor="researcher")
+    work = _openalex_work("W111", "A new find")
+    work["primary_location"]["landing_page_url"] = unsafe
+    work["doi"] = None
+    assert check_for_updates(repo, session=_FakeSession([work]))[0].link is None
+    assert list_candidates(repo)[0].link is None
+
+
 def test_check_for_updates_never_resurfaces_a_previously_seen_work(repo):
     add_watch_query(repo, query_text="Ottoman manuscripts", actor="researcher")
     session = _FakeSession([_openalex_work("W111", "First find")])

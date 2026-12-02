@@ -195,8 +195,14 @@ def extract_dates(text: str) -> tuple[str | None, str | None]:
 def _safe_link(link: str | None) -> str | None:
     """Only http(s) links are kept -- a feed-supplied javascript: URL must
     never reach an href."""
-    if link and urlparse(link.strip()).scheme in ("http", "https"):
-        return link.strip()
+    if not link or link != link.strip() or any(ord(c) < 32 or ord(c) == 127 for c in link):
+        return None
+    try:
+        parsed = urlparse(link)
+        if parsed.scheme in ("http", "https") and parsed.hostname and not parsed.username and not parsed.password:
+            return link
+    except ValueError:
+        return None
     return None
 
 

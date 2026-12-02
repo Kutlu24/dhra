@@ -20,6 +20,7 @@ continuously when none is running.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import requests
 
@@ -137,7 +138,7 @@ def check_for_updates(
             title = work.get("title") or work.get("display_name") or "(untitled)"
             publication_date = work.get("publication_date")
             doi = work.get("doi")
-            link = (work.get("primary_location") or {}).get("landing_page_url") or doi
+            link = _web_link((work.get("primary_location") or {}).get("landing_page_url")) or _web_link(doi)
             event = repo.events.append(
                 "literature_candidate.found",
                 work_id=work_id,
@@ -177,7 +178,16 @@ def _dismissed_work_ids(repo: DHRARepo) -> set[str]:
 
 def _web_link(link: object) -> str | None:
     """Links come from an outside service: only web addresses reach a page."""
-    return link if isinstance(link, str) and link.strip().lower().startswith(("https://", "http://")) else None
+    if not isinstance(link, str) or link != link.strip() or any(ord(c) < 32 or ord(c) == 127 for c in link):
+        return None
+    try:
+        parsed = urlsplit(link)
+        valid = parsed.scheme in ("http", "https") and bool(parsed.hostname) and not parsed.username and not parsed.password
+    except ValueError:
+        return None
+    if not valid:
+        return None
+    return link
 
 
 def list_candidates(repo: DHRARepo, *, include_dismissed: bool = False) -> list[LiteratureCandidate]:

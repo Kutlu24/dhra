@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/cards.html" import stat_tile with context %}
+{% from "macros/cards.html" import stat_tile, empty_state with context %}
 {% block title %}DHRA -- Evidence-Grounded Research{% endblock %}
 {% block description %}DHRA keeps every historical claim traceable to a source, and tells you plainly when it can't. Evidence-first search, locator-bound citations, and AI research assistance for historians.{% endblock %}
 {% block content %}
@@ -54,13 +54,15 @@
 
 <h2>{{ t('dashboard.recent_heading') }}</h2>
 {% if recent %}
-<table>
-  <tr><th>{{ t('trace.col_ts') }}</th><th>{{ t('trace.col_type') }}</th></tr>
-  {% for e in recent %}
-  <tr><td>{{ e.ts }}</td><td>{{ e.text }}</td></tr>
-  {% endfor %}
-</table>
+<div class="table-wrap">
+  <table>
+    <tr><th>{{ t('trace.col_ts') }}</th><th>{{ t('trace.col_type') }}</th></tr>
+    {% for e in recent %}
+    <tr><td>{{ e.ts }}</td><td>{{ e.text }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
 {% else %}
-<p class="muted">{{ t('dashboard.recent_none') | safe }}</p>
+{{ empty_state('&#128196;', t('dashboard.recent_empty_title'), t('dashboard.recent_none')) }}
 {% endif %}
 {% endblock %}

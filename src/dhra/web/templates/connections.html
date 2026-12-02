@@ -1,30 +1,51 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head, empty_state with context %}
 {% block title %}{{ t('conn.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('conn.title') }}</h1>
-<p class="muted">{{ t('conn.lede') | safe }}</p>
+{{ page_head(t('conn.title'), t('conn.lede')) }}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 {% if not may_connect %}<p>{{ t('conn.sign_in') }}</p>{% else %}
-{% for c in connections %}
-<div class="card">
-  <p><strong>{{ c.label }}</strong> &middot; {{ c.kind }} &middot; {{ c.model }}{% if c.base_url %} &middot; {{ c.base_url }}{% endif %}</p>
-  <form method="post" action="/connections/{{ c.id }}/remove" class="inline"><button type="submit" class="secondary">{{ t('conn.delete') }}</button></form>
+{% if connections %}
+<div class="chip-row mb-0">
+  {% for c in connections %}
+  <div class="card">
+    <div class="page-head mb-0">
+      <div class="page-head__main">
+        <strong>{{ c.label }}</strong>
+        <p class="muted mt-0 mb-0">{{ c.model }}{% if c.base_url %} &middot; {{ c.base_url }}{% endif %}</p>
+      </div>
+      <div class="page-head__actions">
+        <span class="chip chip--plain">{{ c.kind }}</span>
+      </div>
+    </div>
+    <form method="post" action="/connections/{{ c.id }}/remove" class="inline">
+      <button type="submit" class="secondary">{{ t('conn.delete') }}</button>
+    </form>
+  </div>
+  {% endfor %}
 </div>
-{% else %}<p class="muted">{{ t('conn.none') }}</p>{% endfor %}
-<h2>{{ t('conn.add') }}</h2>
-<form method="post" action="/connections" autocomplete="off">
-  <p><label>{{ t('conn.label') }}<br><input type="text" name="label" required maxlength="80"></label></p>
-  <p><label>{{ t('conn.kind') }}<br>
-    <select name="kind">
-      <option value="anthropic">{{ t('conn.kind_anthropic') }}</option>
-      <option value="gemini">{{ t('conn.kind_gemini') }}</option>
-      <option value="openai">{{ t('conn.kind_openai') }}</option>
-    </select></label></p>
-  <p><label>{{ t('conn.model') }}<br><input type="text" name="model" list="claude-models" placeholder="{{ default_model }}"></label>
-    <datalist id="claude-models"><option value="claude-fable-5-2"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="gemini-4-neon"></datalist></p>
-  <p><label>{{ t('conn.base_url') }}<br><input type="url" name="base_url" placeholder="https://.../v1"></label></p>
-  <p><label>{{ t('conn.key') }}<br><input type="password" name="api_key" required autocomplete="new-password"></label></p>
-  <button type="submit">{{ t('conn.add') }}</button>
-</form>
+{% else %}
+{{ empty_state('&#128268;', t('conn.none'), t('conn.empty_body')) }}
+{% endif %}
+
+<div class="panel">
+  <div class="panel__head"><p class="panel__title">{{ t('conn.add') }}</p></div>
+  <div class="panel__body">
+    <form method="post" action="/connections" autocomplete="off">
+      <p><label>{{ t('conn.label') }}<br><input type="text" name="label" required maxlength="80"></label></p>
+      <p><label>{{ t('conn.kind') }}<br>
+        <select name="kind">
+          <option value="anthropic">{{ t('conn.kind_anthropic') }}</option>
+          <option value="gemini">{{ t('conn.kind_gemini') }}</option>
+          <option value="openai">{{ t('conn.kind_openai') }}</option>
+        </select></label></p>
+      <p><label>{{ t('conn.model') }}<br><input type="text" name="model" list="claude-models" placeholder="{{ default_model }}"></label>
+        <datalist id="claude-models"><option value="claude-fable-5-2"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="gemini-4-neon"></datalist></p>
+      <p><label>{{ t('conn.base_url') }}<br><input type="url" name="base_url" placeholder="https://.../v1"></label></p>
+      <p><label>{{ t('conn.key') }}<br><input type="password" name="api_key" required autocomplete="new-password"></label></p>
+      <button type="submit">{{ t('conn.add') }}</button>
+    </form>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

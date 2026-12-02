@@ -61,7 +61,7 @@
     {% if c.doi %}<span>{{ c.doi }}</span>{% endif %}
     <span>{{ t('updates.found_prefix') }} {{ c.found_ts[:10] }}</span>
   </div>
-  <form class="inline" method="post" action="/updates/candidates/{{ c.work_id }}/dismiss" style="margin-top:.6rem;">
+  <form class="inline" method="post" action="/updates/candidates/{{ c.work_id }}/dismiss">
     <button type="submit" class="secondary">{{ t('updates.dismiss') }}</button>
   </form>
 </div>
@@ -73,7 +73,7 @@
 {% if dismissed %}
 <h2>{{ t('updates.dismissed_heading', n=dismissed | length) }}</h2>
 {% for c in dismissed %}
-<div class="card" style="opacity:.7;">
+<div class="card card--muted">
   <strong>{{ c.title }}</strong>
   <p class="muted mt-0 mb-0">{{ c.authors | join(", ") if c.authors else t('updates.no_authors') }}</p>
   <form class="inline" method="post" action="/updates/candidates/{{ c.work_id }}/restore">

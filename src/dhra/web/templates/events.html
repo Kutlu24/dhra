@@ -78,7 +78,7 @@
 {% if dismissed %}
 <h2>{{ t('updates.dismissed_heading', n=dismissed | length) }}</h2>
 {% for c in dismissed %}
-<div class="card" style="opacity:.7;">
+<div class="card card--muted">
   <strong>{{ c.title }}</strong>
   <form class="inline" method="post" action="/events/{{ c.event_id }}/restore"><button type="submit" class="secondary">{{ t('updates.restore') }}</button></form>
 </div>

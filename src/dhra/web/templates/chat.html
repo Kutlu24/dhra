@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% from "macros/cards.html" import evidence_card with context %}
+{% from "macros/cards.html" import evidence_card, page_head with context %}
 {% block title %}Chat -- DHRA{% endblock %}
 {% block description %}Ask questions about your corpus and get answers grounded in a real search, cited by locator. No evidence, no answer -- the model never guesses.{% endblock %}
 {% block content %}
-<h1>{{ t('chat.title') }}</h1>
-<p class="lede">{{ t('chat.lede') | safe }}</p>
+{{ page_head(t('chat.title'), t('chat.lede')) }}
 
 {% if model_error is defined and model_error %}
 <div class="warning">{{ model_error }}</div>
@@ -13,35 +12,43 @@
 <div class="warning">{{ t('chat.not_configured') | safe }}</div>
 {% endif %}
 
-{% for turn in history %}
-  {% if turn.role == 'user' %}
-    <div class="card chat-user"><strong>{{ t('chat.you') }}</strong> {{ turn.text }}</div>
-  {% else %}
-    <div class="chat-assistant">
-      {% if turn.evidence %}
-        <div class="muted">{{ t('chat.evidence_label') }}</div>
-        {% for p in turn.evidence %}
-          {{ evidence_card(p.locator, p.text, rationale=p.rationale, source_label=p.source_label,
-             use_as_evidence_url='/claims/new?item_id=' ~ p.locator.item_id ~ '&rep_id=' ~ p.locator.rep_id ~ '&start=' ~ p.locator.start ~ '&end=' ~ p.locator.end) }}
-        {% endfor %}
-      {% endif %}
-      {% if turn.absence_note %}
-        <p class="absence-note">{{ turn.absence_note }}</p>
-      {% endif %}
-      {% if turn.llm_error %}
-        <p class="warning">{{ t('chat.llm_error_prefix') }} ({{ turn.llm_error }})</p>
-      {% endif %}
-      {% if turn.text %}
-        <div class="narrative">
-          <div class="badge">{{ t('chat.generated_badge') }}</div>
-          <p>{{ turn.text }}</p>
-        </div>
-      {% endif %}
-    </div>
-  {% endif %}
-{% endfor %}
-
 {% if history %}
+<div class="chat-shell">
+  {% for turn in history %}
+    {% if turn.role == 'user' %}
+      <div class="chat-turn chat-turn--user">
+        <span class="chat-turn__who chip chip--plain">{{ t('chat.you') }}</span>
+        <div class="chat-bubble">{{ turn.text }}</div>
+      </div>
+    {% else %}
+      <div class="chat-turn">
+        <span class="chat-turn__who chip">{{ t('chat.assistant') }}</span>
+        <div class="chat-bubble">
+          {% if turn.evidence %}
+            <div class="muted">{{ t('chat.evidence_label') }}</div>
+            {% for p in turn.evidence %}
+              {{ evidence_card(p.locator, p.text, rationale=p.rationale, source_label=p.source_label,
+                 use_as_evidence_url='/claims/new?item_id=' ~ p.locator.item_id ~ '&rep_id=' ~ p.locator.rep_id ~ '&start=' ~ p.locator.start ~ '&end=' ~ p.locator.end) }}
+            {% endfor %}
+          {% endif %}
+          {% if turn.absence_note %}
+            <p class="absence-note">{{ turn.absence_note }}</p>
+          {% endif %}
+          {% if turn.llm_error %}
+            <p class="warning">{{ t('chat.llm_error_prefix') }} ({{ turn.llm_error }})</p>
+          {% endif %}
+          {% if turn.text %}
+            <div class="narrative">
+              <div class="badge">{{ t('chat.generated_badge') }}</div>
+              <p>{{ turn.text }}</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+
 <div class="action-buttons">
   <form method="post" action="/chat"><input type="hidden" name="history_json" value="{{ history_json }}"><input type="hidden" name="llm_model_id" value="{{ selected_llm_model if selected_llm_model is defined else '' }}"><input type="hidden" name="message" value="Find supporting evidence for that"><button type="submit" class="secondary">{{ t('chat.action_find_supporting') }}</button></form>
   <form method="post" action="/chat"><input type="hidden" name="history_json" value="{{ history_json }}"><input type="hidden" name="llm_model_id" value="{{ selected_llm_model if selected_llm_model is defined else '' }}"><input type="hidden" name="message" value="Find contradicting evidence for that"><button type="submit" class="secondary">{{ t('chat.action_find_contradicting') }}</button></form>
@@ -50,13 +57,13 @@
 </div>
 {% endif %}
 
-<form method="post" action="/chat" class="search-box">
+<form method="post" action="/chat" class="chat-composer search-box">
   <input type="hidden" name="history_json" value="{{ history_json }}">
   <label for="chat-message" class="visually-hidden">{{ t('chat.placeholder') }}</label>
   <input type="text" id="chat-message" name="message" placeholder="{{ t('chat.placeholder') }}" autofocus required>
   {% if llm_models %}
   <label for="chat-model" class="visually-hidden">{{ t('models.llm_label') }}</label>
-  <select id="chat-model" name="llm_model_id" style="max-width:16rem">
+  <select id="chat-model" name="llm_model_id">
     <option value="">{{ t('models.default_llm') }}</option>
     {% for m in llm_models %}<option value="{{ m.id }}" {{ 'selected' if selected_llm_model is defined and selected_llm_model == m.id }}>{{ m.id }}</option>{% endfor %}
   </select>

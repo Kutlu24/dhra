@@ -66,7 +66,7 @@ def test_model_errors_do_not_reveal_the_backend():
     ("a.xml", b"<a><b></a>", 400),
     ("a.xml", b'<!DOCTYPE t [<!ENTITY x SYSTEM "file:///etc/passwd">]><t>&x;</t>', 400),
     ("a.xml", b'<!DOCTYPE q [<!ENTITY a "' + b"a" * 50000 + b'">]><t>' + b"&a;" * 3000 + b"</t>", 400),
-    ("a.png", b"\x89PNG", 415),
+    ("a.png", b"\x89PNG", 400),  # not an image: no engine could ever read it
 ])
 def test_unreadable_and_hostile_files_are_refused_and_leave_nothing(tmp_path, name, data, status, monkeypatch):
     if name.endswith(".png"):  # a server without an OCR program

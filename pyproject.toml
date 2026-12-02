@@ -26,6 +26,10 @@ dependencies = [
     "faster-whisper>=1.0",
     "edge-tts>=6.1",
     "python-pptx>=1.0",
+    # dhra.ocr: page images, Claude vision models, stored API keys
+    "pillow>=10",
+    "anthropic>=1.0",
+    "cryptography>=42",
 ]
 
 [project.optional-dependencies]

@@ -13,6 +13,10 @@
   <img src="/blob/{{ item.item_id }}" class="passage-image">
 {% endif %}
 
+{% if item and (is_image or item.media_type == 'application/pdf') %}
+<p><a href="/ocr/{{ item.item_id }}">{{ t('ocr.read_link') }}</a></p>
+{% endif %}
+
 {% if item %}
 <h2>{{ t('locator.provenance') }}</h2>
 <table>
@@ -33,6 +37,9 @@
   <tr><th>{{ t('locator.producer') }}</th><td>{{ rep.producer }} {{ rep.producer_version }}</td></tr>
   {% if rep.quality and rep.quality.mean_char_confidence is not none %}
   <tr><th>{{ t('locator.ocr_quality') }}</th><td>{{ '%.2f' | format(rep.quality.mean_char_confidence) }} {{ t('locator.ocr_quality_note') | safe }}</td></tr>
+  {% endif %}
+  {% if rep.quality and rep.quality.notes and (rep.producer == 'not_read' or ':' in rep.producer) %}
+  <tr><th>{{ t('ocr.note') }}</th><td>{{ rep.quality.notes }}</td></tr>
   {% endif %}
 </table>
 {% endif %}

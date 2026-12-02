@@ -166,6 +166,21 @@ class TesseractTranscriber:
         )
 
 
+class UnreadTranscriber:
+    """The page image is kept now and read later (see dhra.ocr). The empty
+    representation says so, rather than pretending the page is blank."""
+
+    producer_version = "1"
+
+    def transcribe(self, data: bytes) -> TranscriptionResult:
+        return TranscriptionResult(
+            text="",
+            producer="not_read",
+            producer_version=self.producer_version,
+            quality=Quality(notes="This image has not been read yet."),
+        )
+
+
 class TeiTranscriber:
     """Extracts plain text from TEI XML (the `text` division), stripping
     markup but not normalising the content itself (I9: normalisation

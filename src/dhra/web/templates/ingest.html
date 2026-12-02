@@ -18,6 +18,8 @@
   <p><label>{{ t('ingest.reference_label') }}<br><input type="text" name="original_reference"></label></p>
   <p><label>{{ t('ingest.paste_label') }}<br><textarea name="text" rows="6" placeholder="{{ t('ingest.paste_placeholder') }}"></textarea></label></p>
   <p><label>{{ t('ingest.file_label') }}<br><input type="file" name="file"></label></p>
+  <p><label class="check"><input type="checkbox" name="read_later" value="1"> {{ t('ingest.read_later') }}</label></p>
+  <p class="muted">{{ t('ingest.read_hint') | safe }}</p>
   {% if htr_models %}
   <p><label>{{ t('models.htr_label') }}<br>
     <select name="model_id">

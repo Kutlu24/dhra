@@ -80,7 +80,7 @@ vanilla JS, no frontend framework (section 16).
 
 ```bash
 pip install -e ".[dev]"
-dhra web --store path/to/store --port 8420
+dhra --store path/to/store web --port 8420
 # then open http://127.0.0.1:8420
 ```
 
@@ -139,6 +139,15 @@ pip install -e ".[desktop-build]"
 pyinstaller desktop.spec
 # -> dist/dhra-desktop (or dhra-desktop.exe on Windows)
 ```
+
+## Reading scans and handwriting (OCR / HTR)
+
+Images and scanned PDFs can be read page by page in the background (`/ocr/<item>`, progress under `/jobs`) with
+Tesseract, with a vision model the operator configures (`DHRA_OCR_MODELS`, see `dhra/ocr.py`), or with a person's own
+API key (`/connections`): Claude through the official SDK (default `claude-fable-5-2`) or any OpenAI-compatible service
+with a public https address. Each run adds a new representation; a model reading is marked as unverified, every page
+sent to a model is logged as `model.invoked`, and sending needs an explicit confirmation. Keys are stored encrypted
+outside the event log. Turkish notes: [`docs/tr/ocr_htr.md`](docs/tr/ocr_htr.md).
 
 ## Event watch (conferences, workshops, CFPs)
 

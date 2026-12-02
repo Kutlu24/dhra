@@ -87,6 +87,8 @@ from dhra.models import ExclusionReason, Locator
 from dhra.peer_review import review_paper
 from dhra.provenance import claim_provenance
 from dhra.repo import DHRARepo
+from dhra.ocr import OCRError, load_ocr_profiles, prepare_image, tesseract_languages
+from dhra.ocr_jobs import JobManager
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
@@ -94,6 +96,7 @@ from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_fr
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
+from dhra.web.ocr_routes import OCRContext, register_ocr_routes
 from dhra.web.oidc import OIDCClient, Provider, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
 from dhra.web.session import (
@@ -104,6 +107,7 @@ from dhra.web.session import (
     session_from_cookie,
     session_issued_at,
 )
+from dhra.transcribe import UnreadTranscriber
 from dhra.trace import audit_narrative, trace_decisions, trace_raw, trace_summary
 from dhra.websearch import WebSearchClient, WebSearchConfig, WebSearchError
 
@@ -215,7 +219,7 @@ def _readable_upload() -> Iterator[None]:
 
 _SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
 _CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
-_ALWAYS_ALLOWED = ("/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
+_ALWAYS_ALLOWED = ("/connections", "/jobs", "/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
 _INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp"})
 _BLOB_EXT = {"application/pdf": ".pdf", "application/tei+xml": ".xml", "text/plain": ".txt"}
 
@@ -351,6 +355,8 @@ def build_app(
     usage = None if accounts_dir is None else Usage(limits or Limits.from_env(), Ledger(Path(accounts_dir) / "usage.json"))
     _serializer = make_serializer(session_secret or secrets.token_urlsafe(32)) if account_store is not None else None
     _user_repos: dict[str, DHRARepo] = {}
+    ocr_jobs = JobManager()
+    load_ocr_profiles()  # a typo in the operator's configuration stops the start, not the first upload
 
     _login_limiter_user = AttemptLimiter(5, 15 * 60)    # failures per username
     _login_limiter_ip = AttemptLimiter(20, 15 * 60)     # failures per client address
@@ -817,6 +823,7 @@ def build_app(
         original_reference: str = Form(""),
         text: str = Form(""),
         model_id: str = Form(""),
+        read_later: str = Form(""),
         file: UploadFile | None = None,
     ) -> RedirectResponse:
         repo = _current_repo(request)
@@ -828,14 +835,18 @@ def build_app(
             "licence_id": licence_id or None,
             "original_reference": original_reference or None,
         }
+        read_next = False  # an image or scan that still has no text
         with _writing(repo), _readable_upload():
             if file is not None and file.filename:
                 data = file.file.read()
+                if not data:
+                    raise HTTPException(status_code=400, detail="This file is empty.")
                 name = file.filename.lower()
                 is_text = not name.endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".xml", ".tei"))
                 _require_room(request, repo, new_files=len(data), new_text=len(data) if is_text else 0, new_source=True)
                 if name.endswith(".pdf"):
-                    item_id, _rep_id = repo.ingest_pdf(data, **kwargs)
+                    item_id, rep_id = repo.ingest_pdf(data, **kwargs)
+                    read_next = not repo.projection().representations[rep_id].text.strip()
                 elif name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
                     transcriber = None
                     if model_id:
@@ -843,6 +854,13 @@ def build_app(
                         if entry is None:
                             raise HTTPException(status_code=400, detail="unknown or disabled model")
                         transcriber = GatewayTranscriber(entry)
+                    if transcriber is None and (read_later or not tesseract_languages()):
+                        with _readable_upload():
+                            try:
+                                prepare_image(data)  # refuse what no engine could ever read
+                            except OCRError as exc:
+                                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                        transcriber, read_next = UnreadTranscriber(), True
                     try:
                         item_id, _rep_id = repo.ingest_image(data, transcriber=transcriber, **kwargs)
                     except ModelGatewayError as exc:
@@ -857,7 +875,7 @@ def build_app(
                 item_id, _rep_id = repo.ingest_text(text, **kwargs)
             else:
                 raise HTTPException(status_code=400, detail="provide either text or a file")
-        return RedirectResponse(f"/item/{item_id}", status_code=303)
+        return RedirectResponse(f"/ocr/{item_id}" if read_next else f"/item/{item_id}", status_code=303)
 
     # --- Locator resolution (section 4.6: resolves in one call, or it's a bug) --
 
@@ -889,8 +907,9 @@ def build_app(
         rep_ids = projection.reps_by_item.get(item_id, [])
         if not rep_ids:
             raise HTTPException(status_code=404, detail="item has no representations")
-        rep = projection.representations[rep_ids[0]]
-        return RedirectResponse(f"/locator/{item_id}/{rep_ids[0]}/0/{len(rep.text)}", status_code=307)
+        latest = next((r for r in reversed(rep_ids) if projection.representations[r].text.strip()), rep_ids[-1])
+        rep = projection.representations[latest]
+        return RedirectResponse(f"/locator/{item_id}/{latest}/0/{len(rep.text)}", status_code=307)
 
     @app.get("/blob/{item_id}")
     def blob(request: Request, item_id: str) -> Response:
@@ -1409,5 +1428,12 @@ def build_app(
             media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
             headers={"Content-Disposition": f'attachment; filename="dhra-presentation-{pres_lang}.pptx"'},
         )
+
+    register_ocr_routes(app, OCRContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
+        usage=usage, writing=_writing, refusal_text=_refusal_text, actor=_actor, jobs=ocr_jobs,
+        account_store=account_store,
+        secret=session_secret,
+    ))
 
     return app

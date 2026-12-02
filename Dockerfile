@@ -9,6 +9,7 @@ ENV LANG=C.UTF-8 \
 # poppler-utils: pdftotext, used by PdfToTextTranscriber for PDF uploads.
 # upgrade first: the base image can lag behind Debian's security fixes
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends poppler-utils \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-ara tesseract-ocr-tur \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir --upgrade pip setuptools wheel
 

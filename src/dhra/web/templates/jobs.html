@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t('jobs.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('jobs.title') }}</h1>
+<p class="muted">{{ t('jobs.lede') | safe }}</p>
+<p><a href="/connections">{{ t('conn.title') }}</a></p>
+{% if running %}<script>setTimeout(function () { location.reload(); }, 4000);</script>
+<noscript><p><a href="/jobs">{{ t('jobs.refresh') }}</a></p></noscript>{% endif %}
+{% if jobs %}
+<table>
+  <tr><th>{{ t('locator.source') }}</th><th>{{ t('ocr.engine') }}</th><th>{{ t('jobs.progress') }}</th><th>{{ t('jobs.state') }}</th><th></th></tr>
+  {% for j in jobs %}
+  <tr>
+    <td>{% if j.item_id in labels %}<a href="/item/{{ j.item_id }}">{{ labels[j.item_id] }}</a>{% else %}&mdash;{% endif %}</td>
+    <td>{{ j.producer }}</td>
+    <td>{{ j.done }} / {{ j.total }}</td>
+    <td>{{ t('jobs.state_' ~ j.state) }}{% if j.message %}<br><span class="muted">{{ j.message }}</span>{% endif %}</td>
+    <td>{% if j.state in ('queued', 'running') %}<form method="post" action="/jobs/{{ j.id }}/cancel" class="inline"><button type="submit" class="secondary">{{ t('jobs.cancel') }}</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">{{ t('jobs.none') }}</p>{% endif %}
+{% if unread %}
+<h2>{{ t('jobs.unread') }}</h2>
+<ul>{% for i in unread %}<li><a href="/ocr/{{ i.item_id }}">{{ i.acquisition.source_id }}</a> <span class="muted">{{ i.media_type }} &middot; {{ i.item_id }}</span></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

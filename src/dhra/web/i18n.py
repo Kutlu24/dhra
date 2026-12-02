@@ -2063,6 +2063,60 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 }
 
 
+# --- text recognition (OCR/HTR) and personal model connections -------------
+_OCR = {
+    'nav.reading': ('Text recognition', 'Texterkennung', 'Reconnaissance de texte'),
+    'ingest.read_later': ('Do not read images with the built-in OCR; I will choose an engine', 'Bilder nicht mit der eingebauten OCR lesen; ich wähle selbst ein Modell', "Ne pas lire les images avec l'OCR intégré ; je choisirai un moteur"),
+    'ingest.read_hint': ('Scans and photographs can afterwards be read with an AI model of your choice (<a href="/connections">your API keys</a>), also for handwriting.', 'Scans und Fotos lassen sich danach mit einem KI-Modell Ihrer Wahl lesen (<a href="/connections">eigene API-Schlüssel</a>), auch Handschriften.', 'Les numérisations et photos peuvent ensuite être lues avec le modèle d\'IA de votre choix (<a href="/connections">vos clés API</a>), y compris l\'écriture manuscrite.'),
+    'ocr.read_link': ('Read this page image (OCR / handwriting)', 'Dieses Seitenbild lesen (OCR / Handschrift)', 'Lire cette image (OCR / écriture manuscrite)'),
+    'ocr.note': ('Note', 'Hinweis', 'Remarque'),
+    'ocr.title': ('Read page images', 'Seitenbilder lesen', 'Lire des images de pages'),
+    'ocr.lede': ("The result is added as a new transcription next to the image; nothing is overwritten. A model's reading is a proposal: check it against the image before you cite it.", 'Das Ergebnis wird als neue Transkription neben dem Bild gespeichert; nichts wird überschrieben. Die Lesung eines Modells ist ein Vorschlag: prüfen Sie sie am Bild, bevor Sie zitieren.', "Le résultat est ajouté comme nouvelle transcription à côté de l'image ; rien n'est écrasé. La lecture d'un modèle est une proposition : vérifiez-la sur l'image avant de citer."),
+    'ocr.page_count': ('{n} pages', '{n} Seiten', '{n} pages'),
+    'ocr.engine': ('Engine', 'Modell', 'Moteur'),
+    'ocr.tesseract': ('Tesseract (on this server, printed text only)', 'Tesseract (auf diesem Server, nur Druckschrift)', 'Tesseract (sur ce serveur, texte imprimé uniquement)'),
+    'ocr.add_connection': ('Add your own API key (Claude Fable or another vision model)', 'Eigenen API-Schlüssel hinzufügen (Claude Fable oder ein anderes Bildmodell)', 'Ajouter votre propre clé API (Claude Fable ou un autre modèle de vision)'),
+    'ocr.languages': ('Tesseract language(s), e.g. deu or eng+fra', 'Tesseract-Sprache(n), z. B. deu oder eng+fra', 'Langue(s) Tesseract, p. ex. fra ou eng+deu'),
+    'ocr.pages': ('Pages (empty = all, at most {n})', 'Seiten (leer = alle, höchstens {n})', 'Pages (vide = toutes, au plus {n})'),
+    'ocr.hint': ('Describe the material (optional)', 'Material beschreiben (optional)', 'Décrire le document (facultatif)'),
+    'ocr.hint_example': ('e.g. German Kurrent, parish register, 1790s', 'z. B. deutsche Kurrentschrift, Kirchenbuch, 1790er', 'p. ex. écriture cursive française, registre paroissial, 1790'),
+    'ocr.consent': ('I am allowed to send these page images to the chosen external service', 'Ich darf diese Seitenbilder an den gewählten externen Dienst senden', "J'ai le droit d'envoyer ces images au service externe choisi"),
+    'ocr.consent_note': ('Needed for every AI model (not for Tesseract). Recorded access basis of this source: {basis}. Check licence and data protection first.', 'Für jedes KI-Modell nötig (nicht für Tesseract). Erfasste Zugangsgrundlage dieser Quelle: {basis}. Prüfen Sie zuerst Lizenz und Datenschutz.', "Nécessaire pour tout modèle d'IA (pas pour Tesseract). Base d'accès enregistrée pour cette source : {basis}. Vérifiez d'abord la licence et la protection des données."),
+    'ocr.start': ('Start reading', 'Lesen starten', 'Lancer la lecture'),
+    'jobs.title': ('Text recognition', 'Texterkennung', 'Reconnaissance de texte'),
+    'jobs.lede': ('Pages are read in the background; you can leave this page. The list is cleared when the server restarts, finished transcriptions stay.', 'Die Seiten werden im Hintergrund gelesen; Sie können diese Seite verlassen. Die Liste wird beim Neustart des Servers geleert, fertige Transkriptionen bleiben.', 'Les pages sont lues en arrière-plan ; vous pouvez quitter cette page. La liste est vidée au redémarrage du serveur, les transcriptions terminées restent.'),
+    'jobs.refresh': ('Refresh', 'Aktualisieren', 'Actualiser'),
+    'jobs.progress': ('Pages', 'Seiten', 'Pages'),
+    'jobs.state': ('State', 'Status', 'État'),
+    'jobs.state_queued': ('waiting', 'wartet', 'en attente'),
+    'jobs.state_running': ('reading', 'liest', 'lecture'),
+    'jobs.state_done': ('done', 'fertig', 'terminé'),
+    'jobs.state_partial': ('partly done', 'teilweise fertig', 'partiellement terminé'),
+    'jobs.state_failed': ('failed', 'fehlgeschlagen', 'échec'),
+    'jobs.state_cancelled': ('cancelled', 'abgebrochen', 'annulé'),
+    'jobs.cancel': ('Cancel', 'Abbrechen', 'Annuler'),
+    'jobs.none': ('No reading jobs yet.', 'Noch keine Aufträge.', "Aucune tâche pour l'instant."),
+    'jobs.unread': ('Sources without any text yet', 'Quellen noch ohne Text', 'Sources encore sans texte'),
+    'conn.title': ('My model connections (API keys)', 'Meine Modellverbindungen (API-Schlüssel)', 'Mes connexions aux modèles (clés API)'),
+    'conn.lede': ('Use your own account with a vision model to read scans and handwriting. The provider bills you. Keys are stored encrypted and never shown again; whoever administers this server could technically decrypt them, so use a key with a spending limit and delete it when you no longer need it.', 'Nutzen Sie Ihr eigenes Konto bei einem Bildmodell, um Scans und Handschriften zu lesen. Der Anbieter rechnet mit Ihnen ab. Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt; wer diesen Server administriert, könnte sie technisch entschlüsseln. Verwenden Sie darum einen Schlüssel mit Ausgabenlimit und löschen Sie ihn, wenn Sie ihn nicht mehr brauchen.', "Utilisez votre propre compte auprès d'un modèle de vision pour lire numérisations et manuscrits. Le fournisseur vous facture. Les clés sont stockées chiffrées et ne sont plus jamais affichées ; l'administrateur de ce serveur pourrait techniquement les déchiffrer : utilisez une clé avec plafond de dépenses et supprimez-la quand vous n'en avez plus besoin."),
+    'conn.sign_in': ('Sign in to use your own API key.', 'Melden Sie sich an, um einen eigenen API-Schlüssel zu verwenden.', 'Connectez-vous pour utiliser votre propre clé API.'),
+    'conn.none': ('No connections yet.', 'Noch keine Verbindungen.', "Aucune connexion pour l'instant."),
+    'conn.add': ('Add connection', 'Verbindung hinzufügen', 'Ajouter une connexion'),
+    'conn.delete': ('Delete', 'Löschen', 'Supprimer'),
+    'conn.label': ('Name', 'Name', 'Nom'),
+    'conn.kind': ('Type', 'Typ', 'Type'),
+    'conn.kind_anthropic': ('Claude (Anthropic), e.g. Fable', 'Claude (Anthropic), z. B. Fable', 'Claude (Anthropic), p. ex. Fable'),
+    'conn.kind_openai': ('Other service with an OpenAI-compatible API that accepts images', 'Anderer Dienst mit OpenAI-kompatibler API, die Bilder annimmt', 'Autre service avec une API compatible OpenAI acceptant les images'),
+    'conn.model': ('Model name (empty = Claude Fable)', 'Modellname (leer = Claude Fable)', 'Nom du modèle (vide = Claude Fable)'),
+    'conn.base_url': ('API address (only for other services; public https)', 'API-Adresse (nur für andere Dienste; öffentliches https)', "Adresse de l'API (autres services uniquement ; https public)"),
+    'conn.key': ('API key', 'API-Schlüssel', 'Clé API'),
+    'tutorial.ocr_title': ('Reading scans and handwriting', 'Scans und Handschriften lesen', 'Lire numérisations et manuscrits'),
+    'tutorial.ocr_body': ('Upload an image or a scanned PDF under <a href="/ingest">Add sources</a>. Choose an engine: Tesseract for print, or a vision model such as Claude Fable with <a href="/connections">your own API key</a>. Choose pages, describe the script, and confirm that you may send the images. Progress is under <a href="/jobs">Text recognition</a>. Always check a model\'s reading against the image.', 'Laden Sie unter <a href="/ingest">Quellen hinzufügen</a> ein Bild oder ein gescanntes PDF hoch. Wählen Sie ein Modell: Tesseract für Druckschrift oder ein Bildmodell wie Claude Fable mit <a href="/connections">eigenem API-Schlüssel</a>. Wählen Sie Seiten, beschreiben Sie die Schrift und bestätigen Sie, dass Sie die Bilder senden dürfen. Der Fortschritt steht unter <a href="/jobs">Texterkennung</a>. Prüfen Sie jede Modelllesung am Bild.', 'Téléversez une image ou un PDF numérisé sous <a href="/ingest">Ajouter des sources</a>. Choisissez un moteur : Tesseract pour l\'imprimé, ou un modèle de vision comme Claude Fable avec <a href="/connections">votre propre clé API</a>. Choisissez les pages, décrivez l\'écriture et confirmez que vous pouvez envoyer les images. L\'avancement figure sous <a href="/jobs">Reconnaissance de texte</a>. Vérifiez toujours la lecture d\'un modèle sur l\'image.'),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _OCR.items()})
+
+
 def translate(lang: str, key: str, **kwargs: object) -> Markup:
     """Returns a markupsafe.Markup, not a plain str -- every translation
     value is static and developer-authored (never user input), including

@@ -1042,6 +1042,12 @@ main details > :last-child { margin-bottom: 1.15rem; }
   font-size: .74rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
   color: var(--text-muted); padding: 0 .45rem;
 }
+/* fieldset legends sit ON the border by default, straddling the card edge.
+   Floating them puts the label inside the card body like every other title. */
+.form-section > legend {
+  float: left; width: 100%; padding: 0; margin: 0 0 .75rem;
+}
+.form-section::after { content: ''; display: block; clear: both; }
 .form-section > .form-section__title::before {
   content: ''; display: inline-block; width: .55rem; height: 2px; border-radius: 2px;
   background: var(--gold-bright); margin-right: .5rem; vertical-align: middle;

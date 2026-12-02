@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}{{ t('import.title') }} -- DHRA{% endblock %}
 {% macro rights() %}
   <p><label>{{ t('ingest.access_basis_label') }}<br><select name="access_basis">{% for b in bases %}<option value="{{ b }}" {{ 'selected' if b == 'unknown' }}>{{ b }}</option>{% endfor %}</select></label></p>
@@ -6,7 +7,7 @@
     <option value="">{{ t('ingest.redist_unknown') }}</option><option value="yes">{{ t('ingest.redist_yes') }}</option><option value="no">{{ t('ingest.redist_no') }}</option></select></label></p>
 {% endmacro %}
 {% block content %}
-<h1>{{ t('import.title') }}</h1>
+{{ page_head(t('import.title')) }}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 {% if report %}
 <div class="card">
@@ -16,17 +17,17 @@
   <p><a href="/jobs">{{ t('jobs.unread') }}</a></p>
 </div>
 {% endif %}
-<h2>{{ t('import.zip_title') }}</h2>
-<p class="muted">{{ t('import.zip_lede') }}</p>
-<form method="post" action="/import/zip" enctype="multipart/form-data">
+<form method="post" action="/import/zip" enctype="multipart/form-data" class="form-section">
+  <p class="form-section__title">{{ t('import.zip_title') }}</p>
+  <p class="muted">{{ t('import.zip_lede') }}</p>
   <p><input type="file" name="file" accept=".zip" required></p>
   <p><label>{{ t('ingest.source_id_label') }}<br><input type="text" name="source_id" value="archive_upload" required></label></p>
   {{ rights() }}
   <button type="submit">{{ t('ingest.submit') }}</button>
 </form>
-<h2>{{ t('import.iiif_title') }}</h2>
-<p class="muted">{{ t('import.iiif_lede') }}</p>
-<form method="post" action="/import/iiif">
+<form method="post" action="/import/iiif" class="form-section">
+  <p class="form-section__title">{{ t('import.iiif_title') }}</p>
+  <p class="muted">{{ t('import.iiif_lede') }}</p>
   <p><label>{{ t('import.manifest') }}<br><input type="url" name="url" required placeholder="https://.../manifest.json"></label></p>
   <p><label>{{ t('ocr.pages', n=max_canvases) }}<br><input type="text" name="pages" placeholder="1-10"></label></p>
   {{ rights() }}

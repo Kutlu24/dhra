@@ -2151,15 +2151,20 @@ _V4_COPY: dict[str, tuple[str, str, str]] = {
         "Noch nichts aufgezeichnet",
         "Rien d'enregistré",
     ),
-    "conn.empty_body": (
-        "Add one below to let DHRA read scans and handwriting with your own key.",
-        "Fügen Sie unten einen hinzu, damit DHRA Scans und Handschrift mit Ihrem eigenen Schlüssel liest.",
-        "Ajoutez-en un ci-dessous pour permettre à DHRA de lire les scans et l'écriture avec votre propre clé.",
-    ),
     "chat.assistant": (
         "Assistant",
         "Assistent",
         "Assistant",
+    ),
+    "claim_new.section_claim": (
+        "The claim",
+        "Die Behauptung",
+        "L'affirmation",
+    ),
+    "claim_new.section_evidence": (
+        "The evidence",
+        "Die Belege",
+        "Les preuves",
     ),
     "ingest.section_provenance": (
         "Provenance and licence",

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}{{ t('admin.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('admin.title') }}</h1>
+{{ page_head(t('admin.title')) }}
 <p>{{ t('admin.disk') }}: {{ '%.1f' | format(disk_free) }} / {{ '%.1f' | format(disk_total) }} GB &middot; {{ t('admin.llm_today') }}: {{ llm_total }} / {{ llm_limit or '∞' }}</p>
+<div class="table-wrap">
 <table>
   <tr><th>{{ t('admin.user') }}</th><th>ID</th><th>{{ t('admin.since') }}</th><th>{{ t('admin.sources') }}</th><th>{{ t('admin.files') }}</th><th>{{ t('admin.text') }}</th><th>{{ t('admin.llm_today') }}</th></tr>
   {% for r in rows %}
@@ -11,5 +13,6 @@
     <td>{{ '%.1f' | format(r.files) }} MB</td><td>{{ '%.1f' | format(r.text) }} MB</td><td>{{ r.llm }}</td></tr>
   {% endfor %}
 </table>
+</div>
 <p class="muted">{{ t('admin.note') | safe }}</p>
 {% endblock %}

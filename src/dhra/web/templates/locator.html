@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}Locator -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('locator.title') }}</h1>
+{{ page_head(t('locator.title')) }}
 <div class="card evidence">
   <blockquote>&ldquo;{{ passage.text }}&rdquo;</blockquote>
   <div class="meta">
@@ -35,6 +36,7 @@
 
 {% if item %}
 <h2>{{ t('locator.provenance') }}</h2>
+<div class="table-wrap">
 <table>
   <tr><th>{{ t('locator.source') }}</th><td>{{ item.acquisition.source_id }}</td></tr>
   <tr><th>{{ t('locator.method') }}</th><td>{{ item.acquisition.method }}</td></tr>
@@ -44,10 +46,12 @@
   <tr><th>{{ t('locator.redistributable') }}</th><td>{{ item.acquisition.redistributable if item.acquisition.redistributable is not none else t('locator.redistributable_unknown') }}</td></tr>
   <tr><th>{{ t('locator.original_reference') }}</th><td>{{ item.acquisition.original_reference or '' }}</td></tr>
 </table>
+</div>
 {% endif %}
 
 {% if rep %}
 <h2>{{ t('locator.representation') }}</h2>
+<div class="table-wrap">
 <table>
   <tr><th>{{ t('locator.kind') }}</th><td>{{ rep.kind }}</td></tr>
   <tr><th>{{ t('locator.producer') }}</th><td>{{ rep.producer }} {{ rep.producer_version }}</td></tr>
@@ -58,6 +62,7 @@
   <tr><th>{{ t('ocr.note') }}</th><td>{{ rep.quality.notes }}</td></tr>
   {% endif %}
 </table>
+</div>
 {% endif %}
 
 <h2>{{ t('locator.annotations') }}</h2>

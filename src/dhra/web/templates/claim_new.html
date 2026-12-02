@@ -1,13 +1,18 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}Assess a claim -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('claim_new.title') }}</h1>
-<p class="muted">{{ t('claim_new.description') | safe }}</p>
+{{ page_head(t('claim_new.title'), t('claim_new.description')) }}
 <form method="post" action="/claims/assess">
+<fieldset class="form-section">
+  <legend>{{ t('claim_new.section_claim') }}</legend>
   <p><label>{{ t('claim_new.claim_id_label') }}<br><input type="text" name="claim_id" required></label></p>
   <p><label>{{ t('claim_new.claim_text_label') }}<br><input type="text" name="claim_text" required></label></p>
   <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
+</fieldset>
 
+<fieldset class="form-section">
+  <legend>{{ t('claim_new.section_evidence') }}</legend>
   <p><label>{{ t('claim_new.supporting_label') }}<br>
     <textarea name="supporting" rows="3">{% if item_id %}{{ item_id }},{{ rep_id }},{{ start }},{{ end }}{% endif %}</textarea>
   </label></p>
@@ -16,6 +21,7 @@
 
   <p><label><input type="checkbox" name="run_independence" value="true">
     {{ t('claim_new.independence_label') | safe }}</label></p>
+</fieldset>
 
   <button type="submit">{{ t('claim_new.submit') }}</button>
 </form>

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}{{ t('account.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('account.title') }}</h1>
+{{ page_head(t('account.title')) }}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 {% if done %}<div class="card"><p>{{ done }}</p></div>{% endif %}
 
@@ -23,14 +24,17 @@
 </div>
 
 <h2>{{ t('account.usage_title') }}</h2>
+<div class="table-wrap">
 <table>
   {% for key, used, limit in quota %}
   <tr><td>{{ t(key) }}</td><td>{{ used }} / {{ limit }}</td></tr>
   {% endfor %}
 </table>
+</div>
 
 <h2>{{ t('account.sources_title') }}</h2>
 <p class="lede">{{ t('account.sources_lede') }}</p>
+<div class="table-wrap">
 <table>
   <tr><th>{{ t('sources.col_source') }}</th><th>{{ t('account.col_added') }}</th><th>{{ t('account.col_size') }}</th><th>{{ t('account.col_claims') }}</th><th></th></tr>
   {% for s in sources %}
@@ -50,6 +54,7 @@
   <tr><td colspan="5" class="muted">{{ t('sources.none') }}</td></tr>
   {% endfor %}
 </table>
+</div>
 
 {% if n_drafts %}
 <div class="card">

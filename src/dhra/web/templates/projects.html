@@ -1,8 +1,8 @@
 {% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
 {% block title %}{{ t('projects.title') }} -- DHRA{% endblock %}
 {% block content %}
-<h1>{{ t('projects.title') }}</h1>
-<p class="muted">{{ t('projects.lede') }}</p>
+{{ page_head(t('projects.title'), t('projects.lede')) }}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 {% for project, role, sources in rows %}
 <div class="card">
@@ -26,6 +26,6 @@
   <form method="post" action="/projects/{{ project.project_id }}/leave" class="inline"><button type="submit" class="secondary">{{ t('projects.leave') }}</button></form>
 </div>
 {% endfor %}
-<h2>{{ t('projects.new') }}</h2>
-<form method="post" action="/projects"><label>{{ t('projects.name') }} <input type="text" name="name" maxlength="120" required></label> <button type="submit">{{ t('projects.create') }}</button></form>
+<form method="post" action="/projects" class="form-section">
+  <p class="form-section__title">{{ t('projects.new') }}</p><label>{{ t('projects.name') }} <input type="text" name="name" maxlength="120" required></label> <button type="submit">{{ t('projects.create') }}</button></form>
 {% endblock %}

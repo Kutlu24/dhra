@@ -17,6 +17,7 @@ guessing"); see OPEN_QUESTIONS.md.
 
 from __future__ import annotations
 
+import io
 import subprocess
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -38,6 +39,28 @@ class TranscriptionResult:
 
 class Transcriber(Protocol):
     def transcribe(self, data: bytes) -> TranscriptionResult: ...
+
+
+_IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+",
+                b"GIF87a", b"GIF89a", b"BM", b"RIFF")
+MAX_OCR_PIXELS = 80_000_000
+
+
+def require_image(data: bytes) -> None:
+    """Tesseract reads any input it does not recognise as a *list of file
+    names* and then reads those files. Only a real raster image may reach it."""
+    from PIL import Image
+
+    refused = ValueError("this file is not a readable image")
+    if not data.startswith(_IMAGE_MAGIC):
+        raise refused
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.width * image.height > MAX_OCR_PIXELS:
+                raise ValueError("this image is too large to read")
+            image.verify()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise refused from exc
 
 
 class ManualTranscriber:
@@ -126,6 +149,7 @@ class TesseractTranscriber:
     def transcribe(self, data: bytes) -> TranscriptionResult:
         import tempfile
 
+        require_image(data)
         with tempfile.NamedTemporaryFile(suffix=".png") as src:
             src.write(data)
             src.flush()

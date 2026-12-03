@@ -182,7 +182,8 @@ class LLMClient:
             choice = data["choices"][0]
             content = choice["message"]["content"]
         except (KeyError, IndexError) as exc:
-            log.warning("unexpected response shape from model backend: %.500r", data)
+            log.warning("unexpected response shape from model backend: %s with keys %.200r", type(data).__name__,
+                        sorted(data) if isinstance(data, dict) else None)
             raise LLMError("unexpected response shape from LLM backend") from exc
         message = choice["message"]
         if not (content or "").strip() and (choice.get("finish_reason") == "length" or message.get("reasoning") or message.get("reasoning_content")):

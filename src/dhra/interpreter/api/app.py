@@ -27,7 +27,7 @@ _speak_limiter = AttemptLimiter(60, 60)
 _tts_limiter = AttemptLimiter(60, 60)
 
 
-def _throttle(limiter: AttemptLimiter, request: Request) -> None:
+def _throttle(limiter: AttemptLimiter, request: Request | WebSocket) -> None:
     headers = {k.lower(): v for k, v in request.headers.items()}
     key = client_ip(headers, (request.client.host, 0) if request.client else None, _TRUST_PROXY, _env_hops())
     if limiter.blocked(key):
@@ -85,6 +85,12 @@ async def room_socket(websocket: WebSocket, room_id: str) -> None:
         await websocket.close(code=4400, reason="Unknown language")
         return
 
+    if registry.get(room_id) is None:  # joining an unknown id creates a room, so it counts like creating one
+        try:
+            _throttle(_room_limiter, websocket)
+        except HTTPException:
+            await websocket.close(code=4429, reason="Too many requests")
+            return
     try:
         room = registry.get_or_create(room_id)
     except RoomLimitError:

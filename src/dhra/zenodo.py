@@ -53,7 +53,7 @@ def download_file(file_entry: dict, *, source: SourceEntry, limiter: RateLimiter
     if source.bulk_download == "prohibited" and source.file_download != "permitted":
         raise ZenodoAccessError(f"{source.id}: downloading files is prohibited by the source registry")
     url = file_entry["links"]["self"]
-    if token and not str(url).startswith("https://zenodo.org/"):  # the token goes nowhere else
+    if not str(url).startswith("https://zenodo.org/"):  # neither the token nor the server goes anywhere else
         raise ZenodoAccessError("the record points to a file outside zenodo.org")
     too_large = ZenodoAccessError(f"the file is larger than {max_bytes // 1048576} MB")
     if isinstance(file_entry.get("size"), int) and file_entry["size"] > max_bytes:

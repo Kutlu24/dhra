@@ -43,23 +43,34 @@ class Transcriber(Protocol):
 
 _IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+",
                 b"GIF87a", b"GIF89a", b"BM", b"RIFF")
-MAX_OCR_PIXELS = 80_000_000
+MAX_OCR_PIXELS = 80_000_000  # per page
+# a TIFF can hold many pages, and Tesseract reads all of them
+MAX_OCR_FRAMES = 200
+MAX_OCR_TOTAL_PIXELS = 600_000_000
 
 
 def require_image(data: bytes) -> None:
     """Tesseract reads any input it does not recognise as a *list of file
     names* and then reads those files. Only a real raster image may reach it."""
-    from PIL import Image
+    from PIL import Image, ImageSequence
 
     refused = ValueError("this file is not a readable image")
     if not data.startswith(_IMAGE_MAGIC):
         raise refused
+    too_large = ValueError("this image is too large to read")
+    unreadable = (OSError, SyntaxError, KeyError, TypeError, EOFError, Image.DecompressionBombError)
     try:
         with Image.open(io.BytesIO(data)) as image:
-            if image.width * image.height > MAX_OCR_PIXELS:
-                raise ValueError("this image is too large to read")
             image.verify()
-    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        with Image.open(io.BytesIO(data)) as image:  # verify() leaves the image unusable
+            total = 0
+            # only headers are read for TIFF pages; every page counts, not just the first
+            for number, frame in enumerate(ImageSequence.Iterator(image), 1):
+                pixels = frame.width * frame.height
+                total += pixels
+                if number > MAX_OCR_FRAMES or pixels > MAX_OCR_PIXELS or total > MAX_OCR_TOTAL_PIXELS:
+                    raise too_large
+    except unreadable as exc:
         raise refused from exc
 
 

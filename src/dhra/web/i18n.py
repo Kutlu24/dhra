@@ -52,7 +52,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'events.no_date': 'date not stated',
         'events.none': 'Nothing yet &mdash; click Check now.',
         # --- app chrome / nav ---------------------------------------------------
-        "app.tagline": "Digital Humanities Research Assistant &mdash; evidence before narrative, always.",
+        "app.tagline_eyebrow": "Digital Humanities Research Assistant",
+        "app.tagline": "History begins with the evidence.",
+        "app.tagline_subtitle": "Trace every insight back to its source.",
         "nav.search": "Search",
         "nav.chat": "Chat",
         "nav.add_item": "Add item",
@@ -714,7 +716,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'events.no_date': 'Datum nicht angegeben',
         'events.none': 'Noch nichts &mdash; „Jetzt prüfen“ klicken.',
         # --- app chrome / nav ---------------------------------------------------
-        "app.tagline": "Digital Humanities Research Assistant &mdash; immer erst der Beleg, dann die Erzählung.",
+        "app.tagline_eyebrow": "Digital Humanities Research Assistant",
+        "app.tagline": "Geschichte beginnt mit Belegen.",
+        "app.tagline_subtitle": "Jede Erkenntnis führt zurück zu ihrer Quelle.",
         "nav.search": "Suche",
         "nav.chat": "Chat",
         "nav.add_item": "Objekt hinzufügen",
@@ -1391,7 +1395,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'events.no_date': 'date non indiquée',
         'events.none': "Rien pour l'instant &mdash; cliquez sur Vérifier maintenant.",
         # --- app chrome / nav ---------------------------------------------------
-        "app.tagline": "Digital Humanities Research Assistant &mdash; toujours la preuve avant le récit.",
+        "app.tagline_eyebrow": "Digital Humanities Research Assistant",
+        "app.tagline": "L'histoire commence par les sources.",
+        "app.tagline_subtitle": "Chaque découverte reste reliée à sa source.",
         "nav.search": "Recherche",
         "nav.chat": "Discussion",
         "nav.add_item": "Ajouter un élément",

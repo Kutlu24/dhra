@@ -100,14 +100,30 @@ body {
    floating fixed over the page, disconnected from the rest of the
    layout. ---- */
 .brand-tagline {
-  display: flex; align-items: center; gap: .65rem;
-  font-family: var(--font-serif); font-style: italic; font-size: 1.15rem; font-weight: 600;
-  color: var(--accent); margin: 0 0 1.25rem; line-height: 1.4;
-  background: linear-gradient(100deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 55%, var(--surface)));
-  border-left: 4px solid var(--accent);
-  border-radius: 0 var(--radius) var(--radius) 0; padding: .65rem 1.1rem;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; align-items: center; gap: 1.2rem;
+  width: 100%; margin: 0 0 1.5rem; padding: 1.25rem 1.6rem;
+  color: var(--ink-text); border: 1px solid var(--ink-border); border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 88% 14%, color-mix(in srgb, var(--gold-bright) 21%, transparent), transparent 30%),
+    linear-gradient(115deg, #0b2825, var(--ink) 68%);
+  box-shadow: var(--shadow-md);
 }
-.brand-tagline-icon { flex: none; width: 24px; height: 24px; }
+.brand-tagline::after {
+  content: ''; position: absolute; z-index: -1; right: -1.5rem; top: -4rem;
+  width: 17rem; height: 17rem; border: 1px solid color-mix(in srgb, var(--gold-bright) 28%, transparent);
+  border-radius: 50%; box-shadow: 0 0 0 2.4rem rgba(255,255,255,.025), 0 0 0 4.9rem rgba(255,255,255,.02);
+  pointer-events: none;
+}
+.brand-tagline-mark { flex: none; display: grid; place-items: center; width: 4.3rem; height: 4.3rem;
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 50%, transparent); border-radius: 1rem;
+  background: rgba(255,255,255,.07); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.brand-tagline-icon { width: 3rem; height: 3rem; border-radius: .7rem; }
+.brand-tagline-copy { display: flex; flex-direction: column; gap: .18rem; min-width: 0; }
+.brand-tagline-eyebrow { color: var(--nav-chip-text); font: 600 .68rem var(--font-mono);
+  letter-spacing: .12em; text-transform: uppercase; }
+.brand-tagline-title { color: var(--ink-text); font: 600 clamp(1.25rem, 2vw, 1.8rem)/1.2 var(--font-serif); }
+.brand-tagline-subtitle { color: var(--ink-muted); font-size: .86rem; line-height: 1.4; }
 .top-bar { display: flex; align-items: flex-start; gap: 1rem; justify-content: flex-end; margin-bottom: 1.25rem; }
 .top-bar .demo-banner { flex: 1 1 auto; margin: 0; }
 /* Palette-consistent account chip: surface + accent outline instead of
@@ -587,14 +603,6 @@ main { padding-top: 2rem; }
 h1 { font-family: var(--font-serif); font-weight: 600; font-size: 1.9rem; letter-spacing: -.01em; }
 h2 { font-size: .74rem; letter-spacing: .12em; }
 h2::before { width: .55rem; height: 2px; border-radius: 2px; background: var(--gold); vertical-align: middle; }
-.brand-tagline {
-  background: none; border: 1px solid var(--border); border-left: none; border-radius: 999px;
-  padding: .4rem 1rem .4rem .5rem; width: fit-content; max-width: 100%;
-  font-size: .95rem; font-weight: 500; color: var(--text-muted); box-shadow: var(--shadow-sm);
-  background: var(--surface);
-}
-.brand-tagline-icon { width: 28px; height: 28px; border-radius: 8px; }
-
 /* surfaces */
 .card, .stat-tile, .feature-card, .flow-pipeline, .provenance-graph .node {
   border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
@@ -692,6 +700,12 @@ th { background: var(--surface-2); }
 
 @media (max-width: 720px) {
   aside { height: auto; position: static; backdrop-filter: none; }
+  .brand-tagline { gap: .8rem; padding: 1rem; }
+  .brand-tagline-mark { width: 3.4rem; height: 3.4rem; border-radius: .8rem; }
+  .brand-tagline-icon { width: 2.5rem; height: 2.5rem; }
+  .brand-tagline-eyebrow { font-size: .57rem; letter-spacing: .05em; }
+  .brand-tagline-title { font-size: 1.2rem; }
+  .brand-tagline::after { right: -10rem; }
   .dashboard-hero { padding: 1.6rem 1.2rem 1rem; }
   .dashboard-hero .search-box { flex-wrap: wrap; }
   .dashboard-hero .search-box button { width: 100%; }

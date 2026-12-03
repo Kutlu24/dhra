@@ -11,7 +11,7 @@ from urllib.parse import quote_plus
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from dhra.discovery import enabled_providers, fulltext, review, search
+from dhra.discovery import debates, enabled_providers, fulltext, review, search
 from dhra.importers import ingest_xml
 from dhra.transcribe import text_budget
 from dhra.web.import_routes import ACCESS_BASES
@@ -172,6 +172,27 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
         except LLMError:
             return page(request, query=question[:500], error="plan", status=502)
         return page(request, query=question[:500], proposals=proposals)
+
+    @app.get("/debates", response_class=HTMLResponse)
+    def debates_page(request: Request) -> Response:
+        repo = d.current_repo(request)
+        return d.templates.TemplateResponse(request, "debates.html", d.ctx(
+            "debates", request, debates=debates.debates(repo), publications=[e.record for e in review.review(repo)[1]], bases=review.BASES))
+
+    def debate_change(request: Request, act: Callable[[DHRARepo], Any], text: str) -> RedirectResponse:
+        change(request, act, text)
+        return RedirectResponse("/debates", status_code=303)
+
+    @app.post("/debates")
+    def debate_open(request: Request, question: str = Form(...), actor: str = Form("researcher")) -> RedirectResponse:
+        return debate_change(request, lambda repo: debates.open_debate(repo, question, actor=d.actor(request, actor)), question)
+
+    @app.post("/debates/{debate_id}/position")
+    def debate_position(request: Request, debate_id: str, label: str = Form(...), record_id: str = Form(...), basis: str = Form(...),
+                        note: str = Form(""), locator: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
+        return debate_change(request, lambda repo: debates.add_position(
+            repo, debate_id, label=label, record_id=record_id, basis=basis, note=note, locator=locator,
+            actor=d.actor(request, actor)), label + note)
 
     @app.post("/review/attach")
     def review_attach(request: Request, file: UploadFile, record_id: str = Form(...), access_basis: str = Form("unknown"),

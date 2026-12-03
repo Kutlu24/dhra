@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('debates.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('debates.title'), t('debates.lede')) }}
+<form method="post" action="/debates" class="form-section">
+  <p><label>{{ t('debates.question') }}<br><input type="text" name="question" maxlength="500" required></label></p>
+  <button type="submit">{{ t('debates.open') }}</button>
+</form>
+{% for d in debates %}
+<div class="card">
+  <h2>{{ d.question }}</h2>
+  {% for label, held in d.positions.items() %}
+  <h3>{{ label }}</h3>
+  <ul>{% for h in held %}<li>{{ h.record.authors[:3] | join('; ') }} ({{ h.record.year or '?' }}). {{ h.record.title }} <span class="muted">[{{ t('review.basis_' ~ h.basis) }}]</span>{% if h.note %}: {{ h.note }}{% endif %}{% if h.quote %}<blockquote>{{ h.quote }}</blockquote><code>{{ h.locator }}</code>{% endif %}</li>{% endfor %}</ul>
+  {% endfor %}
+  {% if d.observations %}<div class="warning"><p>{{ t('debates.observed') }}</p><ul>{% for key, detail in d.observations %}<li>{{ t('debates.obs_' ~ key) }}{% if detail %}: {{ detail }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+  <p><a href="/discovery">{{ t('debates.search_other') }} &rarr;</a></p>
+  {% if publications %}
+  <details><summary>{{ t('debates.add') }}</summary>
+  <form method="post" action="/debates/{{ d.debate_id }}/position">
+    <p><label>{{ t('debates.position') }} <input type="text" name="label" maxlength="200" required list="pos-{{ d.debate_id }}"></label><datalist id="pos-{{ d.debate_id }}">{% for label in d.positions %}<option value="{{ label }}">{% endfor %}</datalist></p>
+    <p><label>{{ t('debates.publication') }} <select name="record_id">{% for r in publications %}<option value="{{ r.record_id }}">{{ r.title[:90] }}</option>{% endfor %}</select></label>
+       <label>{{ t('review.basis') }} <select name="basis">{% for b in bases %}<option value="{{ b }}">{{ t('review.basis_' ~ b) }}</option>{% endfor %}</select></label></p>
+    <p><label>{{ t('review.text') }}<br><textarea name="note" rows="2" maxlength="2000"></textarea></label></p>
+    <p><label>{{ t('review.locator') }} <input type="text" name="locator" placeholder="item_id,rep_id,start,end"></label></p>
+    <button type="submit" class="secondary">{{ t('debates.add') }}</button>
+  </form>
+  </details>
+  {% else %}<p class="muted">{{ t('discovery.none_saved') }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

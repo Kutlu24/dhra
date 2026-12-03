@@ -26,3 +26,8 @@
 - İnceleme sayfasında her yayın için kendi PDF/metin/TEI kopyanı yükle ve kullanım dayanağını seç.
 - OpenAlex açıksa "açık erişimli kopya ara": adres ve lisans önce gösterilir, onayından sonra indirilir (onay kayda geçer).
 - Yalnız herkese açık https adresi; çerez ya da kimlik gönderilmez, robots.txt'ye uyulur, PDF olmayan yanıt (giriş ya da tanıtım sayfası) alınmaz.
+
+## Tartışmalar
+
+`/debates`: bir soru aç, okuma listesindeki yayınları pozisyonlara bağla. DHRA yalnız kaydın eksiğini söyler: tek taraf,
+ortak yazarlı "ayrı" sesler, tam metinle desteklenmeyen atıf, eksik dil, dar dönem. Kimin haklı olduğuna karar vermez.

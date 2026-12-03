@@ -63,6 +63,7 @@ class ComplianceContext:
     usage: Any
     refusal_text: Callable[..., str]
     lang: Callable[[Request], str]
+    allowed: Callable[[Request], bool] = lambda request: True
 
 
 def register_compliance_routes(app: FastAPI, c: ComplianceContext) -> None:
@@ -83,6 +84,8 @@ def register_compliance_routes(app: FastAPI, c: ComplianceContext) -> None:
         if domain not in DOMAINS:
             raise HTTPException(status_code=400, detail="unknown domain")
         question = question.strip()
+        if not c.allowed(request):
+            return page(request, 403, error=translate(c.lang(request), "models.academic_only"))
         lang = c.lang(request)
         shown = dict(question=question[:MAX_QUESTION], domain=domain)
         if not 3 <= len(question) <= MAX_QUESTION:

@@ -28,6 +28,7 @@ def test_without_a_service_there_is_no_page(tmp_path, monkeypatch):
 
 
 def test_answers_are_shown_escaped_with_safe_links_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_SINGLE_USER", "1")
     monkeypatch.setenv("DHRA_COMPLIANCE_URL", "http://dsg-compliance:8000/")
     asked = []
     monkeypatch.setattr(requests.Session, "post", lambda self, url, **kw: asked.append((url, kw["json"])) or Reply())
@@ -43,6 +44,7 @@ def test_answers_are_shown_escaped_with_safe_links_only(tmp_path, monkeypatch):
 
 
 def test_an_unreachable_service_is_said_plainly(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_SINGLE_USER", "1")
     monkeypatch.setenv("DHRA_COMPLIANCE_URL", "http://dsg-compliance:8000")
 
     def down(self, url, **kw):
@@ -51,3 +53,11 @@ def test_an_unreachable_service_is_said_plainly(tmp_path, monkeypatch):
     monkeypatch.setattr(requests.Session, "post", down)
     r = TestClient(build_app(DHRARepo(tmp_path))).post("/compliance", data={"question": "abc", "domain": "dsa"})
     assert r.status_code == 502 and "did not answer" in r.text and "secret-internal-host" not in r.text
+
+
+def test_visitors_of_a_shared_server_are_not_answered(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_COMPLIANCE_URL", "http://dsg-compliance:8000")
+    asked = []
+    monkeypatch.setattr(requests.Session, "post", lambda self, url, **kw: asked.append(url) or Reply())
+    c = TestClient(build_app(DHRARepo(tmp_path / "s"), accounts_dir=tmp_path / "a", session_secret="s" * 40))
+    assert c.post("/compliance", data={"question": "abc", "domain": "dsg"}).status_code == 403 and not asked

@@ -5,7 +5,7 @@ Karar (2026-12-03): kurum modelleri yalnız Uni Bern üyelerine ve izin verilen 
 ## Kurum modeli nedir
 
 `location: institutional` yazılan ya da adresi `DHRA_INSTITUTIONAL_HOSTS` (varsayılan `unibe.ch`) altında olan her model:
-sohbet ve taslak modelleri, belge okuma modelleri, anlamca arama ve tercümanın GPUStack bağlantısı.
+sohbet ve taslak modelleri, belge okuma modelleri, anlamca arama, tercümanın GPUStack bağlantısı ve `/compliance` yardımcısı (kendi kopyan dış bir model kullanıyorsa `DHRA_COMPLIANCE_LOCATION=external`).
 
 ## Kimler kullanır
 

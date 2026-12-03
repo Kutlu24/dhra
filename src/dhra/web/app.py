@@ -1694,6 +1694,9 @@ def build_app(
     register_compliance_routes(app, ComplianceContext(
         templates=templates, ctx=_ctx, personal_repo=lambda r: _repo_of(u) if (u := _current_user(r)) else repo, who=_who,
         usage=usage, refusal_text=_refusal_text, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
+        # the operator's own copy answers from the institution's model unless declared otherwise
+        allowed=lambda r: _may_use_model(_current_user(r), "compliance", "",
+                                         "" if os.environ.get("DHRA_COMPLIANCE_LOCATION") == "external" else "institutional"),
     ))
     def _embedding_config(request: Request) -> EmbedConfig | None:
         config = EmbedConfig.from_env()

@@ -54,6 +54,10 @@ def test_translate_falls_back_to_english_for_unknown_language():
     assert translate("xx", "nav.search") == translate("en", "nav.search")
 
 
+def test_unknown_translation_key_is_html_escaped():
+    assert str(translate("en", '<img src=x onerror=alert(1)>')) == '&lt;img src=x onerror=alert(1)&gt;'
+
+
 def test_translate_interpolates_kwargs_and_escapes_them():
     result = translate("en", "search.evidence_heading", n=5)
     assert "5" in result

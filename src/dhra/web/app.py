@@ -176,8 +176,8 @@ LLM_COOKIE = "dhra_llm"
 
 log = logging.getLogger(__name__)
 
-_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob: data:; "
+_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: data:; "
         "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
 _MAX_METADATA_CHARS = 500
 
@@ -541,7 +541,8 @@ def build_app(
         return is_https(_header_dict(request), request.url.scheme, security.trust_proxy)
 
     def _set_session_cookie(resp: RedirectResponse, account: Account, request: Request) -> RedirectResponse:
-        assert _serializer is not None
+        if _serializer is None:
+            raise RuntimeError("sessions require a configured account store")
         resp.set_cookie(
             SESSION_COOKIE,
             session_cookie_value(_serializer, account.user_id),

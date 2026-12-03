@@ -9,7 +9,7 @@ receives the backups. Language models and speech-to-text run on the university G
 - 4 GB RAM if possible (2 GB works only with swap; not load-tested), 20 GB or more free disk
 - a DNS name and a TLS certificate (the interpreter's microphone only works over HTTPS)
 - outbound access to Docker Hub, the Debian and Ubuntu package servers, PyPI, huggingface.co, GitHub, the GPUStack,
-  the event feeds, and Microsoft's speech service
+  and approved event feeds; the internal profile disables Microsoft's speech service
 - a network share folder for backups, with a technical account (not a personal password)
 
 ## Install
@@ -188,6 +188,9 @@ The Python image uses `deploy/constraints.txt`, but base images and the Whisper 
 resolved image digest and SBOM for each release; a rebuild can differ from the previous one.
 
 Before an internal beta, fill in the SWITCH and approved TLS settings and run `sudo python3 check_config.py .env --gate b`.
+The local Gate B preflight checks that configured model and speech routes stay on HTTPS `*.unibe.ch`, that
+read-aloud is disabled, and that external provider credentials are absent. It cannot prove how the remote
+gateway routes requests; the GPU owner must verify that separately.
 The checker prints setting names and errors only; it does not contact SWITCH or validate model permissions.
 
 The VM compose file disables demo seeding. `/healthz` is a minimal public liveness check; it does not prove that

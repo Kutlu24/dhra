@@ -24,6 +24,17 @@ def signup(client, name="alice"):
     return client.post("/signup", data={"username": name, "password": PW, "password_confirm": PW}, follow_redirects=False)
 
 
+def test_browser_resources_stay_on_site(tmp_path):
+    c = TestClient(make(tmp_path, accounts=False))
+    home = c.get("/")
+    assert home.status_code == 200
+    assert "fonts.googleapis.com" not in home.headers["content-security-policy"]
+    interpreter = c.get("/interpreter/")
+    assert interpreter.status_code == 200
+    assert "fonts.googleapis.com" not in interpreter.text
+    assert "/static/fonts/ibmplexsans-latin.woff2" in interpreter.text
+
+
 # -- 1. upload size ---------------------------------------------------------
 
 def test_oversized_upload_rejected_by_declared_length(tmp_path):

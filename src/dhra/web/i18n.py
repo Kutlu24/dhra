@@ -3005,7 +3005,12 @@ def translate(lang: str, key: str, **kwargs: object) -> Markup:
     table = TRANSLATIONS.get(lang) or TRANSLATIONS[DEFAULT_LANGUAGE]
     text = table.get(key)
     if text is None:
-        text = TRANSLATIONS[DEFAULT_LANGUAGE].get(key, key)
+        text = TRANSLATIONS[DEFAULT_LANGUAGE].get(key)
+    if text is None:
+        # A missing key can be derived from route data. It is not a trusted
+        # translation template, so escape it before returning Markup.
+        escaped = Markup.escape(str(key))
+        return escaped.format(**kwargs) if kwargs else escaped
     markup = Markup(text)
     return markup.format(**kwargs) if kwargs else markup
 

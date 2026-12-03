@@ -4,18 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Simultaneous Interpreter</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  @font-face { font-family: 'IBM Plex Sans'; src: url('/static/fonts/ibmplexsans-latin.woff2') format('woff2'); font-style: normal; font-weight: 400 600; font-display: swap; }
   /* Palette matches DHRA's own tokens (src/dhra/web/static/css/dhra.css) -
      this page used to be its own separately-branded deployment (bright
      blue accent, cool blue-gray background), which looked jarring once it
      became a page inside DHRA rather than its own site. DHRA self-hosts
-     IBM Plex Sans via @font-face on its own stylesheet, which this page
-     (served standalone, no link to DHRA's static.css) doesn't load - a
-     Google Fonts copy gets the same typeface without depending on DHRA's
-     asset pipeline. */
+     IBM Plex Sans. This page loads DHRA's local font asset directly. */
   :root {
     --accent: #1f5f5a; --accent-dark: #163f3c; --accent-soft: #eaf1ef;
     --bg: #fafaf8; --surface: #fff; --border: #e2e0d8; --text: #1c1b17; --muted: #6b6a62;

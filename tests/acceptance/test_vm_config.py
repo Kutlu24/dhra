@@ -39,8 +39,34 @@ def test_gate_b_config_passes_narrow_synthetic_profile():
               "DHRA_DOMAIN": "research.unibe.ch", "DHRA_PUBLIC_URL": "https://research.unibe.ch",
               "DHRA_SWITCH_AFFILIATIONS": "unibe.ch", "DHRA_SWITCH_CLIENT_ID": "synthetic",
               "DHRA_SWITCH_CLIENT_SECRET": "synthetic", "TLS_SETTING": "/certs/fullchain.pem /certs/privkey.pem",
-              "DHRA_LLM_MODELS": '[{"id":"synthetic"}]'}
+              "DHRA_LLM_MODELS": '[{"id":"synthetic","model":"synthetic","base_url":"https://gpustack.unibe.ch/v1","api_key_env":"DHRA_UNIBE_API_KEY"}]',
+              "DHRA_UNIBE_API_KEY": "synthetic", "GPUSTACK_BASE_URL": "https://gpustack.unibe.ch/v1",
+              "GPUSTACK_API_KEY": "synthetic", "STT_PROVIDER": "gpustack", "TRANSLATE_PROVIDER": "gpustack",
+              "TTS_ENABLED": "false"}
     assert checker["check"](values, "b") == []
+
+
+def test_gate_b_rejects_external_model_and_speech_routes():
+    from runpy import run_path
+
+    checker = run_path(str(ROOT / "deploy" / "vm" / "check_config.py"))
+    values = {"DHRA_SIGNUP": "closed", "DHRA_SIGNUP_USERNAME": "0", "DHRA_SESSION_SECRET": "x" * 32,
+              "DHRA_DOMAIN": "research.unibe.ch", "DHRA_PUBLIC_URL": "https://research.unibe.ch",
+              "DHRA_SWITCH_AFFILIATIONS": "unibe.ch", "DHRA_SWITCH_CLIENT_ID": "synthetic",
+              "DHRA_SWITCH_CLIENT_SECRET": "synthetic", "TLS_SETTING": "/certs/fullchain.pem /certs/privkey.pem",
+              "DHRA_LLM_MODELS": '[{"id":"external","model":"test","base_url":"https://api.example.org/v1","api_key_env":"DHRA_UNIBE_API_KEY"}]',
+              "DHRA_UNIBE_API_KEY": "synthetic", "GPUSTACK_BASE_URL": "https://gpustack.unibe.ch/v1",
+              "GPUSTACK_API_KEY": "synthetic", "STT_PROVIDER": "auto", "TRANSLATE_PROVIDER": "gpustack",
+              "TTS_ENABLED": "true", "GROQ_API_KEY": "synthetic",
+              "DHRA_OCR_MODELS": '[{"id":"external","kind":"anthropic"}]',
+              "DHRA_COMPLIANCE_URL": "https://api.example.org/v1"}
+    issues = checker["check"](values, "b")
+    assert any("DHRA_LLM_MODELS" in issue for issue in issues)
+    assert any("STT_PROVIDER" in issue for issue in issues)
+    assert any("TTS_ENABLED" in issue for issue in issues)
+    assert any("GROQ_API_KEY" in issue for issue in issues)
+    assert any("DHRA_OCR_MODELS" in issue for issue in issues)
+    assert any("DHRA_COMPLIANCE_URL" in issue for issue in issues)
 
 
 def test_preflight_never_prints_secret_values(tmp_path):

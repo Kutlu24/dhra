@@ -62,11 +62,59 @@ def check(values: dict[str, str], gate: str) -> list[str]:
         for key in ("DHRA_GOOGLE_CLIENT_ID", "DHRA_APPLE_CLIENT_ID"):
             if values.get(key):
                 issues.append(f"{key} must be unset for the internal profile")
+        for key in ("DHRA_GLM_BASE_URL", "DHRA_GLM_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY"):
+            if values.get(key):
+                issues.append(f"{key} must be unset for the internal profile")
+        if values.get("TTS_ENABLED", "true").lower() not in ("false", "0"):
+            issues.append("TTS_ENABLED must be false for the internal profile")
+        for key in ("STT_PROVIDER", "TRANSLATE_PROVIDER"):
+            if values.get(key) != "gpustack":
+                issues.append(f"{key} must be gpustack")
+
+        def institutional_url(raw: object) -> bool:
+            if not isinstance(raw, str):
+                return False
+            try:
+                parsed = urlsplit(raw)
+                host = (parsed.hostname or "").lower()
+                return (parsed.scheme == "https" and host.endswith(".unibe.ch")
+                        and parsed.username is None and parsed.password is None
+                        and parsed.port in (None, 443) and not parsed.query and not parsed.fragment)
+            except ValueError:
+                return False
+
+        if not institutional_url(values.get("GPUSTACK_BASE_URL")):
+            issues.append("GPUSTACK_BASE_URL must be an HTTPS unibe.ch endpoint")
+        if not values.get("GPUSTACK_API_KEY"):
+            issues.append("GPUSTACK_API_KEY must be configured")
+        if values.get("DHRA_EMBED_BASE_URL") and not institutional_url(values["DHRA_EMBED_BASE_URL"]):
+            issues.append("DHRA_EMBED_BASE_URL must be an HTTPS unibe.ch endpoint")
+        if values.get("DHRA_COMPLIANCE_URL") and not institutional_url(values["DHRA_COMPLIANCE_URL"]):
+            issues.append("DHRA_COMPLIANCE_URL must be an HTTPS unibe.ch endpoint")
+        if values.get("DHRA_OCR_MODELS"):
+            try:
+                ocr_models = json.loads(values["DHRA_OCR_MODELS"])
+                if (not isinstance(ocr_models, list) or any(
+                        not isinstance(item, dict) or item.get("kind", "openai") != "openai"
+                        or not institutional_url(item.get("base_url")) for item in ocr_models)):
+                    issues.append("DHRA_OCR_MODELS must contain only HTTPS unibe.ch OpenAI endpoints")
+            except json.JSONDecodeError:
+                issues.append("DHRA_OCR_MODELS must be valid JSON")
         models = values.get("DHRA_LLM_MODELS", "")
         try:
             parsed_models = json.loads(models)
             if not isinstance(parsed_models, list) or not parsed_models:
                 issues.append("DHRA_LLM_MODELS must be a nonempty JSON list")
+            else:
+                for item in parsed_models:
+                    if not isinstance(item, dict) or not institutional_url(item.get("base_url")):
+                        issues.append("every DHRA_LLM_MODELS entry must use an HTTPS unibe.ch endpoint")
+                        break
+                    key_name = item.get("api_key_env")
+                    if (not item.get("id") or not item.get("model") or not isinstance(key_name, str)
+                            or not key_name.startswith("DHRA_") or not values.get(key_name) or item.get("api_key")):
+                        issues.append("every DHRA_LLM_MODELS entry needs an id, model and configured DHRA_ api_key_env")
+                        break
         except json.JSONDecodeError:
             issues.append("DHRA_LLM_MODELS must be valid JSON")
     return issues

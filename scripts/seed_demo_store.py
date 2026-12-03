@@ -18,7 +18,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from dhra.models import Locator  # noqa: E402
 from dhra.repo import DHRARepo  # noqa: E402
+from dhra.ulid import new_ulid  # noqa: E402
 
 DEMO_PASSAGES = [
     (
@@ -45,8 +47,12 @@ def main() -> None:
     if repo.corpus_version().item_ids:
         print(f"DHRA demo seed: store already has items, skipping ({store_dir})")
         return
+    spans = []
     for text, source_id in DEMO_PASSAGES:
-        repo.ingest_text(text, source_id=source_id, original_reference="Demo deployment -- fabricated example, not real research data")
+        item_id, rep_id = repo.ingest_text(text, source_id=source_id, original_reference="Demo deployment -- fabricated example, not real research data")
+        spans.append(Locator(item_id, rep_id, 0, len(text)))
+    claim = "The wooden bridge at Tokat was repaired in 1849 (invented example)."
+    repo.assess_claim(claim_id=new_ulid(), claim_text=claim, supporting=[spans[0]], actor="demo seed")
     print(f"DHRA demo seed: added {len(DEMO_PASSAGES)} demo passages to {store_dir}")
 
 

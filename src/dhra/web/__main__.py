@@ -8,6 +8,7 @@ import uvicorn
 
 from dhra.repo import DHRARepo
 from dhra.web.app import build_app
+from dhra.web.security import SecurityConfig
 
 
 def main() -> None:
@@ -19,7 +20,10 @@ def main() -> None:
     args = parser.parse_args()
 
     repo = DHRARepo(args.store_dir)
-    app = build_app(repo, expected_languages=set(args.expected_language) or None)
+    security = SecurityConfig.from_env()
+    if args.host in ("127.0.0.1", "localhost", "::1"):
+        security = security.local_only()
+    app = build_app(repo, expected_languages=set(args.expected_language) or None, security=security)
     print(f"DHRA web UI: http://{args.host}:{args.port}  (store: {args.store_dir})")
     uvicorn.run(app, host=args.host, port=args.port)
 

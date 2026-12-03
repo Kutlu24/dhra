@@ -4,6 +4,10 @@ services:
     runtime: docker
     plan: free
     envVars:
+      # The public demo only shows the example corpus (decision 2026-12-03).
+      # The app also switches this on by itself on Render without login.
+      - key: DHRA_READ_ONLY
+        value: "1"
       # Back to a real demo banner (2026-09-18, reversing the earlier
       # "permanent product" framing): this deployment's store still resets
       # on restart and there's still no auth, so it stays labeled as a demo

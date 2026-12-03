@@ -177,7 +177,7 @@ def test_assistant_forms_refuse_without_llm_configured(client, monkeypatch):
 
 
 def test_assistant_research_questions_creates_draft_shown_on_page(repo, client, monkeypatch):
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
 
@@ -201,7 +201,7 @@ def test_assistant_research_questions_creates_draft_shown_on_page(repo, client, 
 
 
 def test_assistant_disconfirm_creates_draft_shown_on_page(repo, client, monkeypatch):
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("the bridge at Tokat was fully repaired by the autumn", source_id="s")
 
@@ -237,7 +237,7 @@ def test_chat_shows_evidence_without_llm_configured(repo, client, monkeypatch):
 
 
 def test_chat_conversation_state_round_trips_through_the_form(repo, client, monkeypatch):
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
 
@@ -262,7 +262,7 @@ def test_chat_conversation_state_round_trips_through_the_form(repo, client, monk
 def test_chat_post_sends_the_selected_ui_language_to_the_model(repo, client, monkeypatch):
     from dhra.web.app import LANGUAGE_COOKIE
 
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
 
@@ -290,7 +290,7 @@ def test_chat_post_sends_the_selected_ui_language_to_the_model(repo, client, mon
 
 
 def test_chat_never_generates_an_answer_without_evidence(repo, client, monkeypatch):
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("an unrelated sentence", source_id="s")
 
@@ -322,7 +322,7 @@ def test_chat_post_degrades_gracefully_when_llm_backend_fails(repo, client, monk
     (2026-09-18), a real GLM call failure reached the browser as a raw
     500. /chat must render normally (with real evidence) and a plain
     warning, never crash the request."""
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
 
@@ -341,7 +341,7 @@ def test_chat_post_degrades_gracefully_when_llm_backend_fails(repo, client, monk
 
 
 def test_assistant_route_returns_502_not_500_when_llm_backend_fails(repo, client, monkeypatch):
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
 
@@ -367,7 +367,7 @@ def test_teaching_page_shows_websearch_status(client, monkeypatch):
 
 
 def test_teaching_reading_list_uses_real_web_search_when_configured(repo, client, monkeypatch):
-    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.unibe.ch/v1")
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
     monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
     monkeypatch.setenv("DHRA_SEARXNG_URL", "https://searx.example.org")
     repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")

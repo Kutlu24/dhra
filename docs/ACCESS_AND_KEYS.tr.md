@@ -13,7 +13,7 @@ sohbet ve taslak modelleri, belge okuma modelleri, anlamca arama ve tercümanın
 - `DHRA_ADMINS` içindekiler,
 - yöneticinin izin verdiği hesaplar: `dhra user-academic <ad>` (geri almak için `--revoke`).
 
-Giriş yapmayanlar ve diğer hesaplar kullanamaz. Hesapsız, tek kullanıcılı kurulum (masaüstü) etkilenmez.
+Giriş yapmayanlar ve diğer hesaplar kullanamaz. Hesapsız kurulumda yalnız bu bilgisayardan erişilen sunucu (masaüstü, `dhra web` yerel adreste) tek kullanıcılı sayılır; ağa açık hesapsız bir sunucuda kurum modelleri kapalıdır (bilinçli açmak için `DHRA_SINGLE_USER=1`).
 
 ## Kişisel anahtarlar
 
@@ -22,3 +22,9 @@ Giriş yapmayanlar ve diğer hesaplar kullanamaz. Hesapsız, tek kullanıcılı 
 - Ana anahtara sahip yönetici teknik olarak çözebilir. Ana anahtarın kopyasını yedeklerden ayrı tut.
 - Eklenen anahtar sohbet ve taslak modeli olarak da seçilebilir; kendiliğinden asla seçilmez, sunucu bütçesinden düşmez.
 - Daha önce oturum sırrıyla şifrelenmiş anahtarlar ilk kullanımda ana anahtarla yeniden şifrelenir.
+
+## Açık demo salt okunur
+
+`DHRA_READ_ONLY=1` ile (Render'da giriş zorunlu değilse kendiliğinden) ziyaretçi yalnız örnek verileri gezer:
+yükleme, değiştirme, kayıt/giriş, dil modeli ve dış servis istekleri kapalıdır; aramalar kayda yazılmaz.
+Kapatmak için `DHRA_READ_ONLY=0`.

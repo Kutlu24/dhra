@@ -96,3 +96,20 @@ def test_gateway_is_absent_for_the_public(monkeypatch):
     finally:
         gpustack.permitted.reset(token)
     assert gpustack.configured()
+
+
+@pytest.mark.parametrize("security, opt_in, open_", [
+    (SecurityConfig(), False, False),  # no accounts, answers anybody
+    (SecurityConfig().local_only(), False, True),
+    (SecurityConfig(trust_proxy=True).local_only(), False, False),
+    (SecurityConfig(allowed_origins=frozenset({"https://x.example.org"})).local_only(), False, False),
+    (SecurityConfig(), True, True),
+])
+def test_no_accounts_is_not_proof_of_one_person(tmp_path, monkeypatch, security, opt_in, open_):
+    monkeypatch.setenv("DHRA_LLM_MODELS", '[{"id":"uni","label":"UNI-MODEL","base_url":"%s","model":"q","api_key":"k"},'
+                       '{"id":"two","label":"OTHER","base_url":"https://api.example.com/v1","model":"q","api_key":"k"},'
+                       '{"id":"three","label":"THIRD","base_url":"https://api.example.com/v1","model":"q","api_key":"k"}]' % UNI)
+    if opt_in:
+        monkeypatch.setenv("DHRA_SINGLE_USER", "1")
+    page = TestClient(build_app(DHRARepo(tmp_path), security=security), base_url="http://127.0.0.1").get("/chat").text
+    assert ("UNI-MODEL" in page) is open_

@@ -109,6 +109,7 @@ from dhra.web.ocr_routes import OCRContext, register_ocr_routes
 from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
 from dhra.web.model_access import may_use
+from dhra.web.read_only import NOTICE, ReadOnlyMiddleware, read_only
 from dhra.web.oidc import OIDCClient, Provider, membership_gate, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
 from dhra.web.session import (
@@ -417,7 +418,15 @@ def build_app(
     projects = None if accounts_dir is None else ProjectStore(accounts_dir)
     ocr_jobs = JobManager()
     master = master_key(accounts_dir if accounts_dir is not None else repo.root)  # a broken setting stops the start
-    single_user = account_store is None and not os.environ.get("RENDER")
+    demo = read_only(security.require_auth)
+    if demo:
+        repo.visitors_only = True
+        demo_banner = demo_banner or NOTICE
+        mailer, sign_in_providers = None, {}
+    # No accounts is not proof of one person: only a server that answers on this computer alone (no proxy, no
+    # further names), or the operator saying so, makes its visitor the operator.
+    only_here = bool(security.allowed_hosts) and not security.allowed_origins and not security.trust_proxy
+    single_user = account_store is None and not demo and (only_here or os.environ.get("DHRA_SINGLE_USER", "").strip() == "1")
     load_ocr_profiles()  # a typo in the operator's configuration stops the start, not the first upload
 
     _login_limiter_user = AttemptLimiter(5, 15 * 60)    # failures per username
@@ -827,6 +836,8 @@ def build_app(
 
     def _allowed_profiles(request: Request) -> list[LLMProfile]:
         account = _current_user(request)
+        if demo:
+            return []
         server = [p for p in _llm_profiles() if _may_use_model(account, p.id, p.config.base_url, p.config.location)]
         return server + _own_profiles(request)
 
@@ -1689,6 +1700,9 @@ def build_app(
         if config is None or not _may_use_model(_current_user(request), "embedding", config.base_url):
             return None
         return config
+
+    if demo:
+        app.add_middleware(ReadOnlyMiddleware)
 
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,

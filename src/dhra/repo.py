@@ -33,6 +33,9 @@ MAX_GROUNDS_CHARS = 4000
 
 
 class DHRARepo:
+
+    visitors_only = False  # set for the read-only demo
+
     def __init__(self, root: str | Path):
         self.root = Path(root)
         self.blobs = BlobStore(self.root / "blobs")
@@ -676,6 +679,8 @@ class DHRARepo:
         """READ-class tools take no approval checkpoint but are still
         "fully logged" (section 9.1) -- this is that log. Also what
         section 11.4's methods export means by "the full query set"."""
+        if self.visitors_only:  # the public demo: one visitor's query must not show up in the next one's trace
+            return
         self.events.append("tool.invoked", tool=tool, purpose=purpose, parameters=parameters or {}, task=task)
 
     def log_model_invocation(self, *, model: str, purpose: str, prompt_sha256: str | None = None, parameters: dict | None = None, task: str | None = None) -> None:

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('audio.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('audio.title'), t('audio.lede')) }}
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+<form method="post" action="/audio" enctype="multipart/form-data" class="form-section">
+  <p><label>{{ t('audio.file') }} <input type="file" name="file" accept=".wav,.mp3,.ogg,.flac,.m4a,.webm,audio/*" required></label>
+     <label>{{ t('audio.language') }} <select name="language">{% for l in languages %}<option value="{{ l }}">{{ l or t('audio.detect') }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('audio.reference') }}<br><input type="text" name="reference" maxlength="500"></label></p>
+  <p><label><input type="checkbox" name="consent" value="yes" required> {{ t('audio.consent') }}</label></p>
+  <p><label>{{ t('audio.detail') }}<br><textarea name="consent_detail" rows="2" maxlength="2000"></textarea></label></p>
+  <button type="submit">{{ t('audio.add') }}</button>
+</form>
+{% for r in recordings %}
+<div class="card">
+  <p><strong>{{ r.reference or r.item_id }}</strong> <span class="muted">{{ r.when }} &middot; {{ t('audio.declared_by') }} {{ r.actor }}{% if r.detail %}: {{ r.detail }}{% endif %}</span></p>
+  <p><audio controls preload="none" src="/blob/{{ r.item_id }}"></audio></p>
+  {% if r.text %}<details><summary>{{ t('audio.transcript') }}</summary><pre dir="auto" class="cite-text">{{ r.text }}</pre><p><a href="/item/{{ r.item_id }}">{{ t('audio.open') }} &rarr;</a></p></details>
+  {% elif r.state == 'waiting' %}<p>{{ t('audio.waiting') }}</p>
+  {% else %}<p>{{ t('audio.failed') if r.state == 'failed' else t('audio.no_text') }}</p><form method="post" action="/audio/{{ r.item_id }}/transcribe"><button type="submit" class="secondary">{{ t('audio.again') }}</button></form>{% endif %}
+  {% if may_erase %}<details><summary>{{ t('audio.withdraw') }}</summary><form method="post" action="/audio/{{ r.item_id }}/withdraw"><p><label><input type="checkbox" name="confirm" value="yes" required> {{ t('audio.withdraw_confirm') }}</label></p><button type="submit" class="secondary">{{ t('audio.withdraw') }}</button></form></details>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

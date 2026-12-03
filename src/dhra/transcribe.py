@@ -18,8 +18,10 @@ guessing"); see OPEN_QUESTIONS.md.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -35,6 +37,8 @@ from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity dec
 
 from dhra import sandbox
 from dhra.models import Quality
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -133,10 +137,13 @@ def confined(command: list[str], read: tuple[str, ...], write: tuple[str, ...]) 
     mode = (os.environ.get("DHRA_PARSER_SANDBOX") or "auto").strip().lower()
     if mode == "off":
         return command
-    if getattr(sys, "frozen", False) or sandbox.abi() < 1:
-        if mode == "required":
-            raise OSError("the parser sandbox is required but not available on this system")
+    version = 0 if getattr(sys, "frozen", False) else sandbox.abi()
+    if mode == "required" and version < sandbox.FULL_ABI:
+        raise OSError("the parser sandbox is required but this system can not confine a parser completely")
+    if version < 1:
         return command
+    if version < sandbox.FULL_ABI:
+        log.warning("parser sandbox is partial on this kernel (Landlock ABI %d)", version)
     paths = [part for flag, group in (("--read", read), ("--write", write)) for path in group for part in (flag, path)]
     return [sys.executable, "-I", sandbox.__file__, *paths, "--", *command]
 
@@ -154,6 +161,17 @@ def limited(command: list[str], *, read: tuple[str, ...] = (), write: tuple[str,
             "--core=0", "--", *command]
 
 
+def read_output(path: Path | str, limit: int = PARSER_FILE_BYTES) -> bytes:
+    """What a parser left behind, taken only if it is an ordinary file: never
+    through a link to something the parser itself may not read."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise OSError("the parser's output is not an ordinary file of acceptable size")
+        return handle.read(limit)
+
+
 def _extract(command: list[str], out: Path) -> str:
     """Runs a text extractor that writes to `out`, stopping it as soon as the
     output passes the cap or the time limit."""
@@ -165,7 +183,7 @@ def _extract(command: list[str], out: Path) -> str:
                 code = proc.wait(timeout=0.05)
             except subprocess.TimeoutExpired:
                 code = None
-            if out.exists() and out.stat().st_size > MAX_EXTRACTED_BYTES:
+            if os.path.lexists(out) and out.lstat().st_size > MAX_EXTRACTED_BYTES:
                 raise ExtractionTooLarge("this file holds too much text")
             if code is not None:
                 break
@@ -177,7 +195,7 @@ def _extract(command: list[str], out: Path) -> str:
             proc.wait()
     if code:
         raise subprocess.CalledProcessError(code, command)
-    return out.read_text(encoding="utf-8", errors="replace")
+    return read_output(out, MAX_EXTRACTED_BYTES).decode("utf-8", errors="replace")
 
 
 class ManualTranscriber:
@@ -271,8 +289,8 @@ class TesseractTranscriber:
                     timeout=PROGRAM_TIMEOUT,
                     env=parser_env(),
                 )
-                text = Path(out_base + ".txt").read_text(encoding="utf-8").strip()
-                tsv_text = Path(out_base + ".tsv").read_text(encoding="utf-8")
+                text = read_output(out_base + ".txt", MAX_EXTRACTED_BYTES).decode("utf-8").strip()
+                tsv_text = read_output(out_base + ".tsv").decode("utf-8")
 
         confidences: list[float] = []
         for line in tsv_text.splitlines()[1:]:

@@ -108,6 +108,7 @@ from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
 from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
+from dhra.web.audio_routes import AudioContext, register_audio_routes
 from dhra.web.model_access import may_use
 from dhra.web.read_only import NOTICE, ReadOnlyMiddleware, read_only
 from dhra.web.oidc import OIDCClient, Provider, membership_gate, providers_from_env
@@ -251,7 +252,8 @@ _SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
 _CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
 _ALWAYS_ALLOWED = ("/projects", "/connections", "/jobs", "/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
 _READER_POSTS = ("/projects", "/account", "/logout", "/login", "/lang", "/llm", "/connections", "/jobs", "/password", "/auth", "/meaning", "/interpreter", "/compliance")
-_INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp"})
+_INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp",
+                                "audio/wav", "audio/mpeg", "audio/ogg", "audio/flac", "audio/mp4", "audio/webm"})
 _BLOB_EXT = {"application/pdf": ".pdf", "application/tei+xml": ".xml", "text/plain": ".txt"}
 
 
@@ -1718,6 +1720,10 @@ def build_app(
     ))
     register_work_routes(app, WorkContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+    ))
+    register_audio_routes(app, AudioContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+        may_erase=lambda r: (p := _active_project(r, _current_user(r))) is None or p[1] == "owner",
     ))
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

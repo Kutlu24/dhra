@@ -30,7 +30,6 @@ def test_only_the_handed_paths_are_readable_and_writable(tmp_path):
     assert run(["cat", str(secret)], read=(str(secret),)).stdout == "SECRET"
 
 
-@pytest.mark.skipif(sandbox.abi() < 4, reason="kernel without Landlock network rules")
 def test_no_connections(tmp_path):
     import socket
 
@@ -43,6 +42,35 @@ def test_no_connections(tmp_path):
     result = run([sys.executable, "-I", "-c", code], read=interpreter)
     server.close()
     assert result.returncode != 0 and "PermissionError" in result.stderr
+
+
+def test_nothing_left_behind_can_point_elsewhere(tmp_path):
+    from dhra.transcribe import read_output
+
+    secret, work = tmp_path / "accounts.jsonl", tmp_path / "work"
+    secret.write_text("SECRET")
+    work.mkdir()
+    for command in (["ln", "-s", str(secret), str(work / "out.txt")], ["mkfifo", str(work / "pipe")],
+                    ["ln", str(secret), str(work / "hard")]):
+        assert run(command, write=(str(work),)).returncode != 0, command
+    assert not list(work.iterdir())
+    (work / "link").symlink_to(secret)  # and were one there anyway, it is not followed
+    with pytest.raises(OSError):
+        read_output(work / "link")
+
+
+def test_no_datagram_or_local_sockets_either():
+    interpreter = (str(__import__("pathlib").Path(sys.base_prefix)),)
+    for family, kind in (("AF_INET", "SOCK_DGRAM"), ("AF_UNIX", "SOCK_STREAM"), ("AF_INET6", "SOCK_STREAM")):
+        result = run([sys.executable, "-I", "-c", f"import socket; socket.socket(socket.{family}, socket.{kind})"], read=interpreter)
+        assert result.returncode != 0 and "PermissionError" in result.stderr, family
+
+
+def test_required_means_complete(monkeypatch):
+    monkeypatch.setenv("DHRA_PARSER_SANDBOX", "required")
+    monkeypatch.setattr(sandbox, "abi", lambda: sandbox.FULL_ABI - 1)
+    with pytest.raises(OSError):
+        limited(["cat"])
 
 
 def test_modes(monkeypatch):

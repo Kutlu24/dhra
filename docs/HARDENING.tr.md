@@ -9,6 +9,7 @@
 ## Ayrıştırıcı yalıtımı (S-08)
 
 `tesseract`, `pdftotext`, `pdfinfo`, `pdftoppm` Linux Landlock ile çalışır: yalnız sistem kütüphanelerini ve kendilerine
-verilen dosyayı okur, yalnız geçici çalışma klasörüne yazar, TCP bağlantısı açamaz (çekirdek 6.7+).
-`DHRA_PARSER_SANDBOX`: `auto` (varsayılan), `required` (yalıtım yoksa ayrıştırma yapılmaz), `off`.
+verilen dosyayı okur, yalnız geçici çalışma klasöründe düz dosya oluşturur (sembolik bağlantı yok), hiçbir soket açamaz.
+`required` için çekirdekte Landlock ABI 6 (Linux 6.12+) gerekir.
+`DHRA_PARSER_SANDBOX`: `auto` (varsayılan), `required` (tam yalıtım yoksa ayrıştırma yapılmaz), `off`.
 Kapsam dışı: Pillow ile görüntü açma, XML ve ses işleme uygulama sürecinde kalır.

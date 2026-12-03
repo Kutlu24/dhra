@@ -40,7 +40,7 @@ import requests
 
 from dhra.event_watch import is_public_address, EventWatchError, _PinnedTLS, _public_ip
 from dhra.llm import LLMClient, LLMConfig, LLMError
-from dhra.transcribe import PROGRAM_TIMEOUT, TesseractTranscriber, limited, parser_env
+from dhra.transcribe import PROGRAM_TIMEOUT, TesseractTranscriber, limited, parser_env, read_output
 
 MAX_LONG_EDGE = 2576  # larger images only get scaled down by vision models
 MAX_PIXELS = 80_000_000
@@ -358,7 +358,7 @@ def render_pdf_page(data: bytes, page: int) -> bytes:
                  str(src), str(Path(work) / "page")], write=(work,)),
                 capture_output=True, check=True, timeout=PROGRAM_TIMEOUT, env=parser_env(),
             )
-            return (Path(work) / "page.png").read_bytes()
+            return read_output(Path(work) / "page.png")
         except (OSError, subprocess.SubprocessError) as exc:
             raise OCRError(f"Page {page} of this PDF could not be rendered.") from exc
 

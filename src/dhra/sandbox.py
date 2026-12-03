@@ -3,7 +3,7 @@ files, using Linux Landlock (unprivileged, also inside a container).
 
 Run as a launcher: `python -I sandbox.py [--read P]... [--write DIR]... -- cmd`.
 The command can then read the system's programs and libraries and the paths
-named, write only the directories named, and open no TCP connection. Other
+named, create only plain files in the directories named, and open no socket. Other
 users' stores, the accounts file and keys are out of its reach even if a
 crafted document takes the parser over. Standard library only: it is started
 as a plain script.
@@ -18,7 +18,12 @@ import sys
 
 _CREATE, _ADD, _RESTRICT = 444, 445, 446  # the same numbers on x86_64 and arm64
 _EXECUTE, _WRITE_FILE, _READ_FILE, _READ_DIR = 1, 2, 4, 8
-_REFER, _TRUNCATE, _IOCTL_DEV = 1 << 13, 1 << 14, 1 << 15
+_REMOVE_DIR, _REMOVE_FILE, _MAKE_DIR, _MAKE_REG = 1 << 4, 1 << 5, 1 << 7, 1 << 8
+_TRUNCATE, _IOCTL_DEV, _REFER = 1 << 14, 1 << 15, 1 << 13
+# what a parser may do in its working directory: plain files and folders. No symbolic links, sockets, pipes or
+# device nodes, and no linking or moving across directories: the application reads what is left there.
+_WRITE = _READ_FILE | _READ_DIR | _WRITE_FILE | _REMOVE_DIR | _REMOVE_FILE | _MAKE_DIR | _MAKE_REG | _TRUNCATE
+FULL_ABI = 6  # truncation (3), TCP (4) and signal/abstract-socket scoping (6) are all restricted from here on
 _FILE_RIGHTS = _EXECUTE | _WRITE_FILE | _READ_FILE | _TRUNCATE | _IOCTL_DEV
 _READ = _EXECUTE | _READ_FILE | _READ_DIR
 SYSTEM_PATHS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/fonts", "/var/cache/fontconfig",
@@ -51,6 +56,26 @@ def _check(result: int, what: str) -> int:
     return result
 
 
+class _Filter(ctypes.Structure):
+    _fields_ = [("code", ctypes.c_uint16), ("jt", ctypes.c_uint8), ("jf", ctypes.c_uint8), ("k", ctypes.c_uint32)]
+
+
+class _Program(ctypes.Structure):
+    _fields_ = [("len", ctypes.c_uint16), ("filter", ctypes.POINTER(_Filter))]
+
+
+def _no_sockets(libc) -> None:
+    """A seccomp filter: no socket of any family (TCP, UDP, local) and no io_uring, which could make one."""
+    arch, socket_call = {"x86_64": (0xC000003E, 41), "aarch64": (0xC00000B7, 198)}[os.uname().machine]
+    load, equal, at_least, ret = 0x20, 0x15, 0x35, 0x06
+    code = (_Filter * 8)(
+        _Filter(load, 0, 0, 4), _Filter(equal, 0, 5, arch), _Filter(load, 0, 0, 0), _Filter(at_least, 3, 0, 0x40000000),
+        _Filter(equal, 2, 0, socket_call), _Filter(equal, 1, 0, 425), _Filter(ret, 0, 0, 0x7FFF0000),
+        _Filter(ret, 0, 0, 0x00050001))  # EPERM
+    program = _Program(len(code), code)
+    _check(libc.prctl(22, 2, ctypes.byref(program), 0, 0), "seccomp")
+
+
 def confine(read: list[str], write: list[str]) -> None:
     """Restricts the calling process, for good."""
     version, libc = abi(), _libc()
@@ -79,10 +104,11 @@ def confine(read: list[str], write: list[str]) -> None:
         allow(path, _READ)
     allow("/dev/null", _READ_FILE | _WRITE_FILE | _TRUNCATE)
     for path in write:
-        allow(path, every & ~_EXECUTE)
+        allow(path, _WRITE)
     _check(libc.prctl(38, 1, 0, 0, 0), "no_new_privs")
     _check(libc.syscall(_RESTRICT, ruleset, ctypes.c_uint32(0)), "restrict")
     os.close(ruleset)
+    _no_sockets(libc)
 
 
 def _installation(program: str) -> list[str]:

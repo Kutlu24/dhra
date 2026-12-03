@@ -421,7 +421,7 @@ def build_app(
     demo = read_only(security.require_auth)
     if demo:
         repo.visitors_only = True
-        demo_banner = demo_banner or NOTICE
+        demo_banner = NOTICE  # an older banner text would promise what the demo no longer does
         mailer, sign_in_providers = None, {}
     # No accounts is not proof of one person: only a server that answers on this computer alone (no proxy, no
     # further names), or the operator saying so, makes its visitor the operator.

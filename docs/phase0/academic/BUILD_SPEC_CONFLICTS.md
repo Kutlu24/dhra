@@ -1,4 +1,6 @@
-# Conflicts with docs/DHRA_BUILD_SPEC.md (for the owner; none resolved here)
+# Conflicts with docs/DHRA_BUILD_SPEC.md
+
+**Resolved 2026-12-03:** the owner accepted the recommendations; see Amendment 1 in `docs/DHRA_BUILD_SPEC.md`.
 
 | ID | Build Spec | Master | Recommendation |
 |---|---|---|---|

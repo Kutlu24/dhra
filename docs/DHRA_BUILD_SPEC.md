@@ -14,7 +14,7 @@ Read this section before writing code.
 2. **Write the invariant tests first.** Section 2 lists twelve invariants. Before implementing a phase, write its acceptance tests (Section 13) as failing tests. A phase is not done when the features exist; it is done when its exit test passes.
 3. **The model proposes; deterministic code verifies.** Anywhere a language model produces something that will be presented as evidence, a non-model code path must validate it against stored data. If validation fails, the response fails — it does not degrade gracefully into prose.
 4. **Prefer refusing to guessing.** When the system cannot determine something (independence, a date, a transcription), the correct output is an explicit "undetermined" with a reason, never a best approximation. This applies to your code and to the agent's behaviour.
-5. **Do not add features.** This spec is already large. If something seems missing, note it in `OPEN_QUESTIONS.md` rather than building it.
+5. **Do not add features.** This spec is already large. If something seems missing, note it in `OPEN_QUESTIONS.md` rather than building it. The scope approved in Amendment 1 is part of this spec.
 6. **Ask before ambiguity becomes architecture.** If a design decision here is underspecified and the choice is load-bearing, stop and ask rather than picking one silently.
 
 ---
@@ -40,7 +40,7 @@ These are testable properties of the running system, not aspirations. Each maps 
 | I1 | No evidentiary statement is ever emitted without a locator that resolves in one call. | Type system + response validator |
 | I2 | Every displayed quotation matches the stored representation byte for byte. | Pre-display verbatim check |
 | I3 | The original bitstream of every acquired item is preserved unmodified and checksummed. | Content-addressed blob store |
-| I4 | No item is ever deleted by the system. Exclusion is a reversible annotation. | No DELETE path on items |
+| I4 | No item is ever deleted by the system. Exclusion is a reversible annotation. The one exception is erasure at the data owner's request (Amendment 1, A1.7). | No DELETE path on items except `erasure.py` |
 | I5 | Every exclusion carries a reason from a closed vocabulary and is reversible in one action. | Exclusion table + enum |
 | I6 | Corroboration (E2) is never assigned without a passed independence check. | Epistemic engine |
 | I7 | "Not found" is never rendered, phrased or summarised as "did not happen". | Status enum + output linting |
@@ -566,7 +566,7 @@ Do not build, and refuse if asked later without a reasoned change to this spec:
 - Silent orthographic or date normalisation in display.
 - Any bypass of robots.txt, rate limits, terms of service, or access protocols.
 - Misconduct detection on student work.
-- Automatic sending, submitting or publishing of anything.
+- Automatic sending, submitting or publishing of anything (opt-in reports to oneself: Amendment 1, A1.2).
 - A synthesis-first interface, however much better it demos.
 
 ---
@@ -577,7 +577,7 @@ Do not build, and refuse if asked later without a reasoned change to this spec:
 - **Storage:** filesystem blob store; `events.jsonl`; SQLite for projections (WAL mode); SQLite FTS5 for search initially — defer Elasticsearch until a fixture corpus of 100k items proves it necessary.
 - **Transcription:** pluggable; Tesseract baseline, interface designed for HTR engines (Kraken/Transkribus) since manuscript material is the real target.
 - **Similarity:** `datasketch` MinHash for candidate generation; custom alignment for descent signals.
-- **Model access:** Anthropic SDK, temperature 0 for anything structured, model id and version logged on every call.
+- **Model access:** provider-neutral (OpenAI-compatible endpoints; a vendor SDK where a person connects their own account), temperature 0 for anything structured where the model accepts it, model id logged on every call (Amendment 1, A1.3).
 - **MCP:** official SDK, both server (exposing the tool layer) and client (consuming archives).
 - **Frontend:** server-rendered Jinja + light vanilla JS, or a minimal SPA. No heavy framework.
 - **Tests:** pytest; the acceptance battery runs in CI and gates the phase.
@@ -618,3 +618,18 @@ Start at Phase 0. Write `tests/acceptance/test_phase0.py` before `src/`.
 The system is working when a researcher searching for support finds 37 passages, and the system tells them that eleven of those share a descent and count as one — dropping the evidentiary base by an order of magnitude and making the eventual claim weaker and defensible.
 
 A faster tool would have produced a well-sourced, confident, and probably wrong paragraph. Build for the first outcome.
+
+---
+
+## Amendment 1 (2026-12-03, approved by the owner)
+
+Resolves the conflicts C-1 to C-7 between this spec and the Master Development Prompt.
+
+- **A1.1 Scope (C-1).** Literature discovery, citation exploration, review workspace, debates and gaps, full-text intake, literature watch, provider and model settings, personal API keys, audio documents, demo, benchmark and manuscript (Master sections 32-83) are approved scope. The invariants of section 2 apply to all of them.
+- **A1.2 Reports to oneself (C-2).** Opt-in reports delivered to the researcher's own address or the operator's own channel are not "automatic sending". Nothing is ever sent to third parties without a person's action.
+- **A1.3 Models (C-3).** Model access is provider-neutral. Institutional models are for academic accounts only (docs/ACCESS_AND_KEYS.tr.md).
+- **A1.4 Local first (C-4).** Unchanged: every feature that uses a remote service is off or degrades without network, and says so.
+- **A1.5 Scores (C-5).** Retrieval and ranking scores only order candidates. They are never presented as reliability or confidence.
+- **A1.6 Order of work (C-6).** Section 17 stays the order of the core. The added scope follows these milestones: M1 evidence status, M2 provider registry and adapters, M3 discovery interface and exports, M4 citations and review, M5 status carried into other modules, M6 model capabilities and routing, M7 demo, benchmark and manuscript, M8 audio documents.
+- **A1.7 Erasure (C-7).** `erasure.py` is the one documented exception to I4 and to section 4.1: at the data owner's request (own data, own account, a project owner for the project) events and files are physically removed, and a record that an erasure happened stays. Open for the institution's data protection office: a deleted member's contributions to shared projects, and copies in backups.
+

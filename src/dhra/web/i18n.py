@@ -291,7 +291,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tutorial.step3_heading": "3. Assess a claim",
         "tutorial.step3_body": "Found evidence for something? Click <em>use as evidence for a claim</em> "
         'next to any search result, or go to <a href="/claims">Claims &rarr;</a> '
-        "directly. You write the claim in your own words and list the locators "
+        "directly. Several sources count as independent witnesses only once you "
+        "record why on the claim&rsquo;s page: a translation is not a second witness. "
+        "You write the claim in your own words and list the locators "
         "that support (or contradict, or negate) it &mdash; DHRA's own code "
         "decides the status from that list, never a model, never a number:",
         "tutorial.status_attested": "attested",
@@ -961,7 +963,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tutorial.step3_heading": "3. Eine Behauptung bewerten",
         "tutorial.step3_body": "Beleg für etwas gefunden? Klicken Sie neben einem Suchergebnis auf "
         "<em>als Beleg für eine Behauptung verwenden</em>, oder gehen Sie direkt zu "
-        '<a href="/claims">Behauptungen &rarr;</a>. Sie formulieren die Behauptung in '
+        '<a href="/claims">Behauptungen &rarr;</a>. Mehrere Quellen zählen erst als unabhängige Zeugen, '
+        "wenn Sie auf der Seite der Behauptung festhalten, warum: Eine Übersetzung ist kein zweiter Zeuge. "
+        'Sie formulieren die Behauptung in '
         "eigenen Worten und listen die Fundstellen auf, die sie stützen (oder ihr "
         "widersprechen, oder sie verneinen) &mdash; DHRAs eigener Code entscheidet aus "
         "dieser Liste über den Status, nie ein Modell, nie eine Zahl:",
@@ -1651,6 +1655,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tutorial.step3_body": "Vous avez trouvé une preuve pour quelque chose ? Cliquez sur "
         "<em>utiliser comme preuve pour une affirmation</em> à côté de n'importe quel "
         'résultat, ou allez directement sur <a href="/claims">Affirmations &rarr;</a>. '
+        "Plusieurs sources ne comptent comme témoins indépendants que si vous consignez pourquoi "
+        "sur la page de l'affirmation : une traduction n'est pas un second témoin. "
         "Vous rédigez l'affirmation dans vos propres mots et listez les repères qui "
         "l'appuient (ou la contredisent, ou l'infirment) &mdash; c'est le code de DHRA "
         "lui-même qui décide du statut à partir de cette liste, jamais un modèle, jamais un nombre :",

@@ -33,3 +33,12 @@ def test_old_cookies_survive_a_planned_key_change(monkeypatch):
     fresh = session_cookie_value(make_serializer("new-secret"), "u")
     monkeypatch.delenv("DHRA_SESSION_SECRET_PREVIOUS")
     assert session_from_cookie(make_serializer("new-secret"), fresh)[0] == "u"
+
+
+def test_empty_interpreter_variables_do_not_stop_the_server(monkeypatch):
+    from dhra.interpreter.config import Settings
+
+    monkeypatch.setenv("INTERPRETER_EXTERNAL_FALLBACK", "")
+    monkeypatch.setenv("TTS_ENABLED", "")
+    settings = Settings()
+    assert settings.interpreter_external_fallback is False and settings.tts_enabled is True

@@ -75,8 +75,10 @@ class Settings(BaseSettings):
     gpustack_model: str = "qwen3.8-27b"
     gpustack_stt_model: str = "faster-whisper-large-v3"
 
+    # env_ignore_empty: compose passes ${VAR:-} as "", which means "not set",
+    # not an invalid value that stops the whole server.
     model_config = SettingsConfigDict(
-        env_file=str(PROJECT_ROOT / ".env"), extra="ignore"
+        env_file=str(PROJECT_ROOT / ".env"), extra="ignore", env_ignore_empty=True
     )
 
 

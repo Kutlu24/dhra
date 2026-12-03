@@ -54,8 +54,12 @@ def build_index(projection: Projection, index_db_path: str | Path) -> None:
 
 def _fts_query(query: str) -> str:
     # Literal phrase match: quote it so FTS5 doesn't interpret the
-    # researcher's query as its own query-syntax operators.
-    escaped = query.replace('"', '""')
+    # researcher's query as its own query-syntax operators. NUL is dropped
+    # first: FTS5 reads its query string NUL-terminated, so a query carrying
+    # one made sqlite raise OperationalError("unterminated string") and the
+    # search page answer 500. An all-NUL query becomes the empty phrase,
+    # which FTS5 accepts and matches nothing.
+    escaped = query.replace("\x00", "").replace('"', '""')
     return f'"{escaped}"'
 
 

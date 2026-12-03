@@ -4,6 +4,7 @@
 {% block content %}
 {{ page_head(t('audio.title'), t('audio.lede')) }}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% if not may_record %}<div class="warning">{{ t('audio.sign_in') }}</div>{% else %}
 <form method="post" action="/audio" enctype="multipart/form-data" class="form-section">
   <p><label>{{ t('audio.file') }} <input type="file" name="file" accept=".wav,.mp3,.ogg,.flac,.m4a,.webm,audio/*" required></label>
      <label>{{ t('audio.language') }} <select name="language">{% for l in languages %}<option value="{{ l }}">{{ l or t('audio.detect') }}</option>{% endfor %}</select></label></p>
@@ -12,6 +13,7 @@
   <p><label>{{ t('audio.detail') }}<br><textarea name="consent_detail" rows="2" maxlength="2000"></textarea></label></p>
   <button type="submit">{{ t('audio.add') }}</button>
 </form>
+{% endif %}
 {% for r in recordings %}
 <div class="card">
   <p><strong>{{ r.reference or r.item_id }}</strong> <span class="muted">{{ r.when }} &middot; {{ t('audio.declared_by') }} {{ r.actor }}{% if r.detail %}: {{ r.detail }}{% endif %}</span></p>

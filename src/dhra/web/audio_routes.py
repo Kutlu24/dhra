@@ -29,6 +29,7 @@ class AudioContext:
     writing: Callable[[DHRARepo], Any]
     require_room: Callable[..., None]
     actor: Callable[..., str]
+    may_record: Callable[[Request], bool]
     may_erase: Callable[[Request], bool]
 
 
@@ -62,7 +63,15 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
             states[item_id] = "waiting"
         pool.submit(transcribe, repo, item_id, data, language)
 
+    def recording_repo(request: Request) -> DHRARepo:
+        if not a.may_record(request):
+            raise HTTPException(status_code=403, detail="Sign in to work with recordings.")
+        return a.current_repo(request)
+
     def page(request: Request, status: int = 200, error: str = "") -> Response:
+        if not a.may_record(request):
+            return a.templates.TemplateResponse(request, "audio.html", a.ctx(
+                "audio", request, recordings=[], languages=audio.LANGUAGES, error="", may_record=False, may_erase=False), status_code=status)
         repo = a.current_repo(request)
         projection = repo.projection()
         recordings = []
@@ -76,7 +85,8 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
                                "text": reps[-1].text if reps else "", "rep_id": reps[-1].rep_id if reps else "",
                                "state": states.get(item_id, "")})
         return a.templates.TemplateResponse(request, "audio.html", a.ctx(
-            "audio", request, recordings=recordings, languages=audio.LANGUAGES, error=error, may_erase=a.may_erase(request)),
+            "audio", request, recordings=recordings, languages=audio.LANGUAGES, error=error, may_record=True,
+            may_erase=a.may_erase(request)),
             status_code=status)
 
     @app.get("/audio", response_class=HTMLResponse)
@@ -88,7 +98,7 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
                   reference: str = Form(""), language: str = Form(""), actor: str = Form("researcher")) -> Response:
         if language not in audio.LANGUAGES:
             raise HTTPException(status_code=400, detail="unknown language")
-        repo = a.current_repo(request)
+        repo = recording_repo(request)
         data = file.file.read()
         a.require_room(request, repo, new_files=len(data), new_text=200_000, new_source=True)
         try:
@@ -102,7 +112,7 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
 
     @app.post("/audio/{item_id}/transcribe")
     def audio_again(request: Request, item_id: str, language: str = Form("")) -> RedirectResponse:
-        repo = a.current_repo(request)
+        repo = recording_repo(request)
         item = repo.projection().items.get(item_id)
         if item is None or audio.consent(repo, item_id) is None:
             raise HTTPException(status_code=404, detail="no such recording")
@@ -116,7 +126,7 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
             raise HTTPException(status_code=403, detail="In a shared project only its owner may erase a source.")
         if confirm != "yes":
             return page(request, 400, "Tick the box to confirm the deletion.")
-        repo = a.current_repo(request)
+        repo = recording_repo(request)
         if audio.consent(repo, item_id) is None:
             raise HTTPException(status_code=404, detail="no such recording")
         with a.writing(repo):

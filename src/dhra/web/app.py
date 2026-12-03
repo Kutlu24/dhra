@@ -1723,7 +1723,10 @@ def build_app(
     ))
     register_audio_routes(app, AudioContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
-        may_erase=lambda r: (p := _active_project(r, _current_user(r))) is None or p[1] == "owner",
+        # recordings of people never go into a store that visitors share
+        may_record=lambda r: _current_user(r) is not None if account_store is not None else single_user,
+        may_erase=lambda r: (_current_user(r) is not None and ((p := _active_project(r, _current_user(r))) is None or p[1] == "owner"))
+        if account_store is not None else single_user,
     ))
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

@@ -148,7 +148,8 @@ def confined(command: list[str], read: tuple[str, ...], write: tuple[str, ...]) 
     return [sys.executable, "-I", sandbox.__file__, *paths, "--", *command]
 
 
-def limited(command: list[str], *, read: tuple[str, ...] = (), write: tuple[str, ...] = ()) -> list[str]:
+def limited(command: list[str], *, read: tuple[str, ...] = (), write: tuple[str, ...] = (),
+            memory: int = PARSER_MEMORY_BYTES, cpu: int = PARSER_CPU_SECONDS) -> list[str]:
     """The command for one run of a parser of untrusted files: confined to the
     paths named, and under resource ceilings."""
     if shutil.which(command[0]) is None:  # a missing program keeps failing as before
@@ -157,7 +158,7 @@ def limited(command: list[str], *, read: tuple[str, ...] = (), write: tuple[str,
     tool = shutil.which("prlimit")
     if tool is None:
         return command
-    return [tool, f"--as={PARSER_MEMORY_BYTES}", f"--cpu={PARSER_CPU_SECONDS}", f"--fsize={PARSER_FILE_BYTES}",
+    return [tool, f"--as={memory}", f"--cpu={cpu}", f"--fsize={PARSER_FILE_BYTES}",
             "--core=0", "--", *command]
 
 

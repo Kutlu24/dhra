@@ -11,16 +11,28 @@ person has corrected it.
 
 from __future__ import annotations
 
+import json
+import logging
+import os
+import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from dhra import audio_worker
 from dhra.models import Quality
 from dhra.repo import DHRARepo
-from dhra.transcribe import check_extracted
+from dhra.transcribe import MAX_EXTRACTED_BYTES, check_extracted, limited, parser_env, read_output
+
+log = logging.getLogger(__name__)
 
 LANGUAGES = ("", "en", "de", "fr", "it", "tr", "ar", "es", "ru", "zh", "la")
 MAX_DETAIL = 2000
+MAX_SECONDS = 2 * 3600
+WORKER_TIMEOUT = 3 * 3600
+WORKER_CPU_SECONDS = 4 * 3600
+WORKER_MEMORY_BYTES = 6 * 1024**3
 Segments = list[tuple[float, str]]  # (start in seconds, text)
 
 
@@ -81,20 +93,63 @@ def add_transcript(repo: DHRARepo, item_id: str, segments: Segments, *, producer
                                       quality=Quality(notes="Machine transcript of a recording; times mark where each passage starts."))
 
 
+def model_directory(size: str) -> str:
+    """Where the Whisper model lies; fetched here, before the confined process, if it is not there yet."""
+    if os.path.isdir(size):
+        return size
+    from faster_whisper.utils import download_model
+
+    try:
+        return download_model(size, local_files_only=True)
+    except Exception:  # noqa: BLE001 - not cached yet
+        return download_model(size)
+
+
+def _python_paths() -> list[str]:
+    """Where the interpreter's own code lies: libraries and DHRA, nothing else of what sys.path may name."""
+    own = str(Path(__file__).resolve().parent.parent)
+    libraries = [p for p in sys.path if os.path.isdir(p) and ("site-packages" in p or "dist-packages" in p)]
+    return list(dict.fromkeys([own, *libraries]))
+
+
+def worker_command(recording: Path, model: str, language: str, threads: int, out: Path) -> tuple[list[str], dict[str, str]]:
+    # -P and -m: DHRA's own folder must not come first on the path, where calendar.py would hide the standard module
+    command = [sys.executable, "-P", "-m", "dhra.audio_worker", str(recording), model, language,
+               str(threads), str(MAX_SECONDS), str(out)]
+    # a model cache keeps links in the model's folder and the files elsewhere: each target is named
+    files = [str(entry.resolve()) for entry in Path(model).iterdir()] if os.path.isdir(model) else []
+    readable = [*_python_paths(), sys.prefix, sys.base_prefix, str(Path(model).resolve()), *files]
+    paths = _python_paths()
+    environment = {**parser_env(), "PYTHONPATH": os.pathsep.join(paths), "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    return (limited(command, read=tuple(dict.fromkeys(readable)), write=(str(recording.parent),), memory=WORKER_MEMORY_BYTES,
+                    cpu=WORKER_CPU_SECONDS), environment)
+
+
 def transcribe_local(data: bytes, language: str = "") -> tuple[Segments, str, str]:
-    """(segments, producer, version) from the Whisper model on this server."""
+    """(segments, producer, version) from the Whisper model on this server,
+    run in a process of its own, confined and with ceilings."""
     from importlib.metadata import version
 
-    from dhra.interpreter import speech
     from dhra.interpreter.config import settings
 
-    with speech._transcribe_semaphore, tempfile.TemporaryDirectory() as work:
-        path = Path(work) / "recording"
-        path.write_bytes(data)
+    if getattr(sys, "frozen", False):
+        raise AudioError("Transcription is not available in the desktop package.")
+    with tempfile.TemporaryDirectory() as work:
+        recording, out = Path(work) / "recording", Path(work) / "segments.json"
+        recording.write_bytes(data)
         try:
-            found, _info = speech._get_model().transcribe(str(path), language=language or None, vad_filter=True)
-            segments = [(float(s.start), s.text) for s in found]
-        except Exception as exc:  # noqa: BLE001 - whatever the decoder says, the researcher gets one plain message
+            command, environment = worker_command(recording, model_directory(settings.whisper_model_size), language,
+                                                  settings.whisper_cpu_threads, out)
+            done = subprocess.run(command, env=environment, cwd=work, capture_output=True, timeout=WORKER_TIMEOUT)
+            if done.returncode == audio_worker.TOO_LONG:
+                raise AudioError(f"The recording is longer than {MAX_SECONDS // 3600} hours; split it.")
+            if done.returncode:
+                log.warning("transcription worker ended with %s: %s", done.returncode, done.stderr[-2000:].decode(errors="replace"))
+                raise AudioError("The recording could not be transcribed.")
+            segments = [(float(start), str(words)) for start, words in json.loads(read_output(out, MAX_EXTRACTED_BYTES))]
+        except AudioError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - whatever went wrong, the researcher gets one plain message
             raise AudioError("The recording could not be transcribed.") from exc
     return segments, "faster-whisper", f"{version('faster-whisper')}/{settings.whisper_model_size}"
 

@@ -43,7 +43,14 @@ class Settings(BaseSettings):
     # Text translation only (cheap, text-in/text-out) - reuse GLM the same way
     # fundraising-assistant does: free-tier, and on a separate quota from
     # Gemini, so it doesn't compete with other projects' Gemini usage.
+    # With interpreter_external_fallback off (default) a chosen provider is the only one used.
     translate_provider: str = "auto"  # "auto" | "gpustack" | "glm" | "gemini" | "groq" | "anthropic" (first tried; the rest are fallbacks)
+    # Text and audio never move on to another provider on their own when a
+    # provider was chosen (or the university gateway is configured), unless
+    # the operator says so: INTERPRETER_EXTERNAL_FALLBACK=true.
+    interpreter_external_fallback: bool = False
+    # read-aloud uses Microsoft's online edge-tts service: TTS_ENABLED=false switches it off
+    tts_enabled: bool = True
     glm_api_key: str | None = None
     glm_model: str = "glm-4.5-flash"
     glm_base_url: str = "http://omniroute:20129/v1/"  # OmniRoute (multi-provider gateway with fallback)

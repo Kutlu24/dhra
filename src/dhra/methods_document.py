@@ -27,11 +27,17 @@ def sections(m: MethodsStatement) -> list[tuple[str, list[str] | list[list[str]]
         ("Exclusions", [["Reason", "Count"]] + [[e["reason"], str(e["count"])] for e in m.exclusion_summary]),
         ("Queries run", [["Time", "Query", "Variants"]] + [[q.ts[:19], q.query, ", ".join(q.variants)] for q in m.query_set]),
     ]
+    out.append(("Other searches (outside services, candidates by meaning)", [["Time", "Tool", "Query"]] + [
+        [s.ts[:19], s.tool, s.query] for s in m.external_searches]))
     uses: dict[tuple[str, str], list[str]] = {}
     for call in m.model_invocations:
         uses.setdefault((call.model, call.purpose), []).append(call.ts)
     out.append(("Models used", [["Model", "Purpose", "Calls", "First", "Last"]] + [
         [model, purpose, str(len(ts)), min(ts)[:10], max(ts)[:10]] for (model, purpose), ts in sorted(uses.items())]))
+    out.append(("Model calls", [["Time", "Model", "Profile", "Parameters", "Prompt SHA-256"]] + [
+        [c.ts[:19], c.model, str(c.parameters.get("profile", "")),
+         ", ".join(f"{k}={v}" for k, v in sorted(c.parameters.items()) if k != "profile"), c.prompt_sha256]
+        for c in m.model_invocations]))
     out.append(("Limitations", list(m.limitations) or ["No warnings from the bias report."]))
     return out
 

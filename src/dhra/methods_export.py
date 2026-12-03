@@ -57,6 +57,21 @@ class ModelInvocationRecord:
     model: str
     purpose: str
     ts: str
+    prompt_sha256: str = ""
+    parameters: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ExternalSearchRecord:
+    """Searches outside the evidence channel: outside services and candidates by meaning."""
+    tool: str
+    query: str
+    ts: str
+
+
+# what may appear in a published statement; anything else in a call's parameters stays in the log
+_PUBLIC_PARAMETERS = ("profile", "temperature", "max_tokens", "passages_embedded")
+_EXTERNAL_SEARCH_TOOLS = ("literature_watch", "web_search", "search_by_meaning")
 
 
 @dataclass(frozen=True)
@@ -72,6 +87,7 @@ class MethodsStatement:
     model_invocations: tuple[ModelInvocationRecord, ...]
     limitations: tuple[str, ...]
     bias_report: BiasReport
+    external_searches: tuple[ExternalSearchRecord, ...] = ()
 
     def to_dict(self) -> dict:
         return {
@@ -96,7 +112,9 @@ class MethodsStatement:
             "selection_criteria": self.selection_criteria,
             "exclusion_summary": list(self.exclusion_summary),
             "query_set": [{"query": q.query, "variants": list(q.variants), "ts": q.ts} for q in self.query_set],
-            "model_invocations": [{"model": m.model, "purpose": m.purpose, "ts": m.ts} for m in self.model_invocations],
+            "model_invocations": [{"model": m.model, "purpose": m.purpose, "ts": m.ts, "prompt_sha256": m.prompt_sha256,
+                                   "parameters": m.parameters} for m in self.model_invocations],
+            "external_searches": [{"tool": s.tool, "query": s.query, "ts": s.ts} for s in self.external_searches],
             "limitations": list(self.limitations),
             "bias_report": {
                 "total_items": self.bias_report.total_items,
@@ -165,7 +183,18 @@ def build_methods_statement(event_log: EventLog, *, expected_languages: set[str]
     )
 
     model_events = [e for e in events if e["type"] == "model.invoked"]
-    model_invocations = tuple(ModelInvocationRecord(model=e["model"], purpose=e["purpose"], ts=e["ts"]) for e in model_events)
+    model_invocations = tuple(
+        ModelInvocationRecord(
+            model=e["model"], purpose=e["purpose"], ts=e["ts"], prompt_sha256=e.get("prompt_sha256") or "",
+            parameters={k: v for k, v in (e.get("parameters") or {}).items() if k in _PUBLIC_PARAMETERS},
+        )
+        for e in model_events
+    )
+    external_searches = tuple(
+        ExternalSearchRecord(tool=e["tool"], query=(e.get("parameters") or {}).get("query", ""), ts=e["ts"])
+        for e in events
+        if e["type"] == "tool.invoked" and e.get("tool") in _EXTERNAL_SEARCH_TOOLS
+    )
 
     return MethodsStatement(
         corpus_version=version.manifest_hash,
@@ -177,6 +206,7 @@ def build_methods_statement(event_log: EventLog, *, expected_languages: set[str]
         exclusion_summary=exclusion_summary,
         query_set=query_set,
         model_invocations=model_invocations,
+        external_searches=external_searches,
         limitations=bias_report.warnings,
         bias_report=bias_report,
     )

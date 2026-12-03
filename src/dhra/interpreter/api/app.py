@@ -9,6 +9,7 @@ from fastapi import FastAPI, Form, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, Response
 
 from .. import speech, translate
+from ..config import settings
 from ..config import LANGUAGES
 from ..rooms import MAX_PARTICIPANTS, Participant, RoomLimitError, registry, valid_room_id
 from dhra.web.security import AttemptLimiter, _env_hops, client_ip
@@ -43,6 +44,11 @@ def index() -> FileResponse:
 @app.get("/languages")
 def languages() -> dict:
     return LANGUAGES
+
+
+@app.get("/features")
+def features() -> dict:
+    return {"tts": settings.tts_enabled}
 
 
 @app.post("/rooms")
@@ -180,6 +186,8 @@ def tts(request: Request, text: str = Form(...), language: str = Form("")) -> Re
         raise HTTPException(400, "Empty text")
     if len(text) > MAX_TTS_CHARS:
         raise HTTPException(413, f"Text too long (max {MAX_TTS_CHARS} characters).")
+    if not settings.tts_enabled:
+        raise HTTPException(403, "Reading aloud is switched off on this installation.")
     try:
         audio_bytes = speech.synthesize(text, language)
     except speech.SpeechError as exc:

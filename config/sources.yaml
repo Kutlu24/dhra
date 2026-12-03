@@ -22,3 +22,16 @@
     redistribution rights depend on each record's own declared licence
     (checked per item at acquisition time, not assumed from this
     default) -- see Item.acquisition.licence_id/redistributable.
+
+- id: openalex
+  name: OpenAlex
+  access: api
+  # keyless, metadata only; the daily free allowance is metered by the provider
+  # (help.openalex.org/access/pricing, checked 2026-12-03). 429 stops the run.
+  rate_limit: { requests: 5, per_seconds: 1 }
+  identify_as: "DHRA/0.0.1 (Digital Humanities Research Assistant)"
+  bulk_download: prohibited
+  redistribution: permitted
+  tdm_basis: licensed
+  robots_respected: true
+  notes: "Bibliographic metadata (CC0). No key is sent, so no request can be billed."

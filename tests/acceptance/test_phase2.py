@@ -78,7 +78,11 @@ def test_descent_cluster_members_excluded_reversibly(repo):
     reprint_members = set(clusters[0].members)
     representative = clusters[0].representative
 
-    active_ids = set(version.item_ids)
+    # nothing is excluded until the researcher chooses (section 7.3)
+    assert reprint_members <= set(version.item_ids)
+    repo.confirm_descent_cluster(claim_id="bridge-claim", representative=representative, actor="researcher")
+
+    active_ids = set(repo.corpus_version().item_ids)
     non_representative = reprint_members - {representative}
     assert non_representative, "there must be excluded (non-representative) members to check"
     assert not (non_representative & active_ids), "non-representative reprints must be excluded from the corpus"
@@ -99,6 +103,12 @@ def test_e2_corroborated_reachable_after_independence_check(repo):
     ids = gt["independent_ids"][:2]
     supporting = [Locator(item_id=iid, rep_id=projection.reps_by_item[iid][0], start=0, end=15) for iid in ids]
 
+    assessment, clusters, verdicts = repo.assess_claim_with_independence(
+        claim_id="tokat-flood", claim_text="a bridge at Tokat was damaged by flooding", supporting=supporting
+    )
+    assert assessment.status == Status.SINGLE_WITNESS  # undetermined, never an optimistic E2
+
+    repo.assert_independence(item_ids=ids, grounds="different authors writing from different towns", actor="researcher")
     assessment, clusters, verdicts = repo.assess_claim_with_independence(
         claim_id="tokat-flood", claim_text="a bridge at Tokat was damaged by flooding", supporting=supporting
     )

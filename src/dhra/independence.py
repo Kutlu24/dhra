@@ -138,7 +138,9 @@ def check_pair(id_a: str, text_a: str, id_b: str, text_b: str, outside_texts: li
     or accept that shared_error can only be confirmed within a group."""
     similarity = jaccard(text_a, text_b)
     if similarity < recall_threshold:
-        return PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.INDEPENDENT, similarity=similarity, signals=())
+        # Little shared wording proves nothing: a translation, a paraphrase or
+        # two reports from one informant look exactly like this (section 0.4).
+        return PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.UNDETERMINED, similarity=similarity, signals=())
 
     signals = []
     shared_error = _find_shared_error(text_a, text_b, outside_texts)
@@ -216,15 +218,15 @@ def cluster_by_descent(candidates: list[tuple[str, str]], *, recall_threshold: f
                     descent_pairs.append((id_a, id_b))
 
     # Pairs that never even reached the recall threshold with anyone are
-    # not "checked" above; record them as INDEPENDENT explicitly so
-    # every candidate pair has a verdict.
+    # not "checked" above; record them as UNDETERMINED so every candidate
+    # pair has a verdict. Only a researcher's recorded grounds make a pair independent.
     checked = {(v.a, v.b) for v in all_verdicts} | {(v.b, v.a) for v in all_verdicts}
     for i in range(len(ids)):
         for j in range(i + 1, len(ids)):
             id_a, id_b = ids[i], ids[j]
             if (id_a, id_b) not in checked:
                 all_verdicts.append(
-                    PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.INDEPENDENT, similarity=jaccard(texts[id_a], texts[id_b]), signals=())
+                    PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.UNDETERMINED, similarity=jaccard(texts[id_a], texts[id_b]), signals=())
                 )
 
     final_groups = _union_find_groups(ids, descent_pairs)

@@ -114,6 +114,7 @@ def assess_claim(
     search_scope: str = "",
     independence_confirmed: bool = False,
     independence_note: str = "",
+    independence_undetermined: bool = False,
 ) -> ClaimAssessment:
     """Pure function: evidence sets in, status out. No search, no I/O.
 
@@ -205,6 +206,14 @@ def assess_claim(
             f"Corroborated by {len(distinct_items)} source(s), checked pairwise "
             f"and found independent (no shared descent). {independence_note}".strip()
         )
+    elif independence_undetermined:
+        # section 7.3: "UNDETERMINED -> E5 with a note, never an optimistic E2"
+        status = Status.SINGLE_WITNESS
+        note = (
+            f"{len(distinct_items)} sources attest this claim, but their independence from one another "
+            "is undetermined, so they are not counted as separate witnesses. Record the grounds for "
+            "independence to have it assessed as corroborated."
+        )
     else:
         status = Status.ATTESTED
         note = (
@@ -225,7 +234,7 @@ def assess_claim(
     )
 
 
-def check_monotonicity(previous: ClaimAssessment | None, new: ClaimAssessment) -> None:
+def check_monotonicity(previous: ClaimAssessment | None, new: ClaimAssessment, *, new_grounds: bool = False) -> None:
     """Status never rises without new evidence (rule 2). Raises if a rise
     is attempted without the supporting/contradicting/negating locator
     sets actually growing.
@@ -233,8 +242,11 @@ def check_monotonicity(previous: ClaimAssessment | None, new: ClaimAssessment) -
     A rise IS allowed only when the new evidence set is a strict superset
     of the old one (new locators were actually added) -- not merely
     because the same evidence was re-submitted or rephrased.
+
+    `new_grounds`: a researcher's independence judgement recorded since the
+    previous assessment is itself new evidence about the same passages.
     """
-    if previous is None:
+    if previous is None or new_grounds:
         return
     if rank(new.status) <= rank(previous.status):
         return  # falling or staying is always allowed (rule 3)

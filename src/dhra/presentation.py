@@ -83,6 +83,7 @@ class Excerpt:
 
     locator: Locator
     text: str
+    start: int = 0  # where `text` begins in the representation
 
 
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？؟])\s+|\n+")
@@ -90,6 +91,8 @@ MAX_EXCERPT_CHARS = 400
 
 
 def _sentence_around(full: str, start: int, end: int) -> tuple[int, str]:
+    """(offset, text): the sentence around [start:end]. A very long one is cut
+    to a window that still holds the hit."""
     lo, hi = 0, len(full)
     for m in _SENTENCE_END.finditer(full):
         if m.end() <= start:
@@ -97,7 +100,14 @@ def _sentence_around(full: str, start: int, end: int) -> tuple[int, str]:
         elif m.start() >= end:
             hi = m.start()
             break
-    return lo, full[lo:hi].strip()[:MAX_EXCERPT_CHARS]
+    raw = full[lo:hi]
+    lo += len(raw) - len(raw.lstrip())
+    sentence = raw.strip()
+    if len(sentence) > MAX_EXCERPT_CHARS:
+        lead = max(MAX_EXCERPT_CHARS - (end - start), 0) // 2
+        begin = max(0, min(start - lo - lead, len(sentence) - MAX_EXCERPT_CHARS))
+        lo, sentence = lo + begin, sentence[begin : begin + MAX_EXCERPT_CHARS]
+    return lo, sentence
 
 
 def _gather_evidence(repo: DHRARepo, topic: str, *, max_passages: int, task: str | None) -> list[Excerpt]:
@@ -120,7 +130,7 @@ def _gather_evidence(repo: DHRARepo, topic: str, *, max_passages: int, task: str
             continue
         lo, sentence = _sentence_around(rep.text, p.locator.start, p.locator.end)
         if sentence:
-            excerpts.setdefault((p.locator.item_id, p.locator.rep_id, lo), Excerpt(p.locator, sentence))
+            excerpts.setdefault((p.locator.item_id, p.locator.rep_id, lo), Excerpt(p.locator, sentence, lo))
     return list(excerpts.values())[:max_passages]
 
 
@@ -190,7 +200,25 @@ def generate_outline(
     return outline, passages
 
 
-def build_pptx(outline: dict, passages: list[Excerpt], *, lang: str, topic: str, corpus_version: str = "") -> bytes:
+def claim_marks(repo: DHRARepo, passages: list[Excerpt]) -> list[str]:
+    """Per excerpt, the assessed claims whose evidence lies in it, with their
+    status. "not assessed" means exactly that: no claim cites the passage."""
+    projection = repo.projection()
+    stale = repo.claims_needing_reassessment()
+    marks = []
+    for p in passages:
+        start, end = p.start, p.start + len(p.text)
+        found = []
+        for claim_id, claim in sorted(projection.claims.items()):
+            for role, locators in (("supports", claim.supporting), ("contradicts", claim.contradicting), ("negates", claim.negating)):
+                if any(l.rep_id == p.locator.rep_id and l.start < end and start < l.end for l in locators):
+                    found.append(f"{claim.status.value} {role} {claim_id}" + (" (reassess)" if claim_id in stale else ""))
+        marks.append("; ".join(found) or "not assessed")
+    return marks
+
+
+def build_pptx(outline: dict, passages: list[Excerpt], *, lang: str, topic: str, corpus_version: str = "",
+               marks: list[str] | None = None) -> bytes:
     from pptx import Presentation
     from pptx.oxml.ns import qn
     from pptx.util import Pt
@@ -257,7 +285,7 @@ def build_pptx(outline: dict, passages: list[Excerpt], *, lang: str, topic: str,
         if refs:
             box = s.shapes.add_textbox(600000, 6250000, 10992000, 400000)
             box.text_frame.word_wrap = True
-            box.text_frame.text = L.sources_title + ": " + ", ".join(f"[{n}]" for n in refs)
+            box.text_frame.text = L.sources_title + ": " + ", ".join(f"[{n}]" + (f" ({marks[n - 1]})" if marks else "") for n in refs)
             for par in box.text_frame.paragraphs:
                 style(par, 12)
         if slide["notes"]:
@@ -278,6 +306,8 @@ def build_pptx(outline: dict, passages: list[Excerpt], *, lang: str, topic: str,
             loc = p.locator
             text = p.text if len(p.text) <= 300 else p.text[:297] + "..."
             par.text = f"[{i}] {loc.item_id}/{loc.rep_id}:{loc.start}-{loc.end}  \"{text}\""
+            if marks:
+                par.text += f"  ({marks[i - 1]})"
             # excerpts stay in their original language: left-aligned, default direction
             for run in par.runs:
                 run.font.size = Pt(12)
@@ -299,4 +329,5 @@ def make_presentation(
     task: str | None = None,
 ) -> bytes:
     outline, passages = generate_outline(repo, client, topic=topic, lang=lang, n_slides=n_slides, task=task)
-    return build_pptx(outline, passages, lang=lang, topic=topic, corpus_version=repo.corpus_version().manifest_hash)
+    return build_pptx(outline, passages, lang=lang, topic=topic, corpus_version=repo.corpus_version().manifest_hash,
+                      marks=claim_marks(repo, passages))

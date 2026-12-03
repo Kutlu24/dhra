@@ -21,6 +21,9 @@ DISCRETIONARY_TYPES = frozenset(
         "item.restored",
         "assertion.preference_set",
         "claim.assessed",
+        "descent.proposed",
+        "independence.asserted",
+        "independence.withdrawn",
         "approval.granted",
         "approval.denied",
         "draft.approved",
@@ -107,7 +110,15 @@ def audit_narrative(event_log: EventLog, task: str | None = None) -> list[AuditE
                 text = f"Claim status changed -- {e.get('claim_text', claim_id)}: {prev} -> {new_status}"
             else:
                 text = f"Claim reassessed -- {e.get('claim_text', claim_id)} (status unchanged: {new_status})"
+            if e.get("removal_reason"):
+                text += f" -- counter-evidence removed: {e['removal_reason']}"
             last_status[claim_id] = new_status
+        elif etype == "descent.proposed":
+            text = f"Shared descent proposed -- claim {e.get('claim_id')}"
+        elif etype == "independence.asserted":
+            text = f"Independence judged -- {e.get('actor')}: {e.get('grounds')}"
+        elif etype == "independence.withdrawn":
+            text = f"Independence judgement withdrawn -- {e.get('actor')}: {e.get('withdrawal_reason')}"
         elif etype == "item.excluded":
             text = f"Source excluded -- {e.get('item_id')} ({e.get('reason')})"
         elif etype == "item.restored":

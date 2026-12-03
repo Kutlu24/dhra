@@ -75,7 +75,7 @@ and none is promised to be reproducible even if it existed.
 # else (text, quotations, values, notes, claim wording, parameters, and any field added later) is blanked.
 _SHARED_FIELDS = frozenset({
     "seq", "type", "ts", "event_id", "task", "actor",
-    "item_id", "rep_id", "parent_rep_id", "assertion_id", "annotation_id", "claim_id", "subject_item_id", "target_id",
+    "item_id", "rep_id", "parent_rep_id", "judgement_id", "assertion_id", "annotation_id", "claim_id", "subject_item_id", "target_id",
     "target_type", "supporting", "contradicting", "negating", "evidence_locator",
     "blob_sha256", "media_type", "byte_length", "source_id", "retrieved_at", "method", "access_basis", "licence_id",
     "redistributable", "original_reference", "kind", "producer", "producer_version", "created_at", "asserted_at",
@@ -93,6 +93,7 @@ def _for_sharing(events: list[dict], withheld: set[str]) -> list[dict]:
     ids = set(withheld)
     ids |= {e["rep_id"] for e in events if e["type"] == "representation.created" and e["item_id"] in withheld}
     ids |= {e["assertion_id"] for e in events if e["type"] == "assertion.added" and e["subject_item_id"] in withheld}
+    ids |= {e["judgement_id"] for e in events if e["type"] == "independence.asserted" and withheld & set(e["item_ids"])}
     claims = {c for item_id in withheld for c in claims_citing(events, item_id)}
     notes = {e["annotation_id"] for e in events
              if e["type"] == "annotation.added" and (e["target_id"] in ids or (e["target_type"] == "claim" and e["target_id"] in claims))}

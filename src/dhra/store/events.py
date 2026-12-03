@@ -26,7 +26,7 @@ EVENT_TYPES = frozenset(
         "item.restored",
         "claim.assessed",
         "descent.proposed",
-        "independence.asserted",
+        "independence.asserted", "independence.withdrawn",
         "access.failed",
         "approval.granted",
         "approval.denied",

@@ -6,6 +6,8 @@ here mutates state outside the event log.
 
 from __future__ import annotations
 
+import uuid
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +27,9 @@ from dhra.transcribe import (
     Transcriber,
 )
 from dhra.ulid import new_ulid
+
+
+MAX_GROUNDS_CHARS = 4000
 
 
 class DHRARepo:
@@ -346,6 +351,9 @@ class DHRARepo:
         independence_note: str = "",
         independence_undetermined: bool = False,
         new_grounds: bool = False,
+        actor: str | None = None,
+        basis: dict | None = None,
+        before_write: Callable[[], None] | None = None,
         task: str | None = None,
     ) -> ClaimAssessment:
         """Status is assigned per claim, never per document (rule 1), by
@@ -374,6 +382,9 @@ class DHRARepo:
             independence_undetermined=independence_undetermined,
         )
         check_monotonicity(previous, new, new_grounds=new_grounds and new.status == Status.CORROBORATED)
+        if before_write is not None:  # changes that only go with an assessment that is not refused
+            before_write()
+            new = replace(new, corpus_version=self.corpus_version().manifest_hash)
 
         def _loc_dicts(locs: tuple[Locator, ...]) -> list[dict]:
             return [
@@ -398,6 +409,8 @@ class DHRARepo:
             negating=_loc_dicts(new.negating),
             note=new.note,
             corpus_version=new.corpus_version,
+            actor=actor,
+            basis=basis,
             task=task,
         )
         return new
@@ -420,14 +433,17 @@ class DHRARepo:
         negating: list[Locator] | None = None,
         preferred: set[str] | None = None,
         actor: str = "independence_engine",
+        before_write: Callable[[], None] | None = None,
         task: str | None = None,
     ) -> tuple[ClaimAssessment, list[DescentCluster], list[PairVerdict]]:
         """Runs descent clustering over `supporting` before assessing the claim:
         a reprint family counts once (section 18). Nothing is excluded here --
         the clusters are recorded as a proposal and the researcher picks the
         representative (`confirm_descent_cluster`). E2 needs every remaining
-        pair covered by a recorded independence judgement (`assert_independence`);
+        pair covered by a standing independence judgement (`assert_independence`);
         little textual similarity alone leaves a pair undetermined (section 7.3).
+        A judgement lets a status rise only over the same passages (or more) of
+        a claim that was never contested: it can not make evidence disappear.
         `preferred`: item ids to use as representative of their cluster."""
         projection = self.projection()
         texts: dict[str, str] = {}
@@ -451,33 +467,34 @@ class DHRARepo:
         events = list(self.events.read_all())
         previous_at = max((i for i, e in enumerate(events)
                            if e["type"] == "claim.assessed" and e["claim_id"] == claim_id), default=-1)
-        assertions = [(i, e) for i, e in enumerate(events) if e["type"] == "independence.asserted"]
-        used: dict[int, dict] = {}
+        standing = self._standing_judgements(events)
+        used: dict[str, tuple[int, dict]] = {}
         unresolved = False
         for n, a in enumerate(distinct_items):
             for b in distinct_items[n + 1:]:
-                match = next(((i, e) for i, e in reversed(assertions)
+                match = next(((i, e) for i, e in reversed(standing)
                               if witness[a] & set(e["item_ids"]) and witness[b] & set(e["item_ids"])), None)
                 if match is None:
                     unresolved = True
                 else:
-                    used[match[0]] = match[1]
+                    used[match[1]["judgement_id"]] = match
                     verdicts = [
                         replace(v, verdict=IndependenceVerdict.INDEPENDENT)
                         if {v.a, v.b} == {a, b} and v.verdict == IndependenceVerdict.UNDETERMINED else v
                         for v in verdicts
                     ]
         several = len(distinct_items) > 1
-        note = " ".join(f"Independence judged by {e['actor']}: {e['grounds']}" for _, e in sorted(used.items()))
+        # the note points to the judgements; their wording stays in one place, which erasure and export can reach
+        note = " ".join(f"Independence judged by {e['actor']} (judgement {j[:8]})." for j, (_, e) in sorted(used.items()))
 
-        if clusters:
-            self.events.append(
-                "descent.proposed", claim_id=claim_id, task=task, actor=actor,
-                clusters=[{"members": list(c.members), "representative": c.representative,
-                           "signals": [s.detail for s in c.signals]} for c in clusters],
-                supporting=[{"item_id": l.item_id, "rep_id": l.rep_id, "start": l.start, "end": l.end,
-                             "page": l.page, "iiif_region": l.iiif_region} for l in supporting],
-            )
+        previous = self.get_claim_assessment(claim_id)
+        same_evidence_or_more = previous is None or (
+            set(previous.supporting) <= set(supporting)
+            and set(previous.contradicting) <= set(contradicting or [])
+            and set(previous.negating) <= set(negating or [])
+        )
+        never_contested = not any(h.contradicting or h.negating for h in self.claim_history(claim_id))
+        rests_on = set(texts).union(*(e["item_ids"] for _, e in used.values()))
         assessment = self.assess_claim(
             claim_id=claim_id,
             claim_text=claim_text,
@@ -487,12 +504,29 @@ class DHRARepo:
             independence_confirmed=several and not unresolved,
             independence_note=note,
             independence_undetermined=several and unresolved,
-            new_grounds=any(i > previous_at for i in used),
+            new_grounds=same_evidence_or_more and never_contested and any(i > previous_at for i, _ in used.values()),
+            actor=actor,
+            basis={"items": sorted(rests_on), "judgements": sorted(used)},
+            before_write=before_write,
             task=task,
         )
+        if clusters:  # after the assessment, so that a refused run leaves nothing behind
+            self.events.append(
+                "descent.proposed", claim_id=claim_id, task=task, actor=actor,
+                clusters=[{"members": list(c.members), "representative": c.representative,
+                           "signals": [s.detail for s in c.signals]} for c in clusters],
+                supporting=[{"item_id": l.item_id, "rep_id": l.rep_id, "start": l.start, "end": l.end,
+                             "page": l.page, "iiif_region": l.iiif_region} for l in supporting],
+            )
         return assessment, clusters, verdicts
 
-    def assert_independence(self, *, item_ids: list[str], grounds: str, actor: str, task: str | None = None) -> None:
+    @staticmethod
+    def _standing_judgements(events: list[dict]) -> list[tuple[int, dict]]:
+        withdrawn = {e["judgement_id"] for e in events if e["type"] == "independence.withdrawn"}
+        return [(i, e) for i, e in enumerate(events)
+                if e["type"] == "independence.asserted" and e["judgement_id"] not in withdrawn]
+
+    def assert_independence(self, *, item_ids: list[str], grounds: str, actor: str, task: str | None = None) -> str:
         """The researcher's judgement that these sources do not descend from one
         another, with the reason. It never overrides a detected shared descent."""
         ids = sorted(set(item_ids))
@@ -501,30 +535,79 @@ class DHRARepo:
             raise ValueError("An independence judgement needs at least two existing sources.")
         if not grounds.strip():
             raise ValueError("An independence judgement needs its grounds.")
-        self.events.append("independence.asserted", item_ids=ids, grounds=grounds.strip(), actor=actor, task=task)
+        if len(grounds) > MAX_GROUNDS_CHARS:
+            raise ValueError(f"The grounds are limited to {MAX_GROUNDS_CHARS} characters.")
+        judgement_id = uuid.uuid4().hex
+        self.events.append("independence.asserted", judgement_id=judgement_id, item_ids=ids, grounds=grounds.strip(),
+                           actor=actor, task=task)
+        return judgement_id
+
+    def withdraw_independence(self, *, judgement_id: str, reason: str, actor: str, task: str | None = None) -> list[str]:
+        """Takes a judgement back (nothing is deleted) and reassesses every
+        claim that currently rests on it. Returns those claims' ids."""
+        events = list(self.events.read_all())
+        found = [e["judgement_id"] for _, e in self._standing_judgements(events) if e["judgement_id"].startswith(judgement_id)]
+        if len(judgement_id) < 8 or len(found) != 1:
+            raise ValueError("No standing independence judgement has that id.")
+        if not reason.strip() or len(reason) > MAX_GROUNDS_CHARS:
+            raise ValueError(f"A withdrawal needs a reason of at most {MAX_GROUNDS_CHARS} characters.")
+        affected = sorted(c for c, e in self._latest_assessments(events).items()
+                          if found[0] in (e.get("basis") or {}).get("judgements", []))
+        inputs = {c: self.independence_inputs(c) for c in affected}
+        self.events.append("independence.withdrawn", judgement_id=found[0], reason=reason.strip(), actor=actor, task=task)
+        for claim_id in affected:
+            current = self.get_claim_assessment(claim_id)
+            self.assess_claim_with_independence(
+                claim_id=claim_id, claim_text=current.claim_text, supporting=inputs[claim_id],
+                contradicting=list(current.contradicting), negating=list(current.negating), actor=actor, task=task)
+        return affected
+
+    @staticmethod
+    def _latest_assessments(events: list[dict]) -> dict[str, dict]:
+        return {e["claim_id"]: e for e in events if e["type"] == "claim.assessed"}
+
+    def claim_judgements(self, claim_id: str) -> list[dict]:
+        """The independence judgements the current assessment rests on."""
+        events = list(self.events.read_all())
+        latest = self._latest_assessments(events).get(claim_id) or {}
+        ids = set((latest.get("basis") or {}).get("judgements", []))
+        return [e for _, e in self._standing_judgements(events) if e["judgement_id"] in ids]
+
+    def claims_needing_reassessment(self) -> set[str]:
+        """E2 claims without a standing judgement behind them, such as those
+        assessed when little textual similarity still counted as independence."""
+        events = list(self.events.read_all())
+        standing = {e["judgement_id"] for _, e in self._standing_judgements(events)}
+        stale = set()
+        for claim_id, e in self._latest_assessments(events).items():
+            used = (e.get("basis") or {}).get("judgements", [])
+            if e["status"] == Status.CORROBORATED.value and (not used or not set(used) <= standing):
+                stale.add(claim_id)
+        return stale
 
     def descent_proposal(self, claim_id: str) -> dict | None:
-        """The clusters found at the claim's latest independence run."""
+        """The clusters found by the independence run behind the claim's
+        current assessment; any later assessment makes them obsolete."""
         found = None
         for event in self.events.read_all():
             if event.get("claim_id") != claim_id:
                 continue
-            if event["type"] == "descent.proposed":
+            if event["type"] == "claim.assessed":
+                found = None
+            elif event["type"] == "descent.proposed":
                 found = event
         return found
 
     def independence_inputs(self, claim_id: str) -> list[Locator]:
-        """The supporting passages to run independence over again: what the
-        researcher supplied at the last run, unless the claim has since been
-        reassessed with other evidence."""
+        """The supporting passages to run independence over again: those of the
+        run behind the current assessment, else the current ones. Passages a
+        later assessment dropped stay dropped."""
         current = self.get_claim_assessment(claim_id)
         if current is None:
             raise ValueError("no such claim")
         proposal = self.descent_proposal(claim_id)
         if proposal:
-            supplied = [Locator(**loc) for loc in proposal["supporting"]]
-            if set(current.supporting) <= set(supplied):
-                return supplied
+            return [Locator(**loc) for loc in proposal["supporting"]]
         return list(current.supporting)
 
     def confirm_descent_cluster(self, *, claim_id: str, representative: str, actor: str, task: str | None = None) -> ClaimAssessment:
@@ -534,17 +617,20 @@ class DHRARepo:
         cluster = next((c for c in (proposal or {}).get("clusters", []) if representative in c["members"]), None)
         current = self.get_claim_assessment(claim_id)
         if cluster is None or current is None:
-            raise ValueError("No proposed cluster of this claim contains that source.")
+            raise ValueError("No current proposal of this claim contains that source; run independence again.")
         if representative in self.projection().active_exclusions:
             raise ValueError("That source is excluded; restore it before choosing it.")
-        for member in cluster["members"]:
-            if member != representative and member not in self.projection().active_exclusions:
-                self.exclude_item(item_id=member, reason=ExclusionReason.DESCENT_CLUSTER_MEMBER, actor=actor, task=task)
+
+        def exclude_others() -> None:
+            for member in cluster["members"]:
+                if member != representative and member not in self.projection().active_exclusions:
+                    self.exclude_item(item_id=member, reason=ExclusionReason.DESCENT_CLUSTER_MEMBER, actor=actor, task=task)
+
         assessment, _, _ = self.assess_claim_with_independence(
             claim_id=claim_id, claim_text=current.claim_text,
             supporting=[Locator(**loc) for loc in proposal["supporting"]],  # as supplied
             contradicting=list(current.contradicting), negating=list(current.negating),
-            preferred={representative}, actor=actor, task=task,
+            preferred={representative}, actor=actor, before_write=exclude_others, task=task,
         )
         return assessment
 

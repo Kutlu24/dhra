@@ -122,6 +122,11 @@ def cmd_claims_show(args: argparse.Namespace) -> None:
     print(assessment.claim_text)
     print()
     print(assessment.note)
+    repo = _repo(args)
+    if args.claim_id in repo.claims_needing_reassessment():
+        print("REASSESS: this E2 has no standing independence judgement behind it.")
+    for j in repo.claim_judgements(args.claim_id):
+        print(f"judgement {j['judgement_id'][:8]} by {j['actor']}: {j['grounds']}")
     for label, locs in (("supporting", assessment.supporting), ("contradicting", assessment.contradicting), ("negating", assessment.negating)):
         if locs:
             print(f"\n{label}:")
@@ -151,6 +156,7 @@ def cmd_claims_assess(args: argparse.Namespace) -> None:
             supporting=supporting,
             contradicting=contradicting,
             negating=negating,
+            actor=args.actor,
         )
     print(f"{assessment.status.value} -- {STATUS_MEANINGS[assessment.status]}")
     print(assessment.note)
@@ -173,6 +179,14 @@ def cmd_claims_independent(args: argparse.Namespace) -> None:
         raise SystemExit(str(exc)) from exc
     print(f"{assessment.status.value} -- {STATUS_MEANINGS[assessment.status]}")
     print(assessment.note)
+
+
+def cmd_claims_withdraw(args: argparse.Namespace) -> None:
+    try:
+        affected = _repo(args).withdraw_independence(judgement_id=args.judgement_id, reason=args.reason, actor=args.actor)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"withdrawn; reassessed: {', '.join(affected) or 'no claim'}")
 
 
 def cmd_claims_representative(args: argparse.Namespace) -> None:
@@ -466,6 +480,11 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("--grounds", required=True)
     cp.add_argument("--actor", default="researcher")
     cp.set_defaults(func=cmd_claims_independent)
+    cp = claims_sub.add_parser("withdraw-independence", help="take an independence judgement back and reassess")
+    cp.add_argument("judgement_id", help="at least the first 8 characters, see `claims show`")
+    cp.add_argument("--reason", required=True)
+    cp.add_argument("--actor", default="researcher")
+    cp.set_defaults(func=cmd_claims_withdraw)
     cp = claims_sub.add_parser("representative", help="choose which source stands for a descent cluster")
     cp.add_argument("claim_id")
     cp.add_argument("item_id")

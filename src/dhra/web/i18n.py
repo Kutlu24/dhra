@@ -211,6 +211,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "claim_detail.independence": "Grounds for independence",
         "claim_detail.independence_help": "Little shared wording does not prove independence: a translation or paraphrase looks the same. Sources count as separate witnesses (E2) only with your recorded grounds. A detected shared descent is not overridden.",
         "claim_detail.grounds": "Why these sources do not depend on one another",
+        "claim_detail.judgements": "Independence judgements behind this status",
+        "claim_detail.withdraw": "Withdraw judgement",
+        "claim_detail.withdraw_reason": "Why is it withdrawn?",
+        "claim_detail.old_rule": "This corroboration (E2) has no recorded independence judgement behind it, for example because it was assessed under an earlier rule. Treat it as unconfirmed and reassess; check too that no contradicting passage was left out.",
+        "claims.reassess_flag": "reassess",
         "claim_detail.independence_submit": "Record and reassess",
         "claim_detail.col_status": "status",
         "claim_detail.col_note": "note",
@@ -293,6 +298,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'next to any search result, or go to <a href="/claims">Claims &rarr;</a> '
         "directly. Several sources count as independent witnesses only once you "
         "record why on the claim&rsquo;s page: a translation is not a second witness. "
+        "You can withdraw such a judgement there at any time. "
         "You write the claim in your own words and list the locators "
         "that support (or contradict, or negate) it &mdash; DHRA's own code "
         "decides the status from that list, never a model, never a number:",
@@ -882,6 +888,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "claim_detail.independence": "Begründung der Unabhängigkeit",
         "claim_detail.independence_help": "Wenig gemeinsamer Wortlaut beweist keine Unabhängigkeit: Eine Übersetzung oder Paraphrase sieht genauso aus. Quellen zählen nur mit Ihrer festgehaltenen Begründung als getrennte Zeugen (E2). Eine erkannte gemeinsame Abstammung wird nicht überstimmt.",
         "claim_detail.grounds": "Warum diese Quellen nicht voneinander abhängen",
+        "claim_detail.judgements": "Unabhängigkeitsurteile hinter diesem Status",
+        "claim_detail.withdraw": "Urteil zurückziehen",
+        "claim_detail.withdraw_reason": "Warum wird es zurückgezogen?",
+        "claim_detail.old_rule": "Hinter dieser Bestätigung (E2) steht kein festgehaltenes Unabhängigkeitsurteil, etwa weil sie nach einer früheren Regel bewertet wurde. Als unbestätigt behandeln und neu bewerten; auch prüfen, ob keine widersprechende Stelle fehlt.",
+        "claims.reassess_flag": "neu bewerten",
         "claim_detail.independence_submit": "Festhalten und neu bewerten",
         "claim_detail.col_status": "Status",
         "claim_detail.col_note": "Notiz",
@@ -965,6 +976,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "<em>als Beleg für eine Behauptung verwenden</em>, oder gehen Sie direkt zu "
         '<a href="/claims">Behauptungen &rarr;</a>. Mehrere Quellen zählen erst als unabhängige Zeugen, '
         "wenn Sie auf der Seite der Behauptung festhalten, warum: Eine Übersetzung ist kein zweiter Zeuge. "
+        "Ein solches Urteil können Sie dort jederzeit zurückziehen. "
         'Sie formulieren die Behauptung in '
         "eigenen Worten und listen die Fundstellen auf, die sie stützen (oder ihr "
         "widersprechen, oder sie verneinen) &mdash; DHRAs eigener Code entscheidet aus "
@@ -1572,6 +1584,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "claim_detail.independence": "Motifs d'indépendance",
         "claim_detail.independence_help": "Peu de texte commun ne prouve pas l'indépendance : une traduction ou une paraphrase se présente de la même façon. Les sources ne comptent comme témoins distincts (E2) qu'avec vos motifs consignés. Une filiation commune détectée n'est pas annulée.",
         "claim_detail.grounds": "Pourquoi ces sources ne dépendent pas les unes des autres",
+        "claim_detail.judgements": "Jugements d’indépendance à l’appui de ce statut",
+        "claim_detail.withdraw": "Retirer le jugement",
+        "claim_detail.withdraw_reason": "Pourquoi le retirer ?",
+        "claim_detail.old_rule": "Aucun jugement d’indépendance consigné n’appuie cette corroboration (E2), par exemple parce qu’elle a été évaluée selon une règle antérieure. Traitez-la comme non confirmée et réévaluez ; vérifiez aussi qu’aucun passage contradictoire n’a été omis.",
+        "claims.reassess_flag": "à réévaluer",
         "claim_detail.independence_submit": "Consigner et réévaluer",
         "claim_detail.col_status": "statut",
         "claim_detail.col_note": "note",
@@ -1657,6 +1674,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'résultat, ou allez directement sur <a href="/claims">Affirmations &rarr;</a>. '
         "Plusieurs sources ne comptent comme témoins indépendants que si vous consignez pourquoi "
         "sur la page de l'affirmation : une traduction n'est pas un second témoin. "
+        "Vous pouvez y retirer un tel jugement à tout moment. "
         "Vous rédigez l'affirmation dans vos propres mots et listez les repères qui "
         "l'appuient (ou la contredisent, ou l'infirment) &mdash; c'est le code de DHRA "
         "lui-même qui décide du statut à partir de cette liste, jamais un modèle, jamais un nombre :",

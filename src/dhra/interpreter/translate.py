@@ -99,9 +99,9 @@ _TRANSLATORS = {
 
 
 def _translate_with_fallback(text: str, target_language: str) -> tuple[str, str]:
-    """Fallback chain; order set by settings.translate_provider (default
-    'auto': GPUStack if configured, then Groq if keyed, then GLM → Gemini →
-    Claude API)"""
+    """Order set by settings.translate_provider (default 'auto': GPUStack if
+    configured, then Groq if keyed, then GLM → Gemini → Claude API). Moving on
+    from a chosen provider or the gateway needs interpreter_external_fallback."""
     import logging
     system_prompt = _SYSTEM_PROMPT.format(target_language=target_language)
     providers = [

@@ -582,12 +582,18 @@ function addUtterance(msg) {
   playBtn.className = 'play-btn';
   playBtn.textContent = '🔊';
   playBtn.addEventListener('click', () => playTts(displayText, playBtn));
-  meta.appendChild(playBtn);
+  if (ttsAvailable) meta.appendChild(playBtn);
 
   bubble.appendChild(meta);
   feed.appendChild(bubble);
   feed.scrollTop = feed.scrollHeight;
 }
+
+let ttsAvailable = true;
+fetch(`${BASE}/features`).then((r) => r.json()).then((f) => {
+  ttsAvailable = f.tts !== false;
+  if (!ttsAvailable) document.querySelectorAll('.play-btn').forEach((b) => b.remove());
+}).catch(() => {});
 
 async function playTts(text, btn) {
   btn.disabled = true;

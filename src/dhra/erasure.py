@@ -24,10 +24,14 @@ _CITATION_FIELDS = ("supporting", "contradicting", "negating")
 
 
 def claims_citing(events: list[dict], item_id: str) -> set[str]:
+    """Claims that cite the source, or whose assessment rests on it without
+    citing it: a collapsed reprint, or a source named in an independence judgement."""
     return {
         e["claim_id"]
         for e in events
-        if e["type"] == "claim.assessed" and any(loc["item_id"] == item_id for f in _CITATION_FIELDS for loc in e.get(f) or [])
+        if e["type"] == "claim.assessed" and (
+            any(loc["item_id"] == item_id for f in _CITATION_FIELDS for loc in e.get(f) or [])
+            or item_id in (e.get("basis") or {}).get("items", []))
     }
 
 
@@ -41,6 +45,7 @@ def erase_item(repo: DHRARepo, *, item_id: str, actor: str) -> bool:
         ids = {item_id}
         ids |= {e["rep_id"] for e in events if e["type"] == "representation.created" and e["item_id"] == item_id}
         ids |= {e["assertion_id"] for e in events if e["type"] == "assertion.added" and e["subject_item_id"] == item_id}
+        ids |= {e["judgement_id"] for e in events if e["type"] == "independence.asserted" and item_id in e["item_ids"]}
         # claim ids are chosen by people and may be as short as "c1": compared exactly, never searched for in text
         claims = claims_citing(events, item_id)
         notes = {

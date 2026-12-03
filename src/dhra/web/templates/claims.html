@@ -15,7 +15,7 @@
     {% for c in claims %}
     <tr>
       <td>{{ status_badge(c.status, lang) }}</td>
-      <td><a href="/claims/{{ c.claim_id }}">{{ c.claim_text }}</a></td>
+      <td><a href="/claims/{{ c.claim_id }}">{{ c.claim_text }}</a>{% if c.claim_id in stale %} <strong>{{ t('claims.reassess_flag') }}</strong>{% endif %}</td>
     </tr>
     {% endfor %}
   </table>

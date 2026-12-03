@@ -58,7 +58,8 @@ def test_recorded_grounds_allow_e2_through_the_web(repo):
                            follow_redirects=False)
     assert response.status_code == 303
     claim = repo.get_claim_assessment("c")
-    assert claim.status == Status.CORROBORATED and "two separate archives" in claim.note
+    assert claim.status == Status.CORROBORATED
+    assert "two separate archives" in client.get("/claims/c").text  # section 7.3: displayed with the claim
 
 
 def test_rerunning_without_new_grounds_cannot_raise_status(repo):

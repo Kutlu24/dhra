@@ -46,3 +46,16 @@ flowchart LR
   W --> INT[/interpreter: STT, translation, TTS/]
   EV --> R
 ```
+
+## Status after the fixes (2026-12-03, feature branch only; not merged, not deployed)
+
+The text above describes `a39dfb8`, where no production code had been changed.
+
+| Finding | Status |
+|---|---|
+| A-01, A-02, A-06 | fixed (74fd631), tightened after Agent B's review (RA-01..RA-11); awaiting B's re-check |
+| A-03, A-04 | fixed |
+| A-05 | partly: prompt hash, profile and parameters recorded; no "institutional / external" label yet |
+| A-07 | partly: deck excerpts carry claim status; chat narrative and teaching drafts open |
+| A-08 | fixed |
+| S-15 (actor on claim assessment) | fixed |

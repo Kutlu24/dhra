@@ -232,6 +232,9 @@ _INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/
 _BLOB_EXT = {"application/pdf": ".pdf", "application/tei+xml": ".xml", "text/plain": ".txt"}
 
 
+MAX_CLAIM_CHARS = 4000
+
+
 def build_app(
     repo: DHRARepo,
     *,
@@ -1183,7 +1186,8 @@ def build_app(
         repo = _current_repo(request)
         projection = repo.projection()
         claims = sorted(projection.claims.values(), key=lambda c: c.claim_id)
-        return templates.TemplateResponse(request, "claims.html", _ctx("claims", request, claims=claims))
+        return templates.TemplateResponse(request, "claims.html",
+                                          _ctx("claims", request, claims=claims, stale=repo.claims_needing_reassessment()))
 
     @app.get("/claims/new", response_class=HTMLResponse)
     def claim_new(request: Request, item_id: str = "", rep_id: str = "", start: str = "", end: str = "") -> HTMLResponse:
@@ -1203,11 +1207,16 @@ def build_app(
         provenance = claim_provenance(repo, assessment)
         proposal = repo.descent_proposal(claim_id)
         excluded = repo.projection().active_exclusions
-        clusters = [{**c, "confirmed": any(m in excluded for m in c["members"])} for c in (proposal or {}).get("clusters", [])]
+        def confirmed(members: list[str]) -> bool:  # all but one set aside as members of the cluster
+            collapsed = [m for m in members if m in excluded and excluded[m].reason == ExclusionReason.DESCENT_CLUSTER_MEMBER]
+            return len(collapsed) == len(members) - 1
+
+        clusters = [{**c, "confirmed": confirmed(c["members"])} for c in (proposal or {}).get("clusters", [])]
         sources = sorted({l.item_id for l in repo.independence_inputs(claim_id)})
         return templates.TemplateResponse(
             request, "claim_detail.html",
-            _ctx("claims", request, assessment=assessment, history=history, provenance=provenance, clusters=clusters, sources=sources),
+            _ctx("claims", request, assessment=assessment, history=history, provenance=provenance, clusters=clusters, sources=sources,
+                 judgements=repo.claim_judgements(claim_id), stale=claim_id in repo.claims_needing_reassessment()),
         )
 
     def _parse_locators(repo: DHRARepo, raw: str) -> list[Locator]:
@@ -1246,6 +1255,9 @@ def build_app(
         contradicting_locs = _parse_locators(repo, contradicting)
         negating_locs = _parse_locators(repo, negating)
 
+        if len(claim_text) > MAX_CLAIM_CHARS:
+            raise HTTPException(status_code=400, detail=f"A claim is limited to {MAX_CLAIM_CHARS} characters.")
+        _require_room(request, repo, new_text=len(claim_text.encode()))
         with _claim_errors():
             if run_independence and supporting_locs:
                 repo.assess_claim_with_independence(claim_id=claim_id, claim_text=claim_text, supporting=supporting_locs,
@@ -1258,6 +1270,7 @@ def build_app(
                     supporting=supporting_locs,
                     contradicting=contradicting_locs,
                     negating=negating_locs,
+                    actor=_actor(request, actor),
                 )
         return RedirectResponse(f"/claims/{claim_id}", status_code=303)
 
@@ -1281,10 +1294,22 @@ def build_app(
             supporting = repo.independence_inputs(claim_id)
             if not set(item_ids) <= {l.item_id for l in supporting}:
                 raise ValueError("Choose among the sources supporting this claim.")
+            _require_room(request, repo, new_text=len(grounds.encode()))
             repo.assert_independence(item_ids=item_ids, grounds=grounds, actor=_actor(request, actor))
             repo.assess_claim_with_independence(claim_id=claim_id, claim_text=current.claim_text, supporting=supporting,
                                                 contradicting=list(current.contradicting), negating=list(current.negating),
                                                 actor=_actor(request, actor))
+        return RedirectResponse(f"/claims/{claim_id}", status_code=303)
+
+    @app.post("/claims/{claim_id}/withdraw-independence")
+    def claim_withdraw(request: Request, claim_id: str, judgement_id: str = Form(...), reason: str = Form(""),
+                       actor: str = Form("researcher")) -> RedirectResponse:
+        repo = _current_repo(request)
+        if judgement_id not in {j["judgement_id"] for j in repo.claim_judgements(claim_id)}:
+            raise HTTPException(status_code=404, detail="this claim does not rest on that judgement")
+        _require_room(request, repo, new_text=len(reason.encode()))
+        with _claim_errors():
+            repo.withdraw_independence(judgement_id=judgement_id, reason=reason, actor=_actor(request, actor))
         return RedirectResponse(f"/claims/{claim_id}", status_code=303)
 
     @app.post("/claims/{claim_id}/representative")

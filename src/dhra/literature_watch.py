@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from dhra.rate_limit import RateLimiter
+from dhra.rate_limit import RateLimiter, RateLimitExceeded
 from dhra.repo import DHRARepo
 from dhra.source_registry import RateLimitSpec, SourceEntry
 from dhra.ulid import new_ulid
@@ -120,10 +120,12 @@ def check_for_updates(
     new_candidates: list[LiteratureCandidate] = []
     limiter = limiter or _limiter
     for wq in queries:
-        delay = limiter.wait_time(OPENALEX)
-        if delay:
-            time.sleep(delay)
-        limiter.check(OPENALEX)
+        while True:  # another run in this process may take the slot between waiting and claiming it
+            try:
+                limiter.check(OPENALEX)
+                break
+            except RateLimitExceeded:
+                time.sleep(max(limiter.wait_time(OPENALEX), 0.05))
         # keyless on purpose: without a key nothing can ever be billed
         repo.log_tool_invocation(tool="literature_watch", purpose="literature_search",
                                  parameters={"query": wq.query_text, "provider": OPENALEX.id}, task=task)

@@ -4,6 +4,19 @@
 {% block title %}{{ assessment.claim_id }} -- DHRA{% endblock %}
 {% block content %}
 {{ claim_card(assessment, lang, provenance=provenance) }}
+{% if stale %}<p class="alert"><strong>{{ t('claim_detail.old_rule') }}</strong></p>{% endif %}
+{% if judgements %}
+<h2>{{ t('claim_detail.judgements') }}</h2>
+{% for j in judgements %}
+<form method="post" action="/claims/{{ assessment.claim_id }}/withdraw-independence" class="form-section">
+  <p><code>{{ j.judgement_id[:8] }}</code> &middot; {{ j.actor }} &middot; {% for i in j.item_ids %}<code>{{ i }}</code> {% endfor %}</p>
+  <blockquote>{{ j.grounds }}</blockquote>
+  <input type="hidden" name="judgement_id" value="{{ j.judgement_id }}">
+  <p><label>{{ t('claim_detail.withdraw_reason') }}<br><input type="text" name="reason" maxlength="4000" required></label></p>
+  <button type="submit">{{ t('claim_detail.withdraw') }}</button>
+</form>
+{% endfor %}
+{% endif %}
 
 {% if provenance.supporting or provenance.contradicting %}
 <details>
@@ -34,7 +47,7 @@
   {% for s in sources %}
   <p><label><input type="checkbox" name="item_ids" value="{{ s }}"> <code>{{ s }}</code></label></p>
   {% endfor %}
-  <p><label>{{ t('claim_detail.grounds') }}<br><textarea name="grounds" rows="3" required></textarea></label></p>
+  <p><label>{{ t('claim_detail.grounds') }}<br><textarea name="grounds" rows="3" maxlength="4000" required></textarea></label></p>
   <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
   <button type="submit">{{ t('claim_detail.independence_submit') }}</button>
 </form>

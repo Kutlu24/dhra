@@ -8,3 +8,7 @@
 | C-4 | §16 local-first, must run without network | §69–83 rely on remote services | Keep: every new feature degrades without network |
 | C-5 | §15 no single confidence score | §72–74 ranking scores (`semantic.py` shows "closeness") | Scores order candidates only, never shown as reliability |
 | C-6 | §17 phase order | Master §21, §46, §87 use three other orderings | Adopt one mapping table |
+
+## C-7: invariant I4 / section 4.1 (nothing is deleted) versus erasure
+
+`src/dhra/erasure.py` physically removes events and files when a user deletes their data. This contradicts the append-only invariant; the module documents it as the one deliberate exception, the build spec does not. Owner decision needed: amend the spec (recommended) or change erasure.

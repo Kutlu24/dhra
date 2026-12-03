@@ -19,15 +19,27 @@ continuously when none is running.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import requests
 
+from dhra.rate_limit import RateLimiter
 from dhra.repo import DHRARepo
+from dhra.source_registry import RateLimitSpec, SourceEntry
 from dhra.ulid import new_ulid
 
 OPENALEX_API_BASE = "https://api.openalex.org"
+
+# the openalex entry of config/sources.yaml (that file is not part of an installed package)
+OPENALEX = SourceEntry(
+    id="openalex", name="OpenAlex", access="api", rate_limit=RateLimitSpec(requests=5, per_seconds=1),
+    identify_as="DHRA/0.0.1 (Digital Humanities Research Assistant)", bulk_download="prohibited",
+    redistribution="permitted", tdm_basis="licensed", robots_respected=True,
+)
+# one window for the whole process: every user of an installation shares the provider's allowance
+_limiter = RateLimiter()
 
 
 class LiteratureWatchError(Exception):
@@ -93,6 +105,7 @@ def check_for_updates(
     per_query_limit: int = 10,
     timeout: float = 20.0,
     task: str | None = None,
+    limiter: RateLimiter | None = None,
 ) -> list[LiteratureCandidate]:
     """Runs every active watch query against OpenAlex. A real backend
     failure (network, rate limit, malformed response) is wrapped as
@@ -105,7 +118,15 @@ def check_for_updates(
     session = session or requests.Session()
     already_seen = _previously_seen_work_ids(repo)
     new_candidates: list[LiteratureCandidate] = []
+    limiter = limiter or _limiter
     for wq in queries:
+        delay = limiter.wait_time(OPENALEX)
+        if delay:
+            time.sleep(delay)
+        limiter.check(OPENALEX)
+        # keyless on purpose: without a key nothing can ever be billed
+        repo.log_tool_invocation(tool="literature_watch", purpose="literature_search",
+                                 parameters={"query": wq.query_text, "provider": OPENALEX.id}, task=task)
         try:
             resp = session.get(
                 f"{OPENALEX_API_BASE}/works",
@@ -115,9 +136,14 @@ def check_for_updates(
                 # 2026-09-18); an exact phrase is what "watch this topic"
                 # actually means here.
                 params={"search": f'"{wq.query_text}"', "sort": "publication_date:desc", "per_page": per_query_limit},
-                headers={"User-Agent": "DHRA/0.0.1 (Digital Humanities Research Assistant)"},
+                headers={"User-Agent": OPENALEX.identify_as},
                 timeout=timeout,
             )
+            if getattr(resp, "status_code", None) == 429:
+                repo.record_access_failure(source_id=OPENALEX.id, reason="free allowance or rate limit exhausted", task=task)
+                raise LiteratureWatchError(
+                    "OpenAlex's free allowance or rate limit is used up; the remaining queries were not sent. "
+                    "Results are incomplete.")
             resp.raise_for_status()
             data = resp.json()
         except requests.exceptions.RequestException as exc:

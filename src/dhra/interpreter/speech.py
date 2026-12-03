@@ -87,7 +87,9 @@ def transcribe(audio_bytes: bytes, filename: str, language_hint: str = "") -> st
             return _transcribe_gpustack(audio_bytes, filename, language_hint)
         except Exception as exc:  # noqa: BLE001 - same degradation as below
             logging.warning(f"GPUSTACK transcription failed ({type(exc).__name__}, status={getattr(exc, 'status_code', None)}), trying the next backend")
-    if settings.stt_provider in ("auto", "groq") and settings.groq_api_key:
+    # with a university gateway configured, audio goes to another company only if the operator allows it
+    guarded = settings.stt_provider == "auto" and gpustack.configured() and not settings.interpreter_external_fallback
+    if settings.stt_provider in ("auto", "groq") and settings.groq_api_key and not guarded:
         try:
             return _transcribe_groq(audio_bytes, filename, language_hint)
         except Exception as exc:  # noqa: BLE001 - degrade to the local model, same as translate's fallback chain
@@ -151,6 +153,8 @@ _VOICE_FOR_LANGUAGE = {
 
 
 def synthesize(text: str, language_code: str = "") -> bytes:
+    if not settings.tts_enabled:
+        raise SpeechError("Reading aloud is switched off on this installation.")
     voice = _VOICE_FOR_LANGUAGE.get(language_code, "en-US-AriaNeural")
     try:
         return asyncio.run(_synthesize_async(text, voice))

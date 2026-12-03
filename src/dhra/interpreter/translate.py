@@ -120,6 +120,13 @@ def _translate_with_fallback(text: str, target_language: str) -> tuple[str, str]
     else:
         preferred = [settings.translate_provider]
     providers.sort(key=lambda p: preferred.index(p[0]) if p[0] in preferred else len(preferred))
+    if not settings.interpreter_external_fallback:
+        # a chosen provider, or a configured university gateway, is a boundary
+        only = settings.translate_provider
+        if only == "auto":
+            only = "gpustack" if gpustack.configured() else ""
+        if only:
+            providers = [p for p in providers if p[0] == only]
     for name, func, key in providers:
         if not key:
             logging.warning(f"{name.upper()} translation skipped: no API key configured")

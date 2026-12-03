@@ -14,6 +14,7 @@ def configured(monkeypatch):
     values = dict(
         gpustack_base_url="https://gpu.example/v1", gpustack_api_key="k", groq_api_key="g", glm_api_key="z",
         gemini_api_key=None, anthropic_api_key=None, translate_provider="auto", stt_provider="auto",
+        interpreter_external_fallback=False,
     )
     for name, value in values.items():
         monkeypatch.setattr(settings, name, value)
@@ -47,7 +48,26 @@ def test_gpustack_is_tried_first(calls):
     assert speech.transcribe(b"x", "a.webm", "tr") == "gpustack"
 
 
-def test_failure_falls_back_to_groq_first(calls):
+def test_gateway_failure_never_crosses_to_another_provider_by_default(calls):
+    seen, failing = calls
+    failing.add("gpustack")
+    with pytest.raises(translate.TranslationError):
+        translate.translate("merhaba", "de")
+    assert speech.transcribe(b"x", "a.webm", "tr") == "local"
+    assert seen == ["gpustack", "gpustack", "local"]
+
+
+def test_chosen_provider_is_the_only_one_used(calls, monkeypatch):
+    seen, failing = calls
+    monkeypatch.setattr(settings, "translate_provider", "gpustack")
+    monkeypatch.setattr(gpustack, "_unreachable_until", float("inf"))
+    with pytest.raises(translate.TranslationError):
+        translate.translate("merhaba", "de")
+    assert seen == []
+
+
+def test_failure_falls_back_to_groq_first(calls, monkeypatch):
+    monkeypatch.setattr(settings, "interpreter_external_fallback", True)
     seen, failing = calls
     failing.add("gpustack")
     assert translate.translate("merhaba", "de") == "groq"

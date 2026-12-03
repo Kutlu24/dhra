@@ -31,6 +31,7 @@ sudo git -C /opt/dhra checkout APPROVED_TAG
 cd /opt/dhra/deploy/vm
 sudo cp .env.example .env && sudo chmod 600 .env && sudo mkdir -p certs secrets
 sudo nano .env          # DHRA_DOMAIN, TLS_SETTING, DHRA_SESSION_SECRET, both GPUStack keys
+sudo python3 check_config.py .env --gate a
 sudo docker compose up -d --build
 sudo docker compose ps
 sudo docker compose ps --format json   # wait for dhra to report healthy
@@ -185,6 +186,9 @@ sudo ./backup.sh /mnt/resstore/backups
 
 The Python image uses `deploy/constraints.txt`, but base images and the Whisper model remain floating. Record the
 resolved image digest and SBOM for each release; a rebuild can differ from the previous one.
+
+Before an internal beta, fill in the SWITCH and approved TLS settings and run `sudo python3 check_config.py .env --gate b`.
+The checker prints setting names and errors only; it does not contact SWITCH or validate model permissions.
 
 The VM compose file disables demo seeding. `/healthz` is a minimal public liveness check; it does not prove that
 accounts, storage, SWITCH, GPU services or scholarly workflows work. Run `python3 smoke.py STAGING_ORIGIN` on an

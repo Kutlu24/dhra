@@ -5,5 +5,6 @@
 - Added a minimal liveness endpoint and a Compose health check.
 - Disabled demo seeding on the institutional VM Compose profile.
 - Added a read-only staging smoke script and deployment, operations, recovery, upgrade, incident and release documentation.
+- Closed self-service sign-up in the VM example; added a fail-closed configuration preflight and a pinned Python dependency SBOM.
 
 These changes have not been deployed. They do not satisfy Gate B by themselves.

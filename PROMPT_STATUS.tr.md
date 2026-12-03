@@ -1,6 +1,6 @@
 # DHRA promptlarının gerçekleşme durumu — 3 Aralık 2026
 
-Kapsam: Downloads içindeki `DHRA_Final_Master_Development_Prompt.md`, `DHRA_Agent_A_Prompt_v2.md` ve `DHRA_Agent_B_Prompt_v2.md`. Addendum değerlendirmeye alınmadı. İnceleme tabanı: `master` dalı `86953fe`, akademik dal `930b7ee`, güvenlik dalı `5bbae85` ve koordinasyon kayıtları. Bu belge kurumsal onay veya release kararı değildir. Ayrıntılı güvenlik raporları erişimi kısıtlı yerel çalışma ağacında tutulur.
+Kapsam: Downloads içindeki `DHRA_Final_Master_Development_Prompt.md`, `DHRA_Agent_A_Prompt_v2.md` ve `DHRA_Agent_B_Prompt_v2.md`. Addendum değerlendirmeye alınmadı. Güncel kod tabanı: `master` dalı `3112367`, akademik dal `930b7ee`, güvenlik dalı `5bbae85` ve koordinasyon kayıtları. Bu belge kurumsal onay veya release kararı değildir. Ayrıntılı güvenlik raporları erişimi kısıtlı yerel çalışma ağacında tutulur.
 
 | Prompt / aşama | Durum | Kanıt ve açık nokta |
 |---|---|---|
@@ -28,3 +28,6 @@ Kapsam: Downloads içindeki `DHRA_Final_Master_Development_Prompt.md`, `DHRA_Age
 5. Veri sınıflandırması, dış uçlara gönderim, paylaşılan projelerde silme ve anahtar yaşam döngüsü için kurum/owner kararları.
 
 Phase 0 belgelerindeki açık bulguların bazıları sonradan giderildi. Eski satırları sanki güncel kod açığıymış gibi okumayın; `REMEDIATION.md` ve bu durum kaydıyla birlikte değerlendirin.
+
+4 Aralık VM öncesi doğrulama: yerel imaj ve sentetik Compose kontrolü, yapılandırma denetleyicisi, Python ve imaj SBOM’ları ile bağımlılık/sır taramaları `docs/security/PRE_VM_VERIFICATION.md` içinde kaydedildi. İmajın işletim sistemi taramasında çözülmemiş bulgular bulundu; Gate B açık kalır. Ayrıntılı bulgu değerlendirmesi erişimi kısıtlı Agent B çalışma ağacındadır.
+`3112367` üzerine yeniden birleştirilen kaynakta 657 test geçti, 1 atlandı; 11 tarayıcı testi çalıştırılmadı. Yerel imaj taraması daha önceki `cb60b26` tabanına aittir.

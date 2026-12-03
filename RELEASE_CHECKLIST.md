@@ -6,16 +6,16 @@ Assessed 2026-12-03 on a local integration branch based on `86953fe`. This is a 
 |---|---|---|---|---|
 | A | VM, DNS, TLS, VPN restriction provisioned | BLOCKED | IT confirmation and external network check required | IT / — |
 | A | Approved bundle, SHA-256, tag and install | NOT RUN | `deploy/vm/README.md` procedure drafted; verify on VM | IT + maintainer / — |
-| A | Image build and container health | NOT RUN | Compose health check added; image has not been built | maintainer / — |
+| A | Image build and container health | PASS (local rehearsal only) | 2026-12-04 local fresh build, network-isolated app check and synthetic Compose/Caddy health; `docs/security/PRE_VM_VERIFICATION.md`. Real VM still NOT RUN | maintainer / — |
 | A | No general user launch | BLOCKED | owner/IT policy confirmation | owner + IT / — |
 | B | Auth, current affiliation, account offboarding, project isolation | NOT RUN | local regressions exist; real SWITCH and two-user staging matrix required | maintainer + IT / — |
 | B | Approved internal GPU routing; external denial; no silent fallback | NOT RUN | configure approved IDs and run gateway-side tests | owner + GPU owner / — |
 | B | Four modules, free literature search, evidence and citation integrity | NOT RUN | run acceptance and user journeys on release image | academic lead / — |
 | B | Zero paid academic API spend, BYOK and quota isolation | NOT RUN | audit outbound calls and concurrent budgets | owner + maintainer / — |
-| B | Offline security regression suite | PASS (local source only) | 635 passed, 1 skipped, 11 e2e deselected at `6c3cf54` plus health changes; after `86953fe`, targeted access/compliance tests 28 passed, Python 3.14.7, 2026-12-03; repeat full suite on release image | maintainer / — |
+| B | Offline security regression suite | PASS (local source only) | 657 passed, 1 skipped, 11 e2e deselected on the pre-VM branch rebased onto `3112367`, Python 3.14.7, 2026-12-04; repeat on exact release image | maintainer / — |
 | B | Staging smoke, TLS, upload, exports, backup/restore, rollback | NOT RUN | `deploy/vm/smoke.py` covers only three anonymous GETs; full rehearsal required | IT + maintainer / — |
 | B | Authorized vulnerability assessment and independent manual pentest/retest | BLOCKED | written authorization and qualified tester required | owner + IT / — |
-| B | SBOM, image/dependency/secret scans, approved risks | NOT RUN | artifact scans and restricted reports required | maintainer + IT / — |
+| B | SBOM, image/dependency/secret scans, approved risks | FAIL (local image) | Python and image SBOMs produced; Python dependency audit and source/history secret scans found none. Image OS scan has unresolved findings; restricted triage and institutional risk decision needed. See `docs/security/PRE_VM_VERIFICATION.md` | maintainer + IT / — |
 | B | RAM/CPU/disk and concurrency on actual 4 GB VM | BLOCKED | VM allocation and synthetic pilot workload required | IT + maintainer / — |
 | B | Incident contacts, data protection, retention and sign-off | BLOCKED | `INCIDENT_RESPONSE.md` is a draft | owner + institution / — |
 | C | External DNS/identity/privacy/cost/security approvals | BLOCKED | Gate B and written external-access approval | owner + IT / — |

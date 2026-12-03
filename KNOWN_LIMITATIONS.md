@@ -4,5 +4,5 @@
 - The 2026-12-03 local security review in `docs/DHRA_HANDOFF.md` was a self-assessment. An authorized independent or institutionally approved penetration test and retest remain outstanding.
 - The health endpoint is liveness only. Smoke automation does not authenticate or exercise scholarly workflows.
 - Model and data-boundary policy depends on operator configuration; restricted research material needs an approved classification and egress policy. External GPU access is disabled unless separately authorized and implemented.
-- Container base images and the baked Whisper model are not digest pinned. `deploy/constraints.txt` constrains Python packages, but a release artifact SBOM, vulnerability scan and signed provenance have not been produced.
+- Container base images and the baked Whisper model are not digest pinned. Local Python and image SBOMs and scans exist, but the image scan has unresolved OS findings. No signed release provenance has been produced.
 - Session, backup, project erasure and credential policy decisions in `coordination/OWNER_DECISIONS.md` remain open. That coordination file is in a separate local worktree and is not part of a public release.

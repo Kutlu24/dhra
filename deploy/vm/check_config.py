@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Check the narrow, fail-closed VM settings without printing their values."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import stat
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def read_env(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            raise ValueError(f"line {number}: expected KEY=value")
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not key or key in values:
+            raise ValueError(f"line {number}: missing or duplicate setting name")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        values[key] = value
+    return values
+
+
+def check(values: dict[str, str], gate: str) -> list[str]:
+    issues: list[str] = []
+    if values.get("DHRA_SIGNUP") != "closed":
+        issues.append("DHRA_SIGNUP must be closed")
+    if values.get("DHRA_SIGNUP_USERNAME") != "0":
+        issues.append("DHRA_SIGNUP_USERNAME must be 0")
+    if len(values.get("DHRA_SESSION_SECRET", "")) < 32:
+        issues.append("DHRA_SESSION_SECRET must contain at least 32 characters")
+    domain = values.get("DHRA_DOMAIN", "").lower()
+    if not domain or domain.endswith(".example.org"):
+        issues.append("DHRA_DOMAIN must be the assigned host name")
+    try:
+        url = urlsplit(values.get("DHRA_PUBLIC_URL", ""))
+        origin_ok = (url.scheme == "https" and url.hostname == domain and url.port is None
+                     and url.username is None and url.password is None and url.path in ("", "/")
+                     and not url.query and not url.fragment)
+    except ValueError:
+        origin_ok = False
+    if not origin_ok:
+        issues.append("DHRA_PUBLIC_URL must be the HTTPS origin for DHRA_DOMAIN")
+    if values.get("INTERPRETER_EXTERNAL_FALLBACK", "false").lower() not in ("false", "0"):
+        issues.append("INTERPRETER_EXTERNAL_FALLBACK must be false")
+    if gate == "b":
+        if values.get("TLS_SETTING", "internal") == "internal":
+            issues.append("Gate B requires an approved TLS certificate")
+        for key in ("DHRA_SWITCH_CLIENT_ID", "DHRA_SWITCH_CLIENT_SECRET"):
+            if not values.get(key):
+                issues.append(f"{key} must be configured")
+        if values.get("DHRA_SWITCH_AFFILIATIONS", "").strip().lower() != "unibe.ch":
+            issues.append("DHRA_SWITCH_AFFILIATIONS must be unibe.ch for this VM profile")
+        for key in ("DHRA_GOOGLE_CLIENT_ID", "DHRA_APPLE_CLIENT_ID"):
+            if values.get(key):
+                issues.append(f"{key} must be unset for the internal profile")
+        models = values.get("DHRA_LLM_MODELS", "")
+        try:
+            parsed_models = json.loads(models)
+            if not isinstance(parsed_models, list) or not parsed_models:
+                issues.append("DHRA_LLM_MODELS must be a nonempty JSON list")
+        except json.JSONDecodeError:
+            issues.append("DHRA_LLM_MODELS must be valid JSON")
+    return issues
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("env_file", type=Path, help="the VM .env file; values are never printed")
+    parser.add_argument("--gate", choices=("a", "b"), default="a")
+    args = parser.parse_args()
+    try:
+        mode = args.env_file.stat().st_mode
+        values = read_env(args.env_file)
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"configuration unreadable: {type(exc).__name__}")
+        return 2
+    issues = check(values, args.gate)
+    if mode & (stat.S_IRWXG | stat.S_IRWXO):
+        issues.append(".env must not be accessible to group or others")
+    for issue in issues:
+        print(f"FAIL: {issue}")
+    if issues:
+        return 1
+    print(f"Gate {args.gate.upper()} local configuration checks passed; external services were not tested")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

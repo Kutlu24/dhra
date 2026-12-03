@@ -240,7 +240,7 @@ def test_mcp_server_zenodo_tool_requires_approval_first(repo):
 def test_mcp_server_grant_then_deny_are_both_logged(repo):
     from dhra.mcp_server import build_mcp_server
 
-    server = build_mcp_server(repo)
+    server = build_mcp_server(repo, allow_approval_tools=True)
 
     async def run():
         await server.call_tool("grant_approval", {"tool": "x", "summary": "y", "actor": "researcher"})

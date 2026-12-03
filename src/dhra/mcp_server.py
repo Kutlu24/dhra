@@ -52,6 +52,7 @@ def build_mcp_server(
     zenodo_source: SourceEntry | None = None,
     rate_limiter: RateLimiter | None = None,
     name: str = "dhra",
+    allow_approval_tools: bool = False,
 ):
     from mcp.server.mcpserver import MCPServer
 
@@ -72,7 +73,7 @@ def build_mcp_server(
             "item_count": len(version.item_ids),
         }
 
-    @server.tool(name="request_zenodo_acquisition", description="Request acquiring a Zenodo record/file (ASK -- requires prior approval via grant_approval).")
+    @server.tool(name="request_zenodo_acquisition", description="Request acquiring a Zenodo record/file (ASK -- requires prior approval by a person).")
     def request_zenodo_acquisition(record_id: str, filename: str | None, actor: str) -> dict[str, Any]:
         if zenodo_source is None:
             return {"status": "error", "message": "no Zenodo source configured for this server"}
@@ -93,14 +94,16 @@ def build_mcp_server(
         except ZenodoAccessError as e:
             return {"status": "access_error", "message": str(e)}
 
-    @server.tool(name="grant_approval", description="Approve a specific pending ASK-class action, scoped to its exact summary (never the whole session).")
-    def grant_approval(tool: str, summary: str, actor: str) -> dict[str, Any]:
-        repo.grant_approval(tool=tool, summary=summary, actor=actor)
-        return {"status": "granted", "tool": tool, "summary": summary}
+    # An agent must not be able to approve its own request: approving is for a person (section 9.1).
+    if allow_approval_tools:
+        @server.tool(name="grant_approval", description="Approve a specific pending ASK-class action, scoped to its exact summary (never the whole session).")
+        def grant_approval(tool: str, summary: str, actor: str) -> dict[str, Any]:
+            repo.grant_approval(tool=tool, summary=summary, actor=actor)
+            return {"status": "granted", "tool": tool, "summary": summary}
 
-    @server.tool(name="deny_approval", description="Deny a specific pending ASK-class action, with a reason (logged either way, section 9.1).")
-    def deny_approval(tool: str, summary: str, reason: str, actor: str) -> dict[str, Any]:
-        repo.deny_approval(tool=tool, summary=summary, reason=reason, actor=actor)
-        return {"status": "denied", "tool": tool, "summary": summary}
+        @server.tool(name="deny_approval", description="Deny a specific pending ASK-class action, with a reason (logged either way, section 9.1).")
+        def deny_approval(tool: str, summary: str, reason: str, actor: str) -> dict[str, Any]:
+            repo.deny_approval(tool=tool, summary=summary, reason=reason, actor=actor)
+            return {"status": "denied", "tool": tool, "summary": summary}
 
     return server

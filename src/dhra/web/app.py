@@ -286,8 +286,12 @@ def build_app(
         # allowed because the templates use them; what this stops is a planted external script, a form posting elsewhere,
         # plugins, and a <base> that re-points every relative link.
         response.headers.setdefault("Content-Security-Policy", _CSP)
-        if SESSION_COOKIE in request.cookies and not request.url.path.startswith("/static/"):
-            # a shared computer or an intermediate cache must not keep someone's research
+        if not request.url.path.startswith("/static/") and (
+            SESSION_COOKIE in request.cookies
+            or request.url.path.startswith(("/login", "/password", "/signup", "/auth", "/account", "/admin"))
+        ):
+            # a shared computer or an intermediate cache must not keep someone's research,
+            # nor a password form or a reset link that carries a live token in its URL
             response.headers["Cache-Control"] = "no-store"
         return response
 

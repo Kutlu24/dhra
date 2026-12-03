@@ -98,9 +98,15 @@ def test_erasing_or_withholding_a_collapsed_member_removes_the_grounds(repo, tmp
     assert run(repo, [a, copy, b]).status == Status.CORROBORATED
     shared = export_corpus(repo.root, tmp_path / "out", shareable=True)
     assert "ZEBRAGROUNDS" not in (Path(shared) / "events.jsonl").read_text()
+    jid = repo.claim_judgements("x")[0]["judgement_id"]
+    repo.withdraw_independence(judgement_id=jid, reason="WITHDRAWNWHY the closed copy", actor="r")
+    shared = export_corpus(repo.root, tmp_path / "out2", shareable=True)
+    text = (Path(shared) / "events.jsonl").read_text()
+    assert "WITHDRAWNWHY" not in text and "ZEBRAGROUNDS" not in text
     erase_item(repo, item_id=copy.item_id, actor="r")
     assert repo.get_claim_assessment("x") is None
     assert "ZEBRAGROUNDS" not in (repo.root / "events.jsonl").read_text()
+    assert "WITHDRAWNWHY" not in (repo.root / "events.jsonl").read_text()
 
 
 def test_old_corroborations_are_flagged(repo):

@@ -116,7 +116,7 @@ def audit_narrative(event_log: EventLog, task: str | None = None) -> list[AuditE
         elif etype == "independence.asserted":
             text = f"Independence judged -- {e.get('actor')}: {e.get('grounds')}"
         elif etype == "independence.withdrawn":
-            text = f"Independence judgement withdrawn -- {e.get('actor')}: {e.get('reason')}"
+            text = f"Independence judgement withdrawn -- {e.get('actor')}: {e.get('withdrawal_reason')}"
         elif etype == "item.excluded":
             text = f"Source excluded -- {e.get('item_id')} ({e.get('reason')})"
         elif etype == "item.restored":

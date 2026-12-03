@@ -554,7 +554,7 @@ class DHRARepo:
         affected = sorted(c for c, e in self._latest_assessments(events).items()
                           if found[0] in (e.get("basis") or {}).get("judgements", []))
         inputs = {c: self.independence_inputs(c) for c in affected}
-        self.events.append("independence.withdrawn", judgement_id=found[0], reason=reason.strip(), actor=actor, task=task)
+        self.events.append("independence.withdrawn", judgement_id=found[0], withdrawal_reason=reason.strip(), actor=actor, task=task)
         for claim_id in affected:
             current = self.get_claim_assessment(claim_id)
             self.assess_claim_with_independence(

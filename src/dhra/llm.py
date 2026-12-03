@@ -50,6 +50,7 @@ class LLMConfig:
     # token budget on hidden reasoning and answering with nothing.
     extra: dict = field(default_factory=dict)
     profile: str = ""  # the selectable profile's id, recorded with every call
+    location: str = ""  # "institutional" or "external", as the operator declares it; never guessed
 
     @classmethod
     def from_env(cls) -> "LLMConfig":
@@ -83,6 +84,14 @@ class LLMProfile:
     config: LLMConfig
 
 
+def _location(value: object, where: str) -> str:
+    if value in (None, ""):
+        return ""
+    if value not in ("institutional", "external"):
+        raise ValueError(f"{where} must be \"institutional\" or \"external\"")
+    return str(value)
+
+
 def load_profiles(environ: dict[str, str] | None = None) -> list[LLMProfile]:
     """The classic DHRA_GLM_* settings (if complete) as profile `default`,
     followed by every entry of DHRA_LLM_MODELS, a JSON list such as
@@ -101,7 +110,8 @@ def load_profiles(environ: dict[str, str] | None = None) -> list[LLMProfile]:
     base_url, api_key = env.get("DHRA_GLM_BASE_URL"), env.get("DHRA_GLM_API_KEY")
     if base_url and api_key:
         model = env.get("DHRA_GLM_MODEL", "glm-4.6")
-        profiles.append(LLMProfile("default", model, LLMConfig(base_url.rstrip("/"), api_key, model, profile="default")))
+        profiles.append(LLMProfile("default", model, LLMConfig(base_url.rstrip("/"), api_key, model, profile="default",
+                                                               location=_location(env.get("DHRA_GLM_LOCATION"), "DHRA_GLM_LOCATION"))))
     raw = (env.get("DHRA_LLM_MODELS") or "").strip()
     if not raw:
         return profiles
@@ -134,7 +144,9 @@ def load_profiles(environ: dict[str, str] | None = None) -> list[LLMProfile]:
         if not isinstance(extra, dict) or _RESERVED_BODY_KEYS & set(extra):
             raise ValueError(f"DHRA_LLM_MODELS[{i}] ({pid}): extra must be an object without {sorted(_RESERVED_BODY_KEYS)}")
         seen.add(pid)
-        profiles.append(LLMProfile(pid, str(item.get("label") or model), LLMConfig(str(url).rstrip("/"), key, str(model), timeout, extra, profile=pid)))
+        location = _location(item.get("location"), f"DHRA_LLM_MODELS[{i}] ({pid}): location")
+        profiles.append(LLMProfile(pid, str(item.get("label") or model),
+                                   LLMConfig(str(url).rstrip("/"), key, str(model), timeout, extra, profile=pid, location=location)))
     return profiles
 
 
@@ -209,5 +221,6 @@ def log_and_complete(client: LLMClient, repo, *, purpose: str, messages: list[di
     parameters = {"temperature": 0.0, "max_tokens": 1024, **kwargs}  # complete()'s defaults, then what was asked
     if client.config.profile:
         parameters["profile"] = client.config.profile
+        parameters["location"] = client.config.location or "undeclared"
     repo.log_model_invocation(model=client.config.model, purpose=purpose, prompt_sha256=prompt_sha256, parameters=parameters, task=task)
     return client.complete(messages, **kwargs)

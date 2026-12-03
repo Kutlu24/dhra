@@ -9,7 +9,7 @@ from dhra.erasure import erase_item
 from dhra.export import export_corpus
 from dhra.literature_watch import OPENALEX
 from dhra.models import Locator
-from dhra.presentation import _gather_evidence, claim_marks
+from dhra.presentation import _gather_evidence, excerpt_marks
 from dhra.repo import DHRARepo
 from dhra.status import Status
 from dhra.trace import trace_decisions
@@ -137,7 +137,7 @@ def test_long_excerpts_keep_the_hit_and_its_claim(repo):
     repo.assess_claim(claim_id="cited", claim_text="c", supporting=[Locator(item, rep, hit, hit + 5)])
     repo.assess_claim(claim_id="elsewhere", claim_text="e", supporting=[Locator(item, rep, 0, 5)])
     passages = _gather_evidence(repo, "Tokat", max_passages=3, task=None)
-    assert "Tokat" in passages[0].text and claim_marks(repo, passages) == ["E5 supports cited"]
+    assert "Tokat" in passages[0].text and excerpt_marks(repo, passages) == ["E5 supports cited"]
 
 
 def test_registry_entry_and_built_in_entry_agree():

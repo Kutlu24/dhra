@@ -39,6 +39,7 @@ every citation before it goes on a syllabus.
 
 from __future__ import annotations
 
+from dhra.citations import claim_marks
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
 from dhra.llm import LLMClient, log_and_complete
@@ -179,6 +180,12 @@ def draft_reading_list(
         parts.append(web_search_note)
     parts.append("")
     parts.append(body)
+    if response.evidence:
+        shown = [p.locator for p in response.evidence[:max_passages]]
+        marks = claim_marks(repo, [(l.rep_id, l.start, l.end) for l in shown])
+        parts.append("")
+        parts.append("CLAIM STATUS OF THE CORPUS EXCERPTS (computed by DHRA, not by the model):")
+        parts.extend(f"- [{l.item_id}/{l.rep_id}:{l.start}-{l.end}] {m}" for l, m in zip(shown, marks))
     if web_results:
         parts.append("")
         parts.append("REAL WEB SEARCH RESULTS (as retrieved, for checking the summary above against):")

@@ -42,6 +42,14 @@
               <div class="badge">{{ t('chat.generated_badge') }}</div>
               <p>{{ turn.text }}</p>
             </div>
+            {% if turn.check %}
+            <div class="{{ 'warning' if turn.check.unknown or turn.check.uncited else 'muted' }}">
+              <p>{{ t('chat.check_note') }}</p>
+              {% if turn.check.unknown %}<p><strong>{{ t('chat.check_unknown') }}</strong> {% for u in turn.check.unknown %}<code>{{ u }}</code> {% endfor %}</p>{% endif %}
+              {% if turn.check.uncited %}<p><strong>{{ t('chat.check_uncited') }}</strong></p><ul>{% for u in turn.check.uncited %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+              {% if turn.check.cited %}<ul>{% for c in turn.check.cited %}<li><code>{{ c.locator }}</code>: {{ c.status }}</li>{% endfor %}</ul>{% endif %}
+            </div>
+            {% endif %}
           {% endif %}
         </div>
       </div>

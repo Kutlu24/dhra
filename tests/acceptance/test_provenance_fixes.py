@@ -72,7 +72,7 @@ def test_model_calls_are_published_without_secrets(repo):
     client = LLMClient(LLMConfig("https://x/v1", "SECRET-KEY", "m", profile="uni"), session=client.session)
     log_and_complete(client, repo, purpose="p", messages=[{"role": "user", "content": "hi"}])
     record = build_methods_statement(repo.events).to_dict()["model_invocations"][0]
-    assert record["parameters"] == {"profile": "uni", "temperature": 0.0, "max_tokens": 1024}
+    assert record["parameters"] == {"profile": "uni", "location": "undeclared", "temperature": 0.0, "max_tokens": 1024}
     assert len(record["prompt_sha256"]) == 64 and "SECRET-KEY" not in str(record)
 
 

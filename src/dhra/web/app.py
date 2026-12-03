@@ -176,6 +176,21 @@ _CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'
 _MAX_METADATA_CHARS = 500
 
 
+def _clean_check(raw: object) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+
+    def entries(key: str) -> list:
+        return raw[key] if isinstance(raw.get(key), list) else []
+
+    return {
+        "cited": [{"locator": c["locator"], "status": c["status"]} for c in entries("cited")
+                  if isinstance(c, dict) and isinstance(c.get("locator"), str) and isinstance(c.get("status"), str)],
+        "unknown": [u for u in entries("unknown") if isinstance(u, str)],
+        "uncited": [u for u in entries("uncited") if isinstance(u, str)],
+    }
+
+
 def _clean_history(raw: str) -> list[dict]:
     """The conversation travels through a hidden form field, so it is input
     like any other. Anything not shaped like a turn of this app is dropped."""
@@ -209,6 +224,7 @@ def _clean_history(raw: str) -> list[dict]:
         clean.append({
             "role": turn["role"], "text": text(turn.get("text")), "evidence": evidence,
             "absence_note": text(turn.get("absence_note")), "llm_error": text(turn.get("llm_error")),
+            "check": _clean_check(turn.get("check")),
         })
     return clean
 
@@ -887,7 +903,7 @@ def build_app(
         ]
         new_turns = [
             {"role": "user", "text": message},
-            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error},
+            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "check": result.check},
         ]
         updated_history = history + new_turns
         return templates.TemplateResponse(

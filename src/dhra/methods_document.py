@@ -34,9 +34,10 @@ def sections(m: MethodsStatement) -> list[tuple[str, list[str] | list[list[str]]
         uses.setdefault((call.model, call.purpose), []).append(call.ts)
     out.append(("Models used", [["Model", "Purpose", "Calls", "First", "Last"]] + [
         [model, purpose, str(len(ts)), min(ts)[:10], max(ts)[:10]] for (model, purpose), ts in sorted(uses.items())]))
-    out.append(("Model calls", [["Time", "Model", "Profile", "Parameters", "Prompt SHA-256"]] + [
+    out.append(("Model calls", [["Time", "Model", "Profile", "Runs", "Parameters", "Prompt SHA-256"]] + [
         [c.ts[:19], c.model, str(c.parameters.get("profile", "")),
-         ", ".join(f"{k}={v}" for k, v in sorted(c.parameters.items()) if k != "profile"), c.prompt_sha256]
+         str(c.parameters.get("location", "undeclared")),
+         ", ".join(f"{k}={v}" for k, v in sorted(c.parameters.items()) if k not in ("profile", "location")), c.prompt_sha256]
         for c in m.model_invocations]))
     out.append(("Limitations", list(m.limitations) or ["No warnings from the bias report."]))
     return out

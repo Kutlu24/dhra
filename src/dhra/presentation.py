@@ -20,6 +20,7 @@ import json
 import re
 from dataclasses import dataclass
 
+from dhra.citations import claim_marks
 from dhra.evidence import search as evidence_search
 from dhra.llm import LLMClient, LLMError, log_and_complete
 from dhra.models import Locator, Passage
@@ -200,21 +201,8 @@ def generate_outline(
     return outline, passages
 
 
-def claim_marks(repo: DHRARepo, passages: list[Excerpt]) -> list[str]:
-    """Per excerpt, the assessed claims whose evidence lies in it, with their
-    status. "not assessed" means exactly that: no claim cites the passage."""
-    projection = repo.projection()
-    stale = repo.claims_needing_reassessment()
-    marks = []
-    for p in passages:
-        start, end = p.start, p.start + len(p.text)
-        found = []
-        for claim_id, claim in sorted(projection.claims.items()):
-            for role, locators in (("supports", claim.supporting), ("contradicts", claim.contradicting), ("negates", claim.negating)):
-                if any(l.rep_id == p.locator.rep_id and l.start < end and start < l.end for l in locators):
-                    found.append(f"{claim.status.value} {role} {claim_id}" + (" (reassess)" if claim_id in stale else ""))
-        marks.append("; ".join(found) or "not assessed")
-    return marks
+def excerpt_marks(repo: DHRARepo, passages: list[Excerpt]) -> list[str]:
+    return claim_marks(repo, [(p.locator.rep_id, p.start, p.start + len(p.text)) for p in passages])
 
 
 def build_pptx(outline: dict, passages: list[Excerpt], *, lang: str, topic: str, corpus_version: str = "",
@@ -330,4 +318,4 @@ def make_presentation(
 ) -> bytes:
     outline, passages = generate_outline(repo, client, topic=topic, lang=lang, n_slides=n_slides, task=task)
     return build_pptx(outline, passages, lang=lang, topic=topic, corpus_version=repo.corpus_version().manifest_hash,
-                      marks=claim_marks(repo, passages))
+                      marks=excerpt_marks(repo, passages))

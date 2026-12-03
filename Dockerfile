@@ -24,8 +24,9 @@ RUN pip install --no-cache-dir --upgrade pip
 COPY --chown=user pyproject.toml ./
 COPY --chown=user src ./src
 COPY --chown=user scripts ./scripts
+COPY --chown=user deploy/constraints.txt ./constraints.txt
 
-RUN pip install --no-cache-dir --user -e .
+RUN pip install --no-cache-dir --user -c constraints.txt -e .
 
 # Bake the Whisper model (dhra.interpreter, mounted at /interpreter) into
 # the image at build time instead of letting faster-whisper download it on

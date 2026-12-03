@@ -11,6 +11,7 @@ import requests
 
 from dhra.discovery.model import Record, clean_doi
 from dhra.discovery.providers import PROVIDERS, Provider
+from dhra.discovery.review import review
 from dhra.discovery.search import Allowance, _allowance, _limiter, _ask
 from dhra.rate_limit import RateLimiter
 from dhra.repo import DHRARepo
@@ -66,3 +67,32 @@ def explore(repo: DHRARepo, doi: str, direction: str, *, session: requests.Sessi
     neighbours = [replace(r, retrieved_at=now) for r in ask(listing, "")]
     neighbours.sort(key=lambda r: -(r.year or 0))
     return Neighbours(work, direction, tuple(neighbours), truncated=len(neighbours) >= rows)
+
+
+MAX_WATCHED = 10
+
+
+def check_new_citations(repo: DHRARepo, **kw) -> tuple[int, str]:
+    """On demand (or from the operator's own cron), never in the background:
+    works newly citing the included publications go to the Updates page.
+    Returns (number of new ones, problem that stopped the run or "")."""
+    seen = {e["work_id"] for e in repo.events.read_all() if e["type"] == "literature_candidate.found"}
+    included = [e.record for e in review(repo)[1] if e.decision == "include" and e.record.doi]
+    found = 0
+    for record in included[:MAX_WATCHED]:
+        try:
+            result = explore(repo, record.doi, "citations", **kw)
+        except CitationError as exc:
+            if str(exc) == "unknown":
+                continue
+            return found, str(exc)
+        for r in result.records:
+            work_id = next((i for p, i in r.providers if p == "openalex"), "")
+            if not work_id or work_id in seen:
+                continue
+            seen.add(work_id)
+            repo.events.append("literature_candidate.found", work_id=work_id, watch_id=f"cites:{record.record_id}",
+                               title=r.title, authors=list(r.authors), publication_date=str(r.year) if r.year else None,
+                               doi=r.doi or None, link=r.url or None)
+            found += 1
+    return found, ""

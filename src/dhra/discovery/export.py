@@ -71,5 +71,10 @@ def to_csv(records: list[Record]) -> str:
     return out.getvalue()
 
 
-FORMATS = {"bib": (to_bibtex, "application/x-bibtex"), "ris": (to_ris, "application/x-research-info-systems"),
+def to_records(records: list[Record]) -> str:
+    """Everything DHRA holds, with provider identifiers and retrieval times."""
+    return json.dumps([r.to_dict() for r in records], ensure_ascii=False, indent=2)
+
+
+FORMATS = {"records.json": (to_records, "application/json"), "bib": (to_bibtex, "application/x-bibtex"), "ris": (to_ris, "application/x-research-info-systems"),
            "json": (to_csl, "application/vnd.citationstyles.csl+json"), "csv": (to_csv, "text/csv")}

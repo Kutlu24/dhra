@@ -12,10 +12,13 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from dhra.discovery import enabled_providers, review, search
-from dhra.discovery.citation_explorer import CitationError, explore
+from dhra.discovery.citation_explorer import CitationError, check_new_citations, explore
+from dhra.discovery.landscape import landscape
+from dhra.discovery.planner import PlannerError, propose_queries
 from dhra.discovery.export import FORMATS
 from dhra.discovery.model import TYPES, Record
 from dhra.discovery.saved import remove, save, saved
+from dhra.llm import LLMError
 from dhra.repo import DHRARepo
 from dhra.web.security import AttemptLimiter
 
@@ -33,6 +36,7 @@ class DiscoveryContext:
     require_room: Callable[..., None]
     actor: Callable[..., str]
     who: Callable[[Request], str]
+    llm: Callable[[Request], Any]
 
 
 def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
@@ -40,11 +44,11 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
     per_person = AttemptLimiter(30, 60 * 60)
 
     def page(request: Request, *, query: str = "", result: Any = None, filters: dict | None = None, error: str = "",
-             status: int = 200) -> Response:
+             status: int = 200, proposals: list | None = None) -> Response:
         repo = d.current_repo(request)
         kept = saved(repo)
         return d.templates.TemplateResponse(request, "discovery.html", d.ctx(
-            "discovery", request, query=query, result=result, filters=filters or {}, error=error, types=TYPES,
+            "discovery", request, proposals=proposals, query=query, result=result, filters=filters or {}, error=error, types=TYPES,
             providers=enabled_providers(), saved=kept, saved_ids={r.record_id for r in kept},
             links=[(name, url.format(quote_plus(query))) for name, url in _LINKS] if query else [],
             as_json=lambda r: json.dumps(r.to_dict(), ensure_ascii=False)), status_code=status)
@@ -107,12 +111,16 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return RedirectResponse("/review", status_code=303)
 
-    @app.get("/review", response_class=HTMLResponse)
-    def review_page(request: Request) -> Response:
-        criteria, entries = review.review(d.current_repo(request))
+    def review_view(request: Request, checked: dict | None = None) -> Response:
+        repo = d.current_repo(request)
+        criteria, entries = review.review(repo)
         return d.templates.TemplateResponse(request, "review.html", d.ctx(
             "review", request, criteria=criteria, entries=entries, decisions=review.DECISIONS, fields=review.FIELDS,
-            bases=review.BASES, citations_on=citations_on()))
+            bases=review.BASES, citations_on=citations_on(), landscape=landscape(repo), checked=checked))
+
+    @app.get("/review", response_class=HTMLResponse)
+    def review_page(request: Request) -> Response:
+        return review_view(request)
 
     @app.post("/review/criteria")
     def review_criteria(request: Request, text: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
@@ -129,6 +137,34 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
                     basis: str = Form(...), locator: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
         return change(request, lambda repo: review.add_note(repo, record_id, field=field, text=text, basis=basis,
                                                             locator=locator, actor=d.actor(request, actor)), text)
+
+    @app.post("/review/new-citations", response_class=HTMLResponse)
+    def review_new_citations(request: Request) -> Response:
+        if not citations_on():
+            raise HTTPException(status_code=409, detail="the OpenAlex provider is not switched on")
+        who = d.who(request)
+        if per_person.blocked(who):
+            raise HTTPException(status_code=429, detail="too many requests")
+        per_person.record(who)
+        repo = d.current_repo(request)
+        d.require_room(request, repo, new_text=20_000)
+        with d.writing(repo):
+            found, problem = check_new_citations(repo)
+        return review_view(request, checked={"found": found, "problem": problem})
+
+    @app.post("/discovery/plan", response_class=HTMLResponse)
+    def discovery_plan(request: Request, question: str = Form(...)) -> Response:
+        client = d.llm(request)
+        repo = d.current_repo(request)
+        d.require_room(request, repo, new_text=len(question[:500].encode()))
+        try:
+            with d.writing(repo):
+                proposals = propose_queries(repo, client, question[:500])
+        except PlannerError:
+            return page(request, query=question[:500], error="plan", status=502)
+        except LLMError:
+            return page(request, query=question[:500], error="plan", status=502)
+        return page(request, query=question[:500], proposals=proposals)
 
     @app.get("/review/matrix.csv")
     def review_matrix(request: Request) -> Response:
@@ -170,7 +206,7 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
             return citations_view(request, doi, direction, error=str(exc), status=400 if str(exc) == "input" else 200)
         return citations_view(request, doi, direction, result=result)
 
-    @app.get("/discovery/export.{fmt}")
+    @app.get("/discovery/export.{fmt:path}")
     def discovery_export(request: Request, fmt: str) -> Response:
         if fmt not in FORMATS:
             raise HTTPException(status_code=404, detail="unknown format")

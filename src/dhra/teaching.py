@@ -40,6 +40,7 @@ every citation before it goes on a syllabus.
 from __future__ import annotations
 
 from dhra.citations import claim_marks
+from dhra.discovery.review import review
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
 from dhra.llm import DATA_RULE, LLMClient, as_material, log_and_complete
@@ -186,6 +187,11 @@ def draft_reading_list(
         parts.append("")
         parts.append("CLAIM STATUS OF THE CORPUS EXCERPTS (computed by DHRA, not by the model):")
         parts.extend(f"- [{l.item_id}/{l.rep_id}:{l.start}-{l.end}] {m}" for l, m in zip(shown, marks))
+    included = [e.record for e in review(repo)[1] if e.decision == "include"]
+    if included:
+        parts.append("")
+        parts.append("PUBLICATIONS YOU INCLUDED IN YOUR LITERATURE REVIEW (catalogue records, not written by the model):")
+        parts.extend(f"- {'; '.join(r.authors)} ({r.year or 'n.d.'}). {r.title}. {r.doi or r.url}" for r in included[:50])
     if web_results:
         parts.append("")
         parts.append("REAL WEB SEARCH RESULTS (as retrieved, for checking the summary above against):")

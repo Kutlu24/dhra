@@ -10,6 +10,20 @@
   <button type="submit" class="secondary">{{ t('review.save') }}</button>
 </form>
 
+{% if citations_on %}<form method="post" action="/review/new-citations"><button type="submit" class="secondary">{{ t('review.new_citations') }}</button></form>{% endif %}
+{% if checked %}<div class="card"><p>{{ t('review.found') }} {{ checked.found }} &middot; <a href="/updates">{{ t('nav.updates') }}</a>{% if checked.problem %} &middot; {{ t('citations.error_' ~ checked.problem) }}{% endif %}</p></div>{% endif %}
+{% if landscape.total %}
+<details><summary>{{ t('review.landscape') }}</summary>
+  <p class="muted">{{ t('review.landscape_help') }}</p>
+  <div class="table-wrap"><table>
+    <tr><th>{{ t('review.dimension') }}</th><th>{{ t('review.counts') }}</th></tr>
+    {% for key, rows in (('languages', landscape.languages), ('decades', landscape.decades), ('types', landscape.types), ('decisions', landscape.decisions)) %}
+    <tr><td>{{ t('review.dim_' ~ key) }}</td><td>{% for name, n in rows %}{{ name }}: {{ n }}{{ '; ' if not loop.last }}{% endfor %}</td></tr>
+    {% endfor %}
+    <tr><td>{{ t('review.dim_searched') }}</td><td>{% for name, n, bad in landscape.searched %}{{ name }}: {{ n }} / {{ bad }}{{ '; ' if not loop.last }}{% endfor %}</td></tr>
+  </table></div>
+</details>
+{% endif %}
 {% for e in entries %}
 <div class="card">
   <p><strong>{{ e.record.title }}</strong></p>

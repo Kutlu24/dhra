@@ -20,6 +20,14 @@
   <button type="submit">{{ t('discovery.search') }}</button>
 </form>
 
+<details {{ 'open' if proposals }}><summary>{{ t('discovery.plan') }}</summary>
+  <p class="muted">{{ t('discovery.plan_help') }}</p>
+  <form method="post" action="/discovery/plan"><p><label>{{ t('discovery.question') }}<br><input type="text" name="question" value="{{ query }}" maxlength="500" required></label></p><button type="submit" class="secondary">{{ t('discovery.propose') }}</button></form>
+  {% for p in proposals or [] %}
+  <form method="post" action="/discovery/search"><input type="hidden" name="query" value="{{ p.query }}"><p><code>{{ p.query }}</code> <span class="muted">{{ p.kind }}: {{ p.why }}</span> <button type="submit" class="secondary">{{ t('discovery.search') }}</button></p></form>
+  {% endfor %}
+</details>
+
 {% if links %}<p>{{ t('discovery.elsewhere') }} {% for name, url in links %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name }}</a> {% endfor %}</p>{% endif %}
 
 {% if result %}
@@ -37,7 +45,7 @@
 {% endif %}
 
 <h2 id="saved">{{ t('discovery.saved') }} ({{ saved | length }})</h2>
-{% if saved %}<p>{{ t('discovery.export') }} <a href="/discovery/export.bib">BibTeX</a> <a href="/discovery/export.ris">RIS</a> <a href="/discovery/export.json">CSL-JSON</a> <a href="/discovery/export.csv">CSV</a></p>{% endif %}
+{% if saved %}<p>{{ t('discovery.export') }} <a href="/discovery/export.bib">BibTeX</a> <a href="/discovery/export.ris">RIS</a> <a href="/discovery/export.json">CSL-JSON</a> <a href="/discovery/export.csv">CSV</a> <a href="/discovery/export.records.json">JSON</a></p>{% endif %}
 {% for r in saved %}
 <div class="card">
   {{ entry(r) }}

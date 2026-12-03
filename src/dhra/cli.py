@@ -457,6 +457,18 @@ def cmd_discover(args: argparse.Namespace) -> None:
             print(f"{r.year or '----'}  {r.title}  {r.doi or r.url}")
 
 
+def cmd_citations_check(args: argparse.Namespace) -> None:
+    from dhra.discovery import enabled_providers
+    from dhra.discovery.citation_explorer import check_new_citations
+
+    if not any(p.id == "openalex" for p in enabled_providers()):
+        raise SystemExit("the openalex provider is not switched on (DHRA_DISCOVERY_PROVIDERS)")
+    found, problem = check_new_citations(_repo(args))
+    print(f"{found} new citing publication(s); see `dhra watch candidates`")
+    if problem:
+        raise SystemExit(f"stopped early: {problem}")
+
+
 def cmd_user_delete(args: argparse.Namespace) -> None:
     """Deletes an account and all its research data for good (a user's
     deletion request, handled by the operator)."""
@@ -652,6 +664,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("query")
     p.add_argument("--export", choices=["bib", "ris", "json", "csv"])
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("citations-check", help="look for new publications citing the included ones (for cron)")
+    p.set_defaults(func=cmd_citations_check)
 
     p = sub.add_parser("user-sign-out", help="end every session of an account")
     p.add_argument("username")

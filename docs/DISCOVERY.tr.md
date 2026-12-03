@@ -13,3 +13,10 @@
 - "Tam metin" notu ancak korpusundaki destekleyen pasajla kaydedilir; özet okuyup tam metin bulgusu yazılamaz.
 - Kanıt matrisi (CSV) ve Markdown raporu indirilebilir; rapor çalıştırılan sorguları da listeler.
 - "Atıflar" (`/citations`): bir DOI'nin atıf yaptıkları ve ona atıf yapanlar (OpenAlex açıksa). Atıf onay anlamına gelmez.
+
+## Sorgu önerisi, kapsam ve yeni atıflar
+
+- Literatür sayfasında dil modeli yalnız arama ifadesi önerir; hangisinin çalışacağını sen seçersin, sonuçlar hep kataloglardan gelir.
+- İnceleme sayfasında okuma listesinin dil, on yıl, tür ve karar dağılımı görünür.
+- "Yeni atıfları ara" (veya cron için `dhra citations-check`): dahil ettiğin yayınlara yeni atıf yapanlar "Yenilikler" sayfasına düşer.
+- Dahil edilen yayınlar okuma listesi taslağına katalog kaydı olarak eklenir.

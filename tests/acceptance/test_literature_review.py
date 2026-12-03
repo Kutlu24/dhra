@@ -77,3 +77,36 @@ def test_citation_exploration_follows_recorded_links(repo):
     assert sum(1 for e in repo.events.read_all() if e.get("tool") == "literature_search") == 2
     with pytest.raises(CitationError):
         explore(repo, "not a doi", "citations", session=session)
+
+
+def test_new_citations_reach_updates_once(repo):
+    from dhra.discovery.citation_explorer import check_new_citations
+    from dhra.literature_watch import list_candidates
+
+    review.screen(repo, repo.record.record_id, "include", actor="r")
+    kw = dict(session=Session(), allowance=Allowance(), limiter=RateLimiter())
+    assert check_new_citations(repo, **kw) == (1, "")
+    assert check_new_citations(repo, **kw) == (0, "")
+    assert [c.title for c in list_candidates(repo)] == ["W2"]
+    assert "Coverage of this reading list" in TestClient(build_app(repo)).get("/review").text
+
+
+def test_planner_proposes_and_never_adds_publications(repo):
+    from dhra.discovery.planner import PlannerError, propose_queries
+    from tests.acceptance.test_presentation import _client
+
+    client, _ = _client('Sure: [{"query": "Tokat Brücke", "kind": "translation", "why": "German"}, {"query": ""}, 5]')
+    assert [p["query"] for p in propose_queries(repo, client, "bridges at Tokat")] == ["Tokat Brücke"]
+    with pytest.raises(PlannerError):
+        propose_queries(repo, _client("no list")[0], "bridges")
+    assert len(review.review(repo)[1]) == 1
+
+
+def test_included_publications_reach_the_reading_list(repo):
+    from dhra.teaching import draft_reading_list
+    from tests.acceptance.test_presentation import _client
+
+    review.screen(repo, repo.record.record_id, "include", actor="r")
+    draft_reading_list(repo, _client("draft")[0], course_topic="bridges", actor="r")
+    draft = [e for e in repo.events.read_all() if e["type"] == "draft.created"][-1]
+    assert "On bridges" in str(draft)

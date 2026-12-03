@@ -109,3 +109,22 @@ def test_page_has_no_serious_axe_violations(live_server, page, path):
         f"{len(v['nodes'])} node(s), e.g. {v['nodes'][0]['html'][:200]}"
         for v in serious
     )
+
+
+def test_sidebar_groups_expand_and_keep_current_page_visible(live_server, page):
+    page.goto(f"{live_server}/evidence")
+    groups = page.locator("aside nav details.nav-section")
+    assert groups.count() == 5
+    assert groups.nth(0).get_attribute("open") is not None
+    assert groups.nth(1).get_attribute("open") is None
+    assert groups.nth(0).locator('a[aria-current="page"]').is_visible()
+    assert not groups.nth(1).locator('a[href="/sources"]').is_visible()
+
+    groups.nth(1).locator("summary").click()
+    assert groups.nth(1).locator('a[href="/sources"]').is_visible()
+    groups.nth(1).locator("summary").click()
+    assert not groups.nth(1).locator('a[href="/sources"]').is_visible()
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    groups.nth(1).locator("summary").click()
+    assert groups.nth(1).locator('a[href="/sources"]').is_visible()

@@ -16,10 +16,14 @@
   'interpreter': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
 } %}
 {% macro nav_section(title, items, active) %}
-<div class="nav-section">
-  <div class="nav-section-title">{{ title }}</div>
+{% set state = namespace(is_active=false) %}
+{% for item in items %}{% if item[3] == active %}{% set state.is_active = true %}{% endif %}{% endfor %}
+<details class="nav-section"{% if state.is_active %} open{% endif %}>
+  <summary class="nav-section-title">{{ title }}</summary>
+  <div class="nav-section-links">
   {% for href, icon, label, key in items %}
   <a href="{{ href }}" class="{{ 'active' if active == key }}"{% if active == key %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">{% if ICONS[key] is defined %}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ ICONS[key] | safe }}</svg>{% else %}{{ icon | safe }}{% endif %}</span> {{ label }}</a>
   {% endfor %}
-</div>
+  </div>
+</details>
 {% endmacro %}

@@ -89,11 +89,13 @@
     {# Genuinely external, separately-deployed service (its own domain, no
        code shared with DHRA) - unlike the interpreter above, kept as an
        outbound link rather than mounted in-process. #}
-    <div class="nav-section">
-      <div class="nav-section-title">{{ t('nav.section_ecosystem') }}</div>
+    <details class="nav-section"{% if active == 'compliance' %} open{% endif %}>
+      <summary class="nav-section-title">{{ t('nav.section_ecosystem') }}</summary>
+      <div class="nav-section-links">
       {% if compliance_here is defined and compliance_here %}<a href="/compliance" {% if active == 'compliance' %}class="active"{% endif %}><span class="icon">&#9878;</span> {{ t('compliance.nav') }}</a>{% endif %}
       <a href="https://dsg-compliance.onrender.com" target="_blank" rel="noopener"><span class="icon">&#9878;</span> {{ t('nav.compliance_assistant') }} <span class="icon" aria-hidden="true">&#8599;</span></a>
-    </div>
+      </div>
+    </details>
   </nav>
   <div class="nav-footer"><a href="/tutorial">{{ t('nav.help') }}</a></div>
   <div class="corpus-version">{{ t('footer.corpus') }} {{ corpus_version if corpus_version is defined else '' }}</div>

@@ -1249,6 +1249,7 @@ def build_app(
         contradicting: str = Form(""),
         negating: str = Form(""),
         run_independence: bool = Form(False),
+        removal_reason: str = Form(""),
     ) -> RedirectResponse:
         repo = _current_repo(request)
         supporting_locs = _parse_locators(repo, supporting)
@@ -1257,12 +1258,12 @@ def build_app(
 
         if len(claim_text) > MAX_CLAIM_CHARS:
             raise HTTPException(status_code=400, detail=f"A claim is limited to {MAX_CLAIM_CHARS} characters.")
-        _require_room(request, repo, new_text=len(claim_text.encode()))
+        _require_room(request, repo, new_text=len((claim_text + removal_reason).encode()))
         with _claim_errors():
             if run_independence and supporting_locs:
                 repo.assess_claim_with_independence(claim_id=claim_id, claim_text=claim_text, supporting=supporting_locs,
                                                     contradicting=contradicting_locs, negating=negating_locs,
-                                                    actor=_actor(request, actor))
+                                                    actor=_actor(request, actor), removal_reason=removal_reason)
             else:
                 repo.assess_claim(
                     claim_id=claim_id,
@@ -1271,6 +1272,7 @@ def build_app(
                     contradicting=contradicting_locs,
                     negating=negating_locs,
                     actor=_actor(request, actor),
+                    removal_reason=removal_reason,
                 )
         return RedirectResponse(f"/claims/{claim_id}", status_code=303)
 
@@ -1294,6 +1296,7 @@ def build_app(
             supporting = repo.independence_inputs(claim_id)
             if not set(item_ids) <= {l.item_id for l in supporting}:
                 raise ValueError("Choose among the sources supporting this claim.")
+            repo.check_judgement_can_count(claim_id)
             _require_room(request, repo, new_text=len(grounds.encode()))
             repo.assert_independence(item_ids=item_ids, grounds=grounds, actor=_actor(request, actor))
             repo.assess_claim_with_independence(claim_id=claim_id, claim_text=current.claim_text, supporting=supporting,

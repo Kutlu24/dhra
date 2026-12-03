@@ -5,4 +5,5 @@
 - Ortak kökenli görünen kaynaklarda temsilciyi sen seçersin; onaylamadan hiçbir kaynak dışlanmaz.
 - Gerekçeyi aynı sayfadan geri çekebilirsin; ona dayanan iddialar yeniden değerlendirilir.
 - "Yeniden değerlendir" işareti: arkasında geçerli gerekçe olmayan eski E2 iddiaları.
+- Daha önce girilmiş karşı kanıtı bırakırsan gerekçe yazman gerekir (form alanı ya da `--removal-reason`).
 - Terminal: `dhra claims assess ... --independence`, `claims independent`, `claims representative`, `claims withdraw-independence`, `claims show`.

@@ -110,6 +110,8 @@ def audit_narrative(event_log: EventLog, task: str | None = None) -> list[AuditE
                 text = f"Claim status changed -- {e.get('claim_text', claim_id)}: {prev} -> {new_status}"
             else:
                 text = f"Claim reassessed -- {e.get('claim_text', claim_id)} (status unchanged: {new_status})"
+            if e.get("removal_reason"):
+                text += f" -- counter-evidence removed: {e['removal_reason']}"
             last_status[claim_id] = new_status
         elif etype == "descent.proposed":
             text = f"Shared descent proposed -- claim {e.get('claim_id')}"

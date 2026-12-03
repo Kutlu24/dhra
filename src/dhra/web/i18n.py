@@ -197,6 +197,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "claim_new.contradicting_label": "Contradicting locators",
         "claim_new.negating_label": "Negating locators (source positively asserts non-occurrence)",
         "claim_new.independence_label": "Run the independence engine over the supporting locators first (contradicting passages are kept; E2 also needs your recorded grounds for independence)",
+        "claim_new.removal_label": "Reason, if you leave out contradicting or negating passages recorded for this claim before",
         "claim_new.submit": "Assess",
         # --- claim_detail.html -----------------------------------------------------------
         "claim_detail.hover_note": "(hover for meaning &mdash; never shown as a number)",
@@ -874,6 +875,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "claim_new.contradicting_label": "Widersprechende Fundstellen",
         "claim_new.negating_label": "Verneinende Fundstellen (Quelle bejaht ausdrücklich das Nicht-Eintreten)",
         "claim_new.independence_label": "Zuerst die Unabhängigkeitsprüfung über die stützenden Fundstellen laufen lassen (widersprechende Fundstellen bleiben erhalten; E2 braucht zusätzlich Ihre festgehaltene Begründung der Unabhängigkeit)",
+        "claim_new.removal_label": "Begründung, falls Sie früher zu dieser Behauptung erfasste widersprechende oder verneinende Fundstellen weglassen",
         "claim_new.submit": "Bewerten",
         # --- claim_detail.html -----------------------------------------------------------
         "claim_detail.hover_note": "(zum Ansehen der Bedeutung darüberfahren &mdash; nie als Zahl angezeigt)",
@@ -1570,6 +1572,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "claim_new.contradicting_label": "Repères contradictoires",
         "claim_new.negating_label": "Repères infirmatifs (la source affirme positivement la non-occurrence)",
         "claim_new.independence_label": "Exécuter d'abord le moteur d'indépendance sur les repères à l'appui (les passages contradictoires sont conservés ; E2 exige en plus vos motifs d'indépendance consignés)",
+        "claim_new.removal_label": "Motif, si vous omettez des passages contradictoires ou infirmants enregistrés auparavant pour cette affirmation",
         "claim_new.submit": "Évaluer",
         # --- claim_detail.html -----------------------------------------------------------
         "claim_detail.hover_note": "(survolez pour voir la signification &mdash; jamais affiché sous forme de nombre)",

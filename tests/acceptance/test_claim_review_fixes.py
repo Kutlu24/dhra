@@ -30,9 +30,9 @@ def add(repo, text, **kw):
     return Locator(item, rep, 0, len(text))
 
 
-def run(repo, supporting, contradicting=None, claim="x"):
+def run(repo, supporting, contradicting=None, claim="x", why=""):
     return repo.assess_claim_with_independence(claim_id=claim, claim_text="repaired", supporting=supporting,
-                                               contradicting=contradicting or [], actor="r")[0]
+                                               contradicting=contradicting or [], actor="r", removal_reason=why)[0]
 
 
 def judge(repo, *locs):
@@ -45,13 +45,17 @@ def test_a_judgement_cannot_make_evidence_disappear(repo, first_support):
     run(repo, [a, b], [c]) if first_support else run(repo, [c])
     judge(repo, a, b)
     with pytest.raises(ValueError, match="Monotonicity"):
-        run(repo, [a, b])
+        run(repo, [a, b], why="left out")
 
 
 def test_dropping_a_contradiction_first_does_not_launder_it(repo):
     a, b, c = add(repo, A), add(repo, B), add(repo, C)
     run(repo, [a, b], [c])
-    assert run(repo, [a, b]).status == Status.SINGLE_WITNESS
+    with pytest.raises(ValueError, match="reason"):
+        run(repo, [a, b])
+    assert run(repo, [a, b], why="the register concerns another bridge").status == Status.SINGLE_WITNESS
+    with pytest.raises(ValueError, match="Nothing was recorded"):
+        repo.check_judgement_can_count("x")
     judge(repo, a, b)
     with pytest.raises(ValueError, match="Monotonicity"):
         run(repo, [a, b])
@@ -73,7 +77,7 @@ def test_a_refused_run_leaves_nothing_behind(repo):
     repo.assess_claim(claim_id="x", claim_text="repaired", negating=[c])
     before = list(repo.events.read_all())
     with pytest.raises(ValueError, match="Monotonicity"):  # the negating passage is gone and the status would rise
-        run(repo, [a, copy])
+        run(repo, [a, copy], why="left out")
     assert list(repo.events.read_all()) == before
 
 

@@ -140,24 +140,28 @@ def cmd_claims_assess(args: argparse.Namespace) -> None:
     contradicting = [_parse_locator(s) for s in (args.contradicting or [])]
     negating = [_parse_locator(s) for s in (args.negating or [])]
 
-    if args.independence and supporting:
-        assessment, clusters, _verdicts = repo.assess_claim_with_independence(
-            claim_id=args.claim_id, claim_text=args.text, supporting=supporting,
-            contradicting=contradicting, negating=negating, actor=args.actor
-        )
-        if clusters:
-            print(f"{len(clusters)} descent cluster(s) found, each counted once (confirm with `claims representative`):")
-            for c in clusters:
-                print(f"  representative {c.representative}, {len(c.members)} members")
-    else:
-        assessment = repo.assess_claim(
-            claim_id=args.claim_id,
-            claim_text=args.text,
-            supporting=supporting,
-            contradicting=contradicting,
-            negating=negating,
-            actor=args.actor,
-        )
+    try:
+        if args.independence and supporting:
+            assessment, clusters, _verdicts = repo.assess_claim_with_independence(
+                claim_id=args.claim_id, claim_text=args.text, supporting=supporting,
+                contradicting=contradicting, negating=negating, actor=args.actor, removal_reason=args.removal_reason
+            )
+            if clusters:
+                print(f"{len(clusters)} descent cluster(s) found, each counted once (confirm with `claims representative`):")
+                for c in clusters:
+                    print(f"  representative {c.representative}, {len(c.members)} members")
+        else:
+            assessment = repo.assess_claim(
+                claim_id=args.claim_id,
+                claim_text=args.text,
+                supporting=supporting,
+                contradicting=contradicting,
+                negating=negating,
+                actor=args.actor,
+                removal_reason=args.removal_reason,
+            )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print(f"{assessment.status.value} -- {STATUS_MEANINGS[assessment.status]}")
     print(assessment.note)
 
@@ -171,6 +175,7 @@ def cmd_claims_independent(args: argparse.Namespace) -> None:
         supporting = repo.independence_inputs(args.claim_id)
         if not set(args.item) <= {l.item_id for l in supporting}:
             raise ValueError("--item must name sources supporting this claim")
+        repo.check_judgement_can_count(args.claim_id)
         repo.assert_independence(item_ids=args.item, grounds=args.grounds, actor=args.actor)
         assessment, _, _ = repo.assess_claim_with_independence(
             claim_id=args.claim_id, claim_text=current.claim_text, supporting=supporting,
@@ -473,6 +478,7 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("--contradicting", action="append", metavar="item_id,rep_id,start,end")
     cp.add_argument("--negating", action="append", metavar="item_id,rep_id,start,end")
     cp.add_argument("--independence", action="store_true", help="run the independence engine over --supporting first (required for E2)")
+    cp.add_argument("--removal-reason", default="", help="required when counter-evidence recorded before is left out")
     cp.set_defaults(func=cmd_claims_assess)
     cp = claims_sub.add_parser("independent", help="record why sources are independent, then reassess")
     cp.add_argument("claim_id")

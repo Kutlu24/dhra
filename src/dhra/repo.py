@@ -354,6 +354,7 @@ class DHRARepo:
         actor: str | None = None,
         basis: dict | None = None,
         before_write: Callable[[], None] | None = None,
+        removal_reason: str = "",
         task: str | None = None,
     ) -> ClaimAssessment:
         """Status is assigned per claim, never per document (rule 1), by
@@ -382,6 +383,13 @@ class DHRARepo:
             independence_undetermined=independence_undetermined,
         )
         check_monotonicity(previous, new, new_grounds=new_grounds and new.status == Status.CORROBORATED)
+        removal_reason = removal_reason.strip()
+        removed = previous is not None and not (
+            set(previous.contradicting) <= set(new.contradicting) and set(previous.negating) <= set(new.negating))
+        if removed and not removal_reason:
+            raise ValueError("This leaves out contradicting or negating passages recorded before. Give the reason for removing them.")
+        if len(removal_reason) > MAX_GROUNDS_CHARS:
+            raise ValueError(f"The reason is limited to {MAX_GROUNDS_CHARS} characters.")
         if before_write is not None:  # changes that only go with an assessment that is not refused
             before_write()
             new = replace(new, corpus_version=self.corpus_version().manifest_hash)
@@ -411,6 +419,7 @@ class DHRARepo:
             corpus_version=new.corpus_version,
             actor=actor,
             basis=basis,
+            removal_reason=removal_reason if removed else None,
             task=task,
         )
         return new
@@ -434,6 +443,7 @@ class DHRARepo:
         preferred: set[str] | None = None,
         actor: str = "independence_engine",
         before_write: Callable[[], None] | None = None,
+        removal_reason: str = "",
         task: str | None = None,
     ) -> tuple[ClaimAssessment, list[DescentCluster], list[PairVerdict]]:
         """Runs descent clustering over `supporting` before assessing the claim:
@@ -508,6 +518,7 @@ class DHRARepo:
             actor=actor,
             basis={"items": sorted(rests_on), "judgements": sorted(used)},
             before_write=before_write,
+            removal_reason=removal_reason,
             task=task,
         )
         if clusters:  # after the assessment, so that a refused run leaves nothing behind
@@ -541,6 +552,13 @@ class DHRARepo:
         self.events.append("independence.asserted", judgement_id=judgement_id, item_ids=ids, grounds=grounds.strip(),
                            actor=actor, task=task)
         return judgement_id
+
+    def check_judgement_can_count(self, claim_id: str) -> None:
+        """Refuses, before anything is recorded, a judgement meant for a claim
+        that it could not raise: one whose contradiction was removed."""
+        history = self.claim_history(claim_id)
+        if history and not (history[-1].contradicting or history[-1].negating) and any(h.contradicting or h.negating for h in history):
+            raise ValueError("This claim was contested before, so an independence judgement cannot raise it. Nothing was recorded.")
 
     def withdraw_independence(self, *, judgement_id: str, reason: str, actor: str, task: str | None = None) -> list[str]:
         """Takes a judgement back (nothing is deleted) and reassesses every

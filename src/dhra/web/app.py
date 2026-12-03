@@ -83,7 +83,10 @@ from dhra.literature_watch import (
 from dhra.model_registry import GatewayTranscriber, ModelGatewayError, load_registry, registry_path_from_env, require_gateway, usable
 from dhra.presentation import LANGUAGES as PRESENTATION_LANGUAGES, PresentationError, make_presentation
 from dhra.importers import ingest_xml
-from dhra.llm import LLMClient, LLMError, LLMProfile, load_profiles
+from dhra.connections import ConnectionStore, local_secret, master_key
+from dhra.institution import institutional
+from dhra.semantic import EmbedConfig
+from dhra.llm import LLMClient, LLMConfig, LLMError, LLMProfile, load_profiles
 from dhra.models import ExclusionReason, Locator
 from dhra.peer_review import review_paper
 from dhra.provenance import claim_provenance
@@ -382,7 +385,20 @@ def build_app(
     # constant for the corresponding frontend-side fix (it derives its API/
     # WebSocket paths from location.pathname so they resolve correctly
     # whether this ends up mounted here or served standalone).
+    from dhra.interpreter import gpustack
     from dhra.interpreter.api.app import app as interpreter_app
+    from dhra.interpreter.config import settings as interpreter_settings
+
+    @app.middleware("http")
+    async def institutional_gateway(request: Request, call_next: Any) -> Response:
+        url = interpreter_settings.gpustack_base_url or ""
+        if not (url and request.url.path.startswith("/interpreter") and institutional(url)):
+            return await call_next(request)
+        token = gpustack.permitted.set(_may_use_model(_current_user(request), "interpreter", url))
+        try:
+            return await call_next(request)
+        finally:
+            gpustack.permitted.reset(token)
 
     app.mount("/interpreter", interpreter_app)
 
@@ -400,6 +416,8 @@ def build_app(
     _project_repos: dict[str, DHRARepo] = {}
     projects = None if accounts_dir is None else ProjectStore(accounts_dir)
     ocr_jobs = JobManager()
+    master = master_key(accounts_dir if accounts_dir is not None else repo.root)  # a broken setting stops the start
+    single_user = account_store is None and not os.environ.get("RENDER")
     load_ocr_profiles()  # a typo in the operator's configuration stops the start, not the first upload
 
     _login_limiter_user = AttemptLimiter(5, 15 * 60)    # failures per username
@@ -809,7 +827,37 @@ def build_app(
 
     def _allowed_profiles(request: Request) -> list[LLMProfile]:
         account = _current_user(request)
-        return [p for p in _llm_profiles() if may_use(p.id, account, sign_in_providers or {})]
+        server = [p for p in _llm_profiles() if _may_use_model(account, p.id, p.config.base_url, p.config.location)]
+        return server + _own_profiles(request)
+
+    def _may_use_model(account: Account | None, model_id: str, base_url: str, location: str = "") -> bool:
+        return may_use(model_id, account, sign_in_providers or {}, base_url=base_url, location=location, single_user=single_user)
+
+    def _connection_store(request: Request) -> ConnectionStore | None:
+        """None where keys must not be kept: on a server with accounts, for
+        visitors who are not signed in and as long as no master key is set up."""
+        if account_store is not None:
+            account = _current_user(request)
+            if account is None or master is None:
+                return None
+            return ConnectionStore(_repo_of(account).root, master, (session_secret or "", os.environ.get("DHRA_SESSION_SECRET_PREVIOUS", "")))
+        try:
+            local = master or session_secret or local_secret(repo.root)
+        except OCRError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        return ConnectionStore(repo.root, local, (session_secret or "",))
+
+    def _own_profiles(request: Request) -> list[LLMProfile]:
+        if (account_store is not None and (_current_user(request) is None or master is None)):
+            return []
+        try:
+            store = _connection_store(request)
+            connections = store.list() if store is not None else []
+        except (HTTPException, ValueError, OSError, KeyError):
+            return []
+        # the listing needs no key: it is read only when the model is actually asked
+        return [LLMProfile(f"own:{c.id}", f"{c.label} ({c.model}, own key)",
+                           LLMConfig(c.base_url, "", c.model, profile=f"own:{c.id}", location="external")) for c in connections]
 
     def _selected_profile(request: Request) -> LLMProfile | None:
         """The cookie only carries an id, matched against what this person may
@@ -820,7 +868,8 @@ def build_app(
         profiles = _allowed_profiles(request)
         wanted = request.cookies.get(LLM_COOKIE)
         if not wanted:
-            return profiles[0] if profiles else None
+            # a personal key is never spent unless its owner picked it
+            return next((p for p in profiles if not p.id.startswith("own:")), None)
         return next((p for p in profiles if p.id == wanted), None)
 
     def _choice_unavailable(request: Request) -> bool:
@@ -830,6 +879,11 @@ def build_app(
         profile = _selected_profile(request)
         if profile is None:
             return None
+        if profile.id.startswith("own:"):  # the person's own account pays; the server's budget is not touched
+            try:
+                return _connection_store(request).llm_client(profile.id[4:], profile.id)  # type: ignore[union-attr]
+            except OCRError:
+                return None
         if usage is None:
             return LLMClient(profile.config)
 
@@ -1611,12 +1665,13 @@ def build_app(
             headers={"Content-Disposition": f'attachment; filename="dhra-presentation-{pres_lang}.pptx"'},
         )
 
-    register_ocr_routes(app, OCRContext(may_use=lambda request, model_id: may_use(model_id, _current_user(request), sign_in_providers or {}), 
+    register_ocr_routes(app, OCRContext(may_use=lambda request, p: _may_use_model(_current_user(request), p.id, p.base_url),
+        store_for=_connection_store,
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
         personal_repo=lambda r: _repo_of(u) if (u := _current_user(r)) else repo, may_write=_may_write,
         usage=usage, writing=_writing, refusal_text=_refusal_text, actor=_actor, jobs=ocr_jobs,
         account_store=account_store,
-        secret=session_secret,
+        secret=master if account_store is not None else master or "local",
     ))
     register_team_routes(app, TeamContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
@@ -1629,9 +1684,15 @@ def build_app(
         templates=templates, ctx=_ctx, personal_repo=lambda r: _repo_of(u) if (u := _current_user(r)) else repo, who=_who,
         usage=usage, refusal_text=_refusal_text, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
     ))
+    def _embedding_config(request: Request) -> EmbedConfig | None:
+        config = EmbedConfig.from_env()
+        if config is None or not _may_use_model(_current_user(request), "embedding", config.base_url):
+            return None
+        return config
+
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,
-        account_store=account_store, usage=usage, writing=_writing, refusal_text=_refusal_text,
+        account_store=account_store, usage=usage, writing=_writing, refusal_text=_refusal_text, embedding=_embedding_config,
     ))
     register_work_routes(app, WorkContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

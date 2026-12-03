@@ -469,6 +469,12 @@ def cmd_citations_check(args: argparse.Namespace) -> None:
         raise SystemExit(f"stopped early: {problem}")
 
 
+def cmd_user_academic(args: argparse.Namespace) -> None:
+    store, account = _operator_account(args)
+    store.set_academic(account.user_id, not args.revoke)
+    print(f"{account.username}: institutional models {'withdrawn' if args.revoke else 'allowed'}")
+
+
 def cmd_user_delete(args: argparse.Namespace) -> None:
     """Deletes an account and all its research data for good (a user's
     deletion request, handled by the operator)."""
@@ -667,6 +673,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("citations-check", help="look for new publications citing the included ones (for cron)")
     p.set_defaults(func=cmd_citations_check)
+
+    p = sub.add_parser("user-academic", help="allow an academic account to use the institution's models")
+    p.add_argument("username")
+    p.add_argument("--revoke", action="store_true")
+    p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
+    p.set_defaults(func=cmd_user_academic)
 
     p = sub.add_parser("user-sign-out", help="end every session of an account")
     p.add_argument("username")

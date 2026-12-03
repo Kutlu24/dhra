@@ -31,6 +31,7 @@ class ImportContext:
     usage: Any
     writing: Callable[[DHRARepo], Any]
     refusal_text: Callable[..., str]
+    embedding: Callable[[Request], EmbedConfig | None] = None  # type: ignore[assignment]
 
 
 def is_admin(account: Any, environ: dict[str, str] | None = None) -> bool:
@@ -42,6 +43,8 @@ def is_admin(account: Any, environ: dict[str, str] | None = None) -> bool:
 
 
 def register_import_routes(app: FastAPI, c: ImportContext) -> None:
+    _embedding_for = c.embedding or (lambda request: EmbedConfig.from_env())
+
     def page(request: Request, active: str, template: str, status: int = 200, **extra: Any) -> HTMLResponse:
         return c.templates.TemplateResponse(request, template, c.ctx(active, request, **extra), status_code=status)
 
@@ -49,7 +52,7 @@ def register_import_routes(app: FastAPI, c: ImportContext) -> None:
 
     def meaning(request: Request, q: str = "", status: int = 200, error: str = "", result: Any = None) -> HTMLResponse:
         return page(request, "evidence", "meaning.html", status, q=q, error=error, result=result,
-                    configured=EmbedConfig.from_env() is not None)
+                    configured=_embedding_for(request) is not None)
 
     @app.get("/meaning", response_class=HTMLResponse)
     def meaning_form(request: Request) -> HTMLResponse:
@@ -57,7 +60,7 @@ def register_import_routes(app: FastAPI, c: ImportContext) -> None:
 
     @app.post("/meaning", response_class=HTMLResponse)
     def meaning_search(request: Request, q: str = Form("")) -> HTMLResponse:
-        config = EmbedConfig.from_env()
+        config = _embedding_for(request)
         if config is None:
             raise HTTPException(status_code=404, detail="Search by meaning is not set up on this server.")
         q = q.strip()[:500]

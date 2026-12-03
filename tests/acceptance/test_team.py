@@ -71,7 +71,8 @@ def test_a_project_is_shared_by_its_members_only(tmp_path):
     assert not found(anna)  # the project's sources are not in her own corpus
 
 
-def test_own_keys_are_not_shared_with_a_project(tmp_path):
+def test_own_keys_are_not_shared_with_a_project(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_CONNECTIONS_KEY", "k" * 40)
     app = app_at(tmp_path)
     anna = user(app, "anna")
     switch(anna, new_project(anna))

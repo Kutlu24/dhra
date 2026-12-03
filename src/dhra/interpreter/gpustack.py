@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import TypeVar
 
 # openai.Timeout, not `import httpx`: which HTTP library the openai package
@@ -26,8 +27,13 @@ _T = TypeVar("_T")
 _unreachable_until = 0.0
 
 
+# Set per request by the site that mounts the interpreter: False for people who
+# may not use the institution's hardware. The gateway then does not exist for them.
+permitted: ContextVar[bool] = ContextVar("gpustack_permitted", default=True)
+
+
 def configured() -> bool:
-    return bool(settings.gpustack_base_url and settings.gpustack_api_key)
+    return permitted.get() and bool(settings.gpustack_base_url and settings.gpustack_api_key)
 
 
 def available() -> bool:

@@ -51,11 +51,11 @@
   <div class="lang-switch">
     {% for code in languages %}<a href="{{ lang_urls[code] if lang_urls is defined else '/lang/' ~ code }}" class="{{ 'active' if code == lang }}">{{ language_labels[code] }}</a>{% endfor %}
   </div>
-  {% if llm_profiles | length > 1 or llm_unavailable %}
+  {% if llm_profiles | length > 1 or llm_unavailable or (llm_profiles and not llm_selected) %}
   <form method="post" action="/llm/select" class="llm-switch">
     <label for="llm-select" class="visually-hidden">{{ t('models.llm_label') }}</label>
     <select id="llm-select" name="profile" onchange="this.form.submit()">
-      {% if llm_unavailable %}<option value="" disabled selected>{{ t('models.llm_gone') }}</option>{% endif %}
+      {% if llm_unavailable %}<option value="" disabled selected>{{ t('models.llm_gone') }}</option>{% elif not llm_selected %}<option value="" disabled selected>{{ t('models.llm_choose') }}</option>{% endif %}
       {% for pid, plabel in llm_profiles %}<option value="{{ pid }}" {{ 'selected' if pid == llm_selected }}>{{ plabel }}</option>{% endfor %}
     </select>
     <noscript><button type="submit" class="secondary">OK</button></noscript>

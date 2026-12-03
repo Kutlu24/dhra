@@ -31,7 +31,7 @@ from dhra.ulid import new_ulid
 
 _ACCOUNT_EVENT_TYPES = frozenset(
     {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased", "account.session_ended",
-     "account.sessions_revoked"}
+     "account.sessions_revoked", "account.academic_set"}
 )
 _PBKDF2_ITERATIONS = 600_000
 _MAX_USERNAME, _MAX_PASSWORD, _MAX_EMAIL = 64, 1024, 254
@@ -67,6 +67,7 @@ class Account:
     email: str | None = None  # only ever an address whose ownership was proven
     identities: frozenset[tuple[str, str]] = frozenset()  # (provider, that provider's user id)
     sessions_valid_from: float = 0.0  # sessions issued before this are no longer valid
+    academic: bool = False  # admitted by the operator to the institution's models
 
 
 def hash_password(password: str) -> str:
@@ -122,6 +123,14 @@ class AccountStore:
                 raise AccountsError("No such account.")
             self.events.append("account.sessions_revoked", user_id=user_id)
 
+    def set_academic(self, user_id: str, granted: bool) -> None:
+        """For the operator only: admits an academic account that is not
+        recognised through the institution's sign-in, or withdraws that."""
+        with self._write_lock:
+            if self.get_by_id(user_id) is None:
+                raise AccountsError("No such account.")
+            self.events.append("account.academic_set", user_id=user_id, granted=bool(granted))
+
     def operator_unlink(self, user_id: str, provider: str) -> None:
         """For the operator only: removes a sign-in connection, including a
         membership-checking one that the holder can not remove."""
@@ -172,6 +181,8 @@ class AccountStore:
                     )
                 elif kind == "account.identity_linked":
                     by_id[user_id] = replace(account, identities=account.identities | {(event["provider"], event["subject"])})
+                elif kind == "account.academic_set":
+                    by_id[user_id] = replace(account, academic=bool(event["granted"]))
                 elif kind == "account.sessions_revoked":
                     by_id[user_id] = replace(account, sessions_valid_from=datetime.fromisoformat(event["ts"]).timestamp())
                 elif kind == "account.identity_unlinked":

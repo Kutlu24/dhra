@@ -53,7 +53,7 @@ def as_material(text: str) -> str:
 @dataclass(frozen=True)
 class LLMConfig:
     base_url: str
-    api_key: str
+    api_key: str = field(repr=False)
     model: str
     timeout: float = 60.0
     # Extra request-body fields for this backend, e.g. {"reasoning_effort": "none"}

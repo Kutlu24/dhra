@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from dhra.connections import ConnectionStore, local_secret
+from dhra.connections import ConnectionStore
 from dhra.ocr import (
     DEFAULT_ANTHROPIC_MODEL,
     MAX_PAGES,
@@ -43,6 +43,7 @@ class OCRContext:
     jobs: JobManager
     account_store: Any
     secret: str | None
+    store_for: Callable[[Request], Any] = None  # type: ignore[assignment]
 
 
 def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
@@ -51,25 +52,14 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
             return "local"
         return o.who(request)[0]
 
-    def store_for(request: Request) -> ConnectionStore | None:
-        """None where keys must not be kept: for visitors of a multi-user
-        installation who are not signed in (they share one store, so a key saved
-        there would be anybody's), and on such an installation without a
-        configured secret."""
-        if o.account_store is not None and (o.current_user(request) is None or not o.secret):
-            return None
-        repo = o.personal_repo(request)
-        try:
-            return ConnectionStore(repo.root, o.secret or local_secret(repo.root))
-        except OCRError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+    store_for = o.store_for
 
     def need_store(request: Request) -> ConnectionStore:
         store = store_for(request)
         if store is None:
             detail = "Sign in to use your own API key."
             if o.account_store is not None and not o.secret:
-                detail = "Own API keys are switched off: the operator has to set DHRA_SESSION_SECRET."
+                detail = "Own API keys are switched off: the operator has to set DHRA_CONNECTIONS_KEY_FILE."
             raise HTTPException(status_code=403, detail=detail)
         return store
 
@@ -95,7 +85,7 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
                 error, status = error or str(exc), 400 if status == 200 else status
         store = store_for(request)
         return page(request, "ocr.html", status, item=item, pages=pages, max_pages=MAX_PAGES, error=error,
-                    tesseract=tesseract_languages(), profiles=[p for p in load_ocr_profiles() if o.may_use(request, p.id)],
+                    tesseract=tesseract_languages(), profiles=[p for p in load_ocr_profiles() if o.may_use(request, p)],
                     connections=store.list() if store else [], may_connect=store is not None)
 
     @app.get("/ocr/{item_id}", response_class=HTMLResponse)
@@ -122,7 +112,7 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
             if kind == "tesseract":
                 chosen = TesseractEngine(languages.strip())
             elif kind == "server":
-                profile = next((p for p in load_ocr_profiles() if p.id == ref and o.may_use(request, p.id)), None)
+                profile = next((p for p in load_ocr_profiles() if p.id == ref and o.may_use(request, p)), None)
                 if profile is None:
                     raise OCRError("Unknown model.")
                 chosen = profile.engine()

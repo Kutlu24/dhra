@@ -113,6 +113,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "models.htr_label": "Transcription model (images)",
         "models.default_engine": "Default engine (Tesseract)",
         "models.llm_label": "Language model",
+        "models.llm_gone": "The model you chose is not available to you. Choose another one; nothing was sent.",
         "models.default_llm": "Default model",
         "models.gateway_note": "Models come from the shared lab registry. Registry models run through the model gateway, which is not configured yet.",
         # --- locator.html ------------------------------------------------------------
@@ -791,6 +792,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "models.htr_label": "Transkriptionsmodell (Bilder)",
         "models.default_engine": "Standard-Engine (Tesseract)",
         "models.llm_label": "Sprachmodell",
+        "models.llm_gone": "Das gewählte Modell steht Ihnen nicht zur Verfügung. Wählen Sie ein anderes; nichts wurde gesendet.",
         "models.default_llm": "Standardmodell",
         "models.gateway_note": "Die Modelle stammen aus dem gemeinsamen Labor-Register. Registermodelle laufen über das Modell-Gateway, das noch nicht eingerichtet ist.",
         # --- locator.html ------------------------------------------------------------
@@ -1488,6 +1490,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "models.htr_label": "Modèle de transcription (images)",
         "models.default_engine": "Moteur par défaut (Tesseract)",
         "models.llm_label": "Modèle de langage",
+        "models.llm_gone": "Le modèle choisi n'est pas disponible pour vous. Choisissez-en un autre ; rien n'a été envoyé.",
         "models.default_llm": "Modèle par défaut",
         "models.gateway_note": "Les modèles proviennent du registre partagé du laboratoire. Ils s'exécutent via la passerelle de modèles, pas encore configurée.",
         # --- locator.html ------------------------------------------------------------

@@ -18,11 +18,16 @@ guessing"); see OPEN_QUESTIONS.md.
 from __future__ import annotations
 
 import io
+import os
 import subprocess
+import tempfile
+import time
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Iterator, Protocol
 
 from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity declarations and external references
 
@@ -39,6 +44,45 @@ class TranscriptionResult:
 
 class Transcriber(Protocol):
     def transcribe(self, data: bytes) -> TranscriptionResult: ...
+
+
+# no single document may yield more text than this, whatever the user's quota
+MAX_EXTRACTED_BYTES = 20 * 1024 * 1024
+
+_budget: ContextVar[Callable[[int], None] | None] = ContextVar("dhra_text_budget", default=None)
+
+
+class ExtractionTooLarge(ValueError):
+    """A document expands to more text than one source may hold."""
+
+
+@contextmanager
+def text_budget(check: Callable[[int], None]) -> Iterator[None]:
+    """`check(bytes)` sees the size of any text extracted inside this block
+    before it is stored, and raises to refuse it."""
+    token = _budget.set(check)
+    try:
+        yield
+    finally:
+        _budget.reset(token)
+
+
+def check_extracted(text: str) -> None:
+    size = len(text.encode("utf-8"))
+    if size > MAX_EXTRACTED_BYTES:
+        raise ExtractionTooLarge("this file holds too much text")
+    check = _budget.get()
+    if check is not None:
+        check(size)
+
+
+# what a parser of untrusted files gets to see: never the application's keys and secrets
+_PARSER_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP", "TESSDATA_PREFIX",
+               "OMP_THREAD_LIMIT", "SYSTEMROOT", "WINDIR", "USERPROFILE", "LD_LIBRARY_PATH")
+
+
+def parser_env() -> dict[str, str]:
+    return {k: os.environ[k] for k in _PARSER_ENV if k in os.environ}
 
 
 _IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+",
@@ -72,6 +116,32 @@ def require_image(data: bytes) -> None:
                     raise too_large
     except unreadable as exc:
         raise refused from exc
+
+
+def _extract(command: list[str], out: Path) -> str:
+    """Runs a text extractor that writes to `out`, stopping it as soon as the
+    output passes the cap or the time limit."""
+    proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=parser_env())
+    deadline = time.monotonic() + PROGRAM_TIMEOUT
+    try:
+        while True:
+            try:
+                code = proc.wait(timeout=0.05)
+            except subprocess.TimeoutExpired:
+                code = None
+            if out.exists() and out.stat().st_size > MAX_EXTRACTED_BYTES:
+                raise ExtractionTooLarge("this file holds too much text")
+            if code is not None:
+                break
+            if time.monotonic() > deadline:  # a crafted file must not occupy a worker for ever
+                raise subprocess.TimeoutExpired(command, PROGRAM_TIMEOUT)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    if code:
+        raise subprocess.CalledProcessError(code, command)
+    return out.read_text(encoding="utf-8", errors="replace")
 
 
 class ManualTranscriber:
@@ -110,25 +180,18 @@ class PdfToTextTranscriber:
         return first_line.strip() or "unknown"
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
-        import tempfile
-
-        with tempfile.NamedTemporaryFile(suffix=".pdf") as src:
-            src.write(data)
-            src.flush()
-            proc = subprocess.run(
-                [self.binary, "-layout", src.name, "-"],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=PROGRAM_TIMEOUT,  # a crafted file must not occupy a worker for ever
-            )
+        with tempfile.TemporaryDirectory() as work:
+            src, out = Path(work) / "in.pdf", Path(work) / "out.txt"
+            src.write_bytes(data)
+            extracted = _extract([self.binary, "-layout", str(src), str(out)], out).rstrip()
+        check_extracted(extracted)
         # pdftotext appends a form-feed (page separator) after the last
         # page too, which renders as a stray control-picture glyph in a
         # browser -- an artifact of its page-delimiting convention, never
         # real source content, so stripped here rather than left for
         # every caller to rediscover.
         return TranscriptionResult(
-            text=proc.stdout.rstrip(),
+            text=extracted,
             producer="pdftotext",
             producer_version=self._version,
         )
@@ -158,8 +221,6 @@ class TesseractTranscriber:
         return first_line.strip() or "unknown"
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
-        import tempfile
-
         require_image(data)
         with tempfile.NamedTemporaryFile(suffix=".png") as src:
             src.write(data)
@@ -172,6 +233,7 @@ class TesseractTranscriber:
                     text=True,
                     check=True,
                     timeout=PROGRAM_TIMEOUT,
+                    env=parser_env(),
                 )
                 text = Path(out_base + ".txt").read_text(encoding="utf-8").strip()
                 tsv_text = Path(out_base + ".tsv").read_text(encoding="utf-8")
@@ -233,6 +295,7 @@ class TeiTranscriber:
             if tag == "text":
                 texts.append("".join(elem.itertext()))
         text = "\n".join(texts) if texts else "".join(root.itertext())
+        check_extracted(text.strip())
         return TranscriptionResult(
             text=text.strip(),
             producer="tei_extract",

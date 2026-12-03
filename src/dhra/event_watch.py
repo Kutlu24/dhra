@@ -355,6 +355,14 @@ def _ics_item(fields: dict[str, str]) -> dict | None:
     }
 
 
+# addresses that count as "global" but are translated to an IPv4 address on the way, private ones included
+_TRANSLATION_PREFIXES = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+
+
+def is_public_address(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return ip.is_global and not ip.is_multicast and not any(ip in net for net in _TRANSLATION_PREFIXES)
+
+
 def _public_ip(host: str, port: int) -> str:
     """Resolves once and returns an address that passed the public-address
     policy; the caller connects to *this* address (no second lookup an
@@ -365,7 +373,7 @@ def _public_ip(host: str, port: int) -> str:
         raise EventWatchError(f"cannot resolve {host!r}: {exc}") from exc
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global:
+        if not is_public_address(ip):
             raise EventWatchError(f"feed host {host!r} resolves to a non-public address")
     return infos[0][4][0]
 

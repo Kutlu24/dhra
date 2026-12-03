@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from dhra.llm import LLMClient, LLMConfig, LLMError
 from dhra.repo import DHRARepo
+from dhra import transcribe
 from dhra.transcribe import PdfToTextTranscriber
 from dhra.web.app import build_app
 
@@ -87,16 +88,14 @@ def test_source_details_have_a_length_limit(tmp_path):
     assert c.post("/ingest", data={"source_id": "s" * 501, "text": "t"}).status_code == 400
 
 
-def test_pdf_reading_is_stopped_after_a_while(monkeypatch):
-    seen = {}
-
-    def run(cmd, **kwargs):
-        seen.update(kwargs)
-        return subprocess.CompletedProcess(cmd, 0, "text", "")
-
-    monkeypatch.setattr(subprocess, "run", run)
-    PdfToTextTranscriber().transcribe(b"%PDF")
-    assert seen["timeout"] == 120
+def test_pdf_reading_is_stopped_after_a_while(tmp_path, monkeypatch):
+    assert transcribe.PROGRAM_TIMEOUT == 120
+    hanging = tmp_path / "pdftotext"
+    hanging.write_text('#!/bin/sh\n[ "$1" = -v ] && exit 0\nexec sleep 30\n')
+    hanging.chmod(0o755)
+    monkeypatch.setattr(transcribe, "PROGRAM_TIMEOUT", 0.5)
+    with pytest.raises(subprocess.TimeoutExpired):
+        PdfToTextTranscriber(str(hanging)).transcribe(b"%PDF")
 
 
 @pytest.mark.parametrize("line", ["a,b,x,y", "a,b,0,1", "too,few"])

@@ -24,7 +24,7 @@ import os
 import threading
 import time
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.cookies import SimpleCookie
 from typing import Any, Callable
 from urllib.parse import urlsplit
@@ -54,6 +54,16 @@ class SecurityConfig:
     trust_proxy: bool = False
     proxy_hops: int = 1  # trusted proxies in front; X-Forwarded-For is read this many entries from the right
     cookie_secure: bool | None = None  # None = decide per request
+    allowed_hosts: frozenset[str] = frozenset()  # empty = any; set for a server that only answers on this computer
+
+    def local_only(self) -> "SecurityConfig":
+        """Without login, a web page could point its own name at 127.0.0.1
+        (DNS rebinding) and then read and write as if it were this app. So
+        only the local names, and those of DHRA_ALLOWED_ORIGINS, are served."""
+        if self.require_auth:
+            return self
+        named = {urlsplit(o).hostname for o in self.allowed_origins}
+        return replace(self, allowed_hosts=frozenset({"127.0.0.1", "localhost", "::1", *filter(None, named)}))
 
     @classmethod
     def from_env(cls) -> "SecurityConfig":
@@ -328,6 +338,14 @@ class SecurityMiddleware:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
         path = scope.get("path", "")
         is_ws = scope["type"] == "websocket"
+        if self.config.allowed_hosts:
+            try:
+                host = urlsplit("//" + headers.get("host", "")).hostname
+            except ValueError:
+                host = None
+            if host not in self.config.allowed_hosts:
+                await self._deny(scope, send, 421, "Unknown host name.")
+                return
         method = scope.get("method", "GET")
 
         expected_cross_site = method == "POST" and path in _CROSS_SITE_POSTS and headers.get("origin") == _CROSS_SITE_POSTS[path]

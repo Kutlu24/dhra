@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -37,9 +38,9 @@ from urllib.parse import urlparse
 
 import requests
 
-from dhra.event_watch import EventWatchError, _PinnedTLS, _public_ip
+from dhra.event_watch import is_public_address, EventWatchError, _PinnedTLS, _public_ip
 from dhra.llm import LLMClient, LLMConfig, LLMError
-from dhra.transcribe import PROGRAM_TIMEOUT, TesseractTranscriber
+from dhra.transcribe import PROGRAM_TIMEOUT, TesseractTranscriber, parser_env
 
 MAX_LONG_EDGE = 2576  # larger images only get scaled down by vision models
 MAX_PIXELS = 80_000_000
@@ -186,7 +187,7 @@ def check_endpoint(url: str, *, resolve: bool = True) -> None:
             literal = ipaddress.ip_address(parsed.hostname)
         except ValueError:
             literal = None
-        if literal is not None and not literal.is_global:
+        if literal is not None and not is_public_address(literal):
             raise OCRError("The endpoint must be a public address.")
         if resolve:
             _public_ip(parsed.hostname, parsed.port or 443)
@@ -304,6 +305,15 @@ def load_ocr_profiles(environ: dict[str, str] | None = None) -> list[OCRProfile]
 
 def prepare_image(data: bytes) -> tuple[bytes, str]:
     """Any uploaded raster image (TIFF included) as a bounded PNG or JPEG."""
+    with _DECODE_SLOTS:
+        return _prepare_image(data)
+
+
+# one large image takes several hundred MB while it is decoded
+_DECODE_SLOTS = threading.BoundedSemaphore(2)
+
+
+def _prepare_image(data: bytes) -> tuple[bytes, str]:
     from PIL import Image, ImageOps, UnidentifiedImageError
 
     try:
@@ -329,7 +339,7 @@ def pdf_page_count(data: bytes) -> int:
         src.flush()
         try:
             proc = subprocess.run(["pdfinfo", src.name], capture_output=True, text=True, errors="replace",
-                                  check=True, timeout=PROGRAM_TIMEOUT)
+                                  check=True, timeout=PROGRAM_TIMEOUT, env=parser_env())
         except (OSError, subprocess.SubprocessError) as exc:
             raise OCRError("This PDF could not be opened (is poppler installed?).") from exc
     match = re.search(r"^Pages:\s+(\d+)", proc.stdout, re.MULTILINE)
@@ -346,7 +356,7 @@ def render_pdf_page(data: bytes, page: int) -> bytes:
             subprocess.run(
                 ["pdftoppm", "-png", "-singlefile", "-f", str(page), "-l", str(page), "-scale-to", str(MAX_LONG_EDGE),
                  str(src), str(Path(work) / "page")],
-                capture_output=True, check=True, timeout=PROGRAM_TIMEOUT,
+                capture_output=True, check=True, timeout=PROGRAM_TIMEOUT, env=parser_env(),
             )
             return (Path(work) / "page.png").read_bytes()
         except (OSError, subprocess.SubprocessError) as exc:

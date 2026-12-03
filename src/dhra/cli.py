@@ -427,6 +427,7 @@ def cmd_web(args: argparse.Namespace) -> None:
     import uvicorn
 
     from dhra.web.app import build_app
+    from dhra.web.security import SecurityConfig
 
     repo = _repo(args)
     expected = set(args.expected_language) if args.expected_language else None
@@ -434,7 +435,11 @@ def cmd_web(args: argparse.Namespace) -> None:
     accounts_dir_raw = args.accounts_dir or os.environ.get("DHRA_ACCOUNTS_DIR")
     accounts_dir = Path(accounts_dir_raw) if accounts_dir_raw else None
     session_secret = os.environ.get("DHRA_SESSION_SECRET") or None
-    app = build_app(repo, expected_languages=expected, demo_banner=demo_banner, accounts_dir=accounts_dir, session_secret=session_secret)
+    security = SecurityConfig.from_env()
+    if args.host in ("127.0.0.1", "localhost", "::1"):
+        security = security.local_only()
+    app = build_app(repo, expected_languages=expected, demo_banner=demo_banner, accounts_dir=accounts_dir,
+                    session_secret=session_secret, security=security)
     accounts_note = f", accounts: {accounts_dir}" if accounts_dir else ""
     print(f"DHRA web UI: http://{args.host}:{args.port}  (store: {repo.root}{accounts_note})")
     uvicorn.run(app, host=args.host, port=args.port, server_header=False)

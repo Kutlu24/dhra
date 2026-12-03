@@ -28,6 +28,7 @@ import uvicorn
 
 from dhra.repo import DHRARepo
 from dhra.web.app import build_app
+from dhra.web.security import SecurityConfig
 
 DEFAULT_STORE = Path.home() / "DHRA" / "store"
 DEFAULT_PORT = 8420
@@ -36,7 +37,7 @@ DEFAULT_PORT = 8420
 def main() -> None:
     DEFAULT_STORE.mkdir(parents=True, exist_ok=True)
     repo = DHRARepo(DEFAULT_STORE)
-    app = build_app(repo)
+    app = build_app(repo, security=SecurityConfig.from_env().local_only())
 
     def _open_browser() -> None:
         time.sleep(1.5)

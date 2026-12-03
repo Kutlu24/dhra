@@ -128,6 +128,13 @@ def providers_from_env(environ: dict[str, str] | None = None) -> dict[str, Provi
     return out
 
 
+def membership_gate(identities: object, providers: dict[str, "Provider"]) -> frozenset[str]:
+    """The membership-checking providers this account is connected to. If there
+    are any, only they may sign it in: a password, a mailed link or another
+    provider would let someone back in who is no longer a member."""
+    return frozenset(pid for pid, _subject in identities if pid in providers and providers[pid].affiliations)
+
+
 def pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
 

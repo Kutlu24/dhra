@@ -140,10 +140,16 @@ def test_default_model_used_until_one_is_picked_then_the_pick_is_used(client):
     assert "answer-from-glm-4.6" in _answer(c)
 
 
-def test_unknown_profile_rejected_and_forged_cookie_falls_back(client):
+def test_unknown_profile_rejected_and_no_other_model_stands_in(client):
     c = client
     assert c.post("/llm/select", data={"profile": "nope"}).status_code == 400
     c.cookies.set("dhra_llm", "../../etc/passwd")
+    answer = _answer(c)
+    assert "answer-from" not in answer and "is not available to you" in answer
+    r = c.post("/assistant/research-questions", data={"context_query": "harbour", "actor": "t"})
+    assert r.status_code == 409
+    assert "is not available to you" in c.get("/").text and 'id="llm-select"' in c.get("/").text
+    c.post("/llm/select", data={"profile": "default"})
     assert "answer-from-glm-4.6" in _answer(c)
 
 

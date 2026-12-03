@@ -18,7 +18,7 @@ from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity dec
 from dhra.event_watch import EventWatchError, check_feed_url, fetch_public
 from dhra.ocr import OCRError, prepare_image
 from dhra.repo import DHRARepo
-from dhra.transcribe import TeiTranscriber, TranscriptionResult, UnreadTranscriber
+from dhra.transcribe import TeiTranscriber, TranscriptionResult, UnreadTranscriber, check_extracted, text_budget
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,11 @@ class PageXmlTranscriber:
     producer_version = "1"
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
+        result = self._read(data)
+        check_extracted(result.text)
+        return result
+
+    def _read(self, data: bytes) -> TranscriptionResult:
         root = parse_xml(data)
         regions = [e for e in root.iter() if _local(e) == "TextRegion"]
         order = {e.get("regionRef"): int(e.get("index", 0)) for e in root.iter()
@@ -141,14 +146,20 @@ def import_zip(repo: DHRARepo, data: bytes, *, room: Callable[[int, int], str | 
                 continue
             if (refusal := room(len(content), len(content) if suffix in TEXT_SUFFIXES else 0)) is not None:
                 raise ImportRefused(refusal)
+            def extracted(size: int) -> None:  # text hidden in a PDF or XML counts like any other text
+                if (refused := room(0, size)) is not None:
+                    raise ImportRefused(refused)
+
             if suffix in IMAGE_TYPES:
                 prepare_image(content)
                 item_id, _ = repo.ingest_image(content, media_type=IMAGE_TYPES[suffix], transcriber=UnreadTranscriber(), **fields)
                 images[path.stem] = item_id
             elif suffix == ".pdf":
-                item_id, _ = repo.ingest_pdf(content, **fields)
+                with text_budget(extracted):
+                    item_id, _ = repo.ingest_pdf(content, **fields)
             elif suffix in XML_SUFFIXES:
-                item_id, _ = ingest_xml(repo, content, **fields)
+                with text_budget(extracted):
+                    item_id, _ = ingest_xml(repo, content, **fields)
             else:
                 item_id, _ = repo.ingest_text(content.decode("utf-8"), **fields)
         except ImportRefused:
@@ -172,16 +183,22 @@ def file_kind(name: str) -> str | None:
 
 def add_file(repo: DHRARepo, name: str, content: bytes, *, room: Callable[[int], str | None] = lambda size: None, **kwargs) -> None:
     """One downloaded file as a source (or, for a ZIP, as many)."""
+    def extracted(size: int) -> None:
+        if (refused := room(size)) is not None:
+            raise ImportRefused(refused)
+
     kind = file_kind(name)
     if kind == "zip":
-        import_zip(repo, content, room=lambda files, text=0: room(files), **kwargs)
+        import_zip(repo, content, room=lambda files, text=0: room(max(files, text)), **kwargs)
     elif kind == "pdf":
-        repo.ingest_pdf(content, **kwargs)
+        with text_budget(extracted):
+            repo.ingest_pdf(content, **kwargs)
     elif kind == "image":
         prepare_image(content)
         repo.ingest_image(content, media_type=IMAGE_TYPES[PurePosixPath(name).suffix.lower()], transcriber=UnreadTranscriber(), **kwargs)
     elif kind == "xml":
-        ingest_xml(repo, content, **kwargs)
+        with text_budget(extracted):
+            ingest_xml(repo, content, **kwargs)
     elif kind == "text":
         repo.ingest_text(content.decode("utf-8"), **kwargs)
     else:

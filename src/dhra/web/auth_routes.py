@@ -29,13 +29,13 @@ from dhra.repo import DHRARepo
 from dhra.web.i18n import translate
 from dhra.web.limits import MB, Usage
 from dhra.web.mailer import Mailer
-from dhra.web.oidc import NotAMember, OIDCClient, OIDCError, Provider
+from dhra.web.oidc import NotAMember, OIDCClient, OIDCError, Provider, membership_gate
 from dhra.web.security import AttemptLimiter
 from dhra.web.session import SESSION_COOKIE
 
 log = logging.getLogger(__name__)
 
-_SECRET_QUERY = re.compile(r"([?&](?:token|code|state)=)[^&\s\"]+")
+_SECRET_QUERY = re.compile(r"([?&](?:token|code|state|q)=)[^&\s\"]+")
 
 
 class RedactSecretsInAccessLog(logging.Filter):
@@ -134,6 +134,8 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             log.error("sending mail failed: %s", type(exc).__name__)
 
     def mail_reset_link(tasks: BackgroundTasks, lang: str, account: Account) -> None:
+        if membership_gate(account.identities, a.providers):
+            return  # this account signs in through its institution only
         token = reset_links.dumps({"id": account.user_id, "fp": fingerprint(account)})
         tasks.add_task(send, need_mail(), account.email, str(translate(lang, "mail.reset_subject").unescape()),
                        translate(lang, "mail.reset_body").unescape() + f"\n\n{a.public_url}/password/reset?token={token}\n")
@@ -351,6 +353,9 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
                 # no new session: connecting is not signing in
                 return done(RedirectResponse("/account?done=connected", status_code=303))
             account = a.store.get_by_identity(provider.id, identity.subject)
+            if account is not None and (gate := membership_gate(account.identities, a.providers)) and provider.id not in gate:
+                allowed = {d for pid in gate for d in a.providers[pid].affiliations} - {"*"}
+                return done(message(request, "auth.not_member", 403, allowed=", ".join(sorted(allowed)) or "SWITCH"))
             if account is None:
                 if a.signup_closed:
                     return done(message(request, "auth.signup_closed", 403))

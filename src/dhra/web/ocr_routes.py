@@ -34,6 +34,7 @@ class OCRContext:
     personal_repo: Callable[[Request], DHRARepo]
     may_write: Callable[[str, DHRARepo], bool]
     current_user: Callable[[Request], Any]
+    may_use: Callable[[Request, str], bool]
     who: Callable[[Request], tuple[str, bool]]
     usage: Any
     writing: Callable[[DHRARepo], Any]
@@ -94,7 +95,7 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
                 error, status = error or str(exc), 400 if status == 200 else status
         store = store_for(request)
         return page(request, "ocr.html", status, item=item, pages=pages, max_pages=MAX_PAGES, error=error,
-                    tesseract=tesseract_languages(), profiles=load_ocr_profiles(),
+                    tesseract=tesseract_languages(), profiles=[p for p in load_ocr_profiles() if o.may_use(request, p.id)],
                     connections=store.list() if store else [], may_connect=store is not None)
 
     @app.get("/ocr/{item_id}", response_class=HTMLResponse)
@@ -121,7 +122,7 @@ def register_ocr_routes(app: FastAPI, o: OCRContext) -> None:
             if kind == "tesseract":
                 chosen = TesseractEngine(languages.strip())
             elif kind == "server":
-                profile = next((p for p in load_ocr_profiles() if p.id == ref), None)
+                profile = next((p for p in load_ocr_profiles() if p.id == ref and o.may_use(request, p.id)), None)
                 if profile is None:
                     raise OCRError("Unknown model.")
                 chosen = profile.engine()

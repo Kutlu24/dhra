@@ -94,6 +94,7 @@ from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
+from dhra.transcribe import text_budget
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
 from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
 from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
@@ -103,7 +104,8 @@ from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
 from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
-from dhra.web.oidc import OIDCClient, Provider, providers_from_env
+from dhra.web.model_access import may_use
+from dhra.web.oidc import OIDCClient, Provider, membership_gate, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
 from dhra.web.session import (
     SESSION_COOKIE,
@@ -534,7 +536,8 @@ def build_app(
             "sign_in_providers": [] if account_store is None else [(p.id, p.label) for p in sign_in_providers.values()],
             "email_signup": mailer is not None,
             "username_signup": username_signup,
-            "llm_profiles": [(p.id, p.label) for p in _llm_profiles()],
+            "llm_profiles": [(p.id, p.label) for p in _allowed_profiles(request)],
+            "llm_unavailable": _choice_unavailable(request),
             "llm_selected": (_selected_profile(request).id if _selected_profile(request) else ""),
             "htr_models": usable(_model_registry(), "htr"),
             "llm_models": usable(_model_registry(), "llm"),
@@ -564,7 +567,7 @@ def build_app(
 
     @app.post("/llm/select")
     def select_llm(request: Request, profile: str = Form(...)) -> RedirectResponse:
-        if profile not in {p.id for p in _llm_profiles()}:
+        if profile not in {p.id for p in _allowed_profiles(request)}:
             raise HTTPException(status_code=400, detail="unknown model")
         resp = RedirectResponse(_safe_back(request), status_code=303)
         resp.set_cookie(LLM_COOKIE, profile, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax", secure=_cookie_secure(request))
@@ -638,6 +641,11 @@ def build_app(
             _login_limiter_ip.record(ip_key)
             return templates.TemplateResponse(request, "login.html", _ctx("", request, error=str(exc)))
         _login_limiter_user.reset(user_key)
+        if gate := membership_gate(account.identities, sign_in_providers or {}):
+            allowed = {d for pid in gate for d in sign_in_providers[pid].affiliations} - {"*"}
+            lang = resolve_language(request.cookies.get(LANGUAGE_COOKIE))
+            refused = str(translate(lang, "auth.not_member", allowed=", ".join(sorted(allowed)) or "SWITCH").unescape())
+            return templates.TemplateResponse(request, "login.html", _ctx("", request, error=refused), status_code=403)
         return _set_session_cookie(RedirectResponse("/", status_code=303), account, request)
 
     @app.post("/logout")
@@ -782,16 +790,24 @@ def build_app(
         except ValueError:
             return []
 
+    def _allowed_profiles(request: Request) -> list[LLMProfile]:
+        account = _current_user(request)
+        return [p for p in _llm_profiles() if may_use(p.id, account, sign_in_providers or {})]
+
     def _selected_profile(request: Request) -> LLMProfile | None:
-        """The cookie only carries an id; it is matched against the
-        configured allowlist, so a forged value just falls back to the first
-        model. Backend addresses and keys never leave the server."""
-        profiles = _llm_profiles()
+        """The cookie only carries an id, matched against what this person may
+        use. Without a choice it is the first such model. A choice that is not
+        (or no longer) available selects nothing: another model, possibly at
+        another provider, must never stand in silently. Backend addresses and
+        keys never leave the server."""
+        profiles = _allowed_profiles(request)
         wanted = request.cookies.get(LLM_COOKIE)
-        for profile in profiles:
-            if profile.id == wanted:
-                return profile
-        return profiles[0] if profiles else None
+        if not wanted:
+            return profiles[0] if profiles else None
+        return next((p for p in profiles if p.id == wanted), None)
+
+    def _choice_unavailable(request: Request) -> bool:
+        return bool(request.cookies.get(LLM_COOKIE)) and _selected_profile(request) is None and bool(_allowed_profiles(request))
 
     def _llm_client_or_none(request: Request) -> LLMClient | None:
         profile = _selected_profile(request)
@@ -839,6 +855,8 @@ def build_app(
         history = _clean_history(history_json)
         client = _llm_client_or_none(request)
         model_error = None
+        if _choice_unavailable(request):
+            model_error = str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "models.llm_gone"))
         if llm_model_id:
             # A registry model was chosen: never answer with a different
             # model than the one asked for -- degrade to evidence-only and
@@ -918,8 +936,12 @@ def build_app(
                 name = file.filename.lower()
                 is_text = not name.endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".xml", ".tei"))
                 _require_room(request, repo, new_files=len(data), new_text=len(data) if is_text else 0, new_source=True)
+                def extracted(size: int) -> None:  # text hidden in a PDF or XML counts like any other text
+                    _require_room(request, repo, new_files=len(data), new_text=size, new_source=True)
+
                 if name.endswith(".pdf"):
-                    item_id, rep_id = repo.ingest_pdf(data, **kwargs)
+                    with text_budget(extracted):
+                        item_id, rep_id = repo.ingest_pdf(data, **kwargs)
                     read_next = not repo.projection().representations[rep_id].text.strip()
                 elif name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
                     transcriber = None
@@ -940,7 +962,8 @@ def build_app(
                     except ModelGatewayError as exc:
                         raise HTTPException(status_code=503, detail=str(exc)) from exc
                 elif name.endswith((".xml", ".tei")):
-                    item_id, _rep_id = ingest_xml(repo, data, **kwargs)
+                    with text_budget(extracted):
+                        item_id, _rep_id = ingest_xml(repo, data, **kwargs)
                 else:
                     item_id, _rep_id = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
             elif text.strip():
@@ -1467,6 +1490,8 @@ def build_app(
         )
 
     def _require_llm(request: Request) -> LLMClient:
+        if _choice_unavailable(request):
+            raise HTTPException(status_code=409, detail=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "models.llm_gone")))
         client = _llm_client_or_none(request)
         if client is None:
             raise HTTPException(status_code=503, detail="No LLM backend configured -- set DHRA_GLM_BASE_URL and DHRA_GLM_API_KEY (or DHRA_LLM_MODELS).")
@@ -1569,7 +1594,7 @@ def build_app(
             headers={"Content-Disposition": f'attachment; filename="dhra-presentation-{pres_lang}.pptx"'},
         )
 
-    register_ocr_routes(app, OCRContext(
+    register_ocr_routes(app, OCRContext(may_use=lambda request, model_id: may_use(model_id, _current_user(request), sign_in_providers or {}), 
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
         personal_repo=lambda r: _repo_of(u) if (u := _current_user(r)) else repo, may_write=_may_write,
         usage=usage, writing=_writing, refusal_text=_refusal_text, actor=_actor, jobs=ocr_jobs,

@@ -20,3 +20,9 @@
 - İnceleme sayfasında okuma listesinin dil, on yıl, tür ve karar dağılımı görünür.
 - "Yeni atıfları ara" (veya cron için `dhra citations-check`): dahil ettiğin yayınlara yeni atıf yapanlar "Yenilikler" sayfasına düşer.
 - Dahil edilen yayınlar okuma listesi taslağına katalog kaydı olarak eklenir.
+
+## Tam metni korpusa alma
+
+- İnceleme sayfasında her yayın için kendi PDF/metin/TEI kopyanı yükle ve kullanım dayanağını seç.
+- OpenAlex açıksa "açık erişimli kopya ara": adres ve lisans önce gösterilir, onayından sonra indirilir (onay kayda geçer).
+- Yalnız herkese açık https adresi; çerez ya da kimlik gönderilmez, robots.txt'ye uyulur, PDF olmayan yanıt (giriş ya da tanıtım sayfası) alınmaz.

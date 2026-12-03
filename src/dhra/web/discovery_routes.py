@@ -8,10 +8,13 @@ from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import quote_plus
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from dhra.discovery import enabled_providers, review, search
+from dhra.discovery import enabled_providers, fulltext, review, search
+from dhra.importers import ingest_xml
+from dhra.transcribe import text_budget
+from dhra.web.import_routes import ACCESS_BASES
 from dhra.discovery.citation_explorer import CitationError, check_new_citations, explore
 from dhra.discovery.landscape import landscape
 from dhra.discovery.planner import PlannerError, propose_queries
@@ -37,6 +40,8 @@ class DiscoveryContext:
     actor: Callable[..., str]
     who: Callable[[Request], str]
     llm: Callable[[Request], Any]
+    readable_upload: Callable[[], Any]
+    max_upload: int
 
 
 def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
@@ -111,12 +116,14 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return RedirectResponse("/review", status_code=303)
 
-    def review_view(request: Request, checked: dict | None = None) -> Response:
+    def review_view(request: Request, checked: dict | None = None, offer: dict | None = None, problem: str = "",
+                    status: int = 200) -> Response:
         repo = d.current_repo(request)
         criteria, entries = review.review(repo)
         return d.templates.TemplateResponse(request, "review.html", d.ctx(
             "review", request, criteria=criteria, entries=entries, decisions=review.DECISIONS, fields=review.FIELDS,
-            bases=review.BASES, citations_on=citations_on(), landscape=landscape(repo), checked=checked))
+            bases=review.BASES, citations_on=citations_on(), landscape=landscape(repo), checked=checked, offer=offer,
+            problem=problem, linked=fulltext.linked(repo), access_bases=ACCESS_BASES), status_code=status)
 
     @app.get("/review", response_class=HTMLResponse)
     def review_page(request: Request) -> Response:
@@ -165,6 +172,67 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
         except LLMError:
             return page(request, query=question[:500], error="plan", status=502)
         return page(request, query=question[:500], proposals=proposals)
+
+    @app.post("/review/attach")
+    def review_attach(request: Request, file: UploadFile, record_id: str = Form(...), access_basis: str = Form("unknown"),
+                      actor: str = Form("researcher")) -> RedirectResponse:
+        repo = d.current_repo(request)
+        if access_basis not in ACCESS_BASES:
+            raise HTTPException(status_code=400, detail="unknown access basis")
+        name = (file.filename or "").lower()
+        if not name.endswith((".pdf", ".txt", ".xml", ".tei")):
+            raise HTTPException(status_code=400, detail="A PDF, text or TEI/XML file is expected.")
+        data = file.file.read()
+        if not data:
+            raise HTTPException(status_code=400, detail="This file is empty.")
+        d.require_room(request, repo, new_files=len(data), new_text=len(data) if name.endswith(".txt") else 0, new_source=True)
+
+        def extracted(size: int) -> None:
+            d.require_room(request, repo, new_files=len(data), new_text=size, new_source=True)
+
+        try:
+            record = fulltext.record_on_list(repo, record_id)
+        except fulltext.FullTextError as exc:
+            raise HTTPException(status_code=404, detail="That publication is not on the reading list.") from exc
+        kwargs = {"source_id": f"literature:{record.record_id}", "access_basis": access_basis,
+                  "licence_id": record.licence or None, "original_reference": record.doi or record.url or record.title}
+        with d.writing(repo), d.readable_upload():
+            if name.endswith(".pdf"):
+                with text_budget(extracted):
+                    item_id, _rep = repo.ingest_pdf(data, **kwargs)
+            elif name.endswith((".xml", ".tei")):
+                with text_budget(extracted):
+                    item_id, _rep = ingest_xml(repo, data, **kwargs)
+            else:
+                item_id, _rep = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
+            fulltext.link(repo, record.record_id, item_id, "uploaded", actor=d.actor(request, actor))
+        return RedirectResponse(f"/item/{item_id}", status_code=303)
+
+    @app.post("/review/fulltext", response_class=HTMLResponse)
+    def review_fulltext(request: Request, record_id: str = Form(...), confirm_url: str = Form(""),
+                        actor: str = Form("researcher")) -> Response:
+        if not citations_on():
+            raise HTTPException(status_code=409, detail="the OpenAlex provider is not switched on")
+        who = d.who(request)
+        if per_person.blocked(who):
+            raise HTTPException(status_code=429, detail="too many requests")
+        per_person.record(who)
+        repo = d.current_repo(request)
+        d.require_room(request, repo, new_files=d.max_upload, new_text=200_000, new_source=True)
+        try:
+            with d.writing(repo):
+                record = fulltext.record_on_list(repo, record_id)
+                copies = fulltext.find_open_copies(repo, record)
+                copy = next((c for c in copies if c.url == confirm_url), None)
+                if copy is not None:  # approved exactly this address
+                    name = d.actor(request, actor)
+                    repo.grant_approval(tool=fulltext.TOOL, summary=fulltext.approval_summary(record, copy), actor=name)
+                    with d.readable_upload(), text_budget(lambda size: d.require_room(request, repo, new_files=0, new_text=size, new_source=True)):
+                        item_id, _rep = fulltext.acquire(repo, record, copy, max_bytes=d.max_upload, actor=name)
+                    return RedirectResponse(f"/item/{item_id}", status_code=303)
+        except fulltext.FullTextError as exc:
+            return review_view(request, problem=str(exc), status=502 if str(exc) == "failed" else 200)
+        return review_view(request, offer={"record": record, "copies": copies})
 
     @app.get("/review/matrix.csv")
     def review_matrix(request: Request) -> Response:

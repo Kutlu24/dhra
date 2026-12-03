@@ -5,6 +5,18 @@
 {{ page_head(t('review.title'), t('review.lede')) }}
 <p><a href="/discovery">{{ t('discovery.title') }} &rarr;</a> &middot; <a href="/review/matrix.csv">{{ t('review.matrix') }}</a> &middot; <a href="/review/report.md">{{ t('review.report') }}</a></p>
 
+{% if problem %}<div class="warning">{{ t('fulltext.error_' ~ problem) }}</div>{% endif %}
+{% if offer %}
+<div class="card">
+  <p><strong>{{ offer.record.title }}</strong></p>
+  <p>{{ t('fulltext.confirm') }}</p>
+  {% for copy in offer.copies %}
+  <form method="post" action="/review/fulltext"><input type="hidden" name="record_id" value="{{ offer.record.record_id }}"><input type="hidden" name="confirm_url" value="{{ copy.url }}">
+    <p><code>{{ copy.url }}</code><br>{{ t('fulltext.licence') }}: {{ copy.licence or t('fulltext.no_licence') }} <button type="submit">{{ t('fulltext.download') }}</button></p></form>
+  {% endfor %}
+  <p><a href="/review">{{ t('fulltext.cancel') }}</a></p>
+</div>
+{% endif %}
 <form method="post" action="/review/criteria" class="form-section">
   <p><label>{{ t('review.criteria') }}<br><textarea name="text" rows="4" maxlength="4000">{{ criteria }}</textarea></label></p>
   <button type="submit" class="secondary">{{ t('review.save') }}</button>
@@ -31,6 +43,16 @@
   <p>{{ t('review.decision_' ~ e.decision) }}{% if e.reason %}: {{ e.reason }}{% endif %}{% if e.topic %} &middot; {{ e.topic }}{% endif %}</p>
   {% if e.notes %}<ul>{% for n in e.notes %}<li><strong>{{ t('review.field_' ~ n.field) }}</strong> ({{ t('review.basis_' ~ n.basis) }}): {{ n.text }}{% if n.quote %}<blockquote>{{ n.quote }}</blockquote><code>{{ n.locator }}</code>{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if e.record.doi and citations_on %}<p><a href="/citations?doi={{ e.record.doi | urlencode }}">{{ t('citations.title') }} &rarr;</a></p>{% endif %}
+  {% if linked.get(e.record.record_id) %}<p>{{ t('fulltext.in_corpus') }} {% for i in linked[e.record.record_id] %}<a href="/item/{{ i }}"><code>{{ i }}</code></a> {% endfor %}</p>{% endif %}
+  <details><summary>{{ t('fulltext.add') }}</summary>
+    {% if citations_on and e.record.doi %}<form method="post" action="/review/fulltext"><input type="hidden" name="record_id" value="{{ e.record.record_id }}"><button type="submit" class="secondary">{{ t('fulltext.find') }}</button></form>{% endif %}
+    <form method="post" action="/review/attach" enctype="multipart/form-data">
+      <input type="hidden" name="record_id" value="{{ e.record.record_id }}">
+      <p><label>{{ t('fulltext.file') }} <input type="file" name="file" accept=".pdf,.txt,.xml,.tei" required></label>
+         <label>{{ t('fulltext.basis') }} <select name="access_basis">{% for b in access_bases %}<option value="{{ b }}" {{ 'selected' if b == 'unknown' }}>{{ b }}</option>{% endfor %}</select></label></p>
+      <button type="submit" class="secondary">{{ t('fulltext.upload') }}</button>
+    </form>
+  </details>
   <details><summary>{{ t('review.screen') }}</summary>
   <form method="post" action="/review/screen">
     <input type="hidden" name="record_id" value="{{ e.record.record_id }}">

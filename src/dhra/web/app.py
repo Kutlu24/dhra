@@ -1722,6 +1722,7 @@ def build_app(
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
         who=lambda r: str(_who(r)[0]) if usage is not None else _client_ip(r), llm=_require_llm,
+        readable_upload=_readable_upload, max_upload=security.max_upload_bytes,
     ))
 
     return app

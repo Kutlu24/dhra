@@ -32,6 +32,18 @@ esac
 # check the archive before anything is deleted
 tar -tzf "$source" >/dev/null 2>&1 && tar -tzf "$source" | grep -q '^\(\./\)\{0,1\}accounts/' || { echo "not a DHRA backup: $file" >&2; exit 1; }
 docker compose stop dhra
-docker compose run --rm -T --no-deps --entrypoint sh dhra -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$source"
+# unpack beside the current data first: if that fails (damaged archive, full disk), nothing is lost
+unpack='set -e
+rm -rf /data/.restoring
+mkdir /data/.restoring
+tar -C /data/.restoring -xzf - || { rm -rf /data/.restoring; exit 1; }
+find /data -mindepth 1 -maxdepth 1 ! -name .restoring -exec rm -rf {} +
+find /data/.restoring -mindepth 1 -maxdepth 1 -exec mv {} /data/ \;
+rmdir /data/.restoring'
+if ! docker compose run --rm -T --no-deps --entrypoint sh dhra -c "$unpack" < "$source"; then
+  docker compose up -d
+  echo "restore failed (is there room for a second copy of the data?); check the site before using it" >&2
+  exit 1
+fi
 docker compose up -d
 echo "restored from $file"

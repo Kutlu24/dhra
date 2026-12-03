@@ -197,7 +197,10 @@ Known gaps in the application, as of this writing:
 - No administrator page (accounts are managed from the terminal). E-mail sign-up, if ever switched on, cannot be
   limited to certain domains.
 - The SWITCH sign-in and affiliation check have only been tested against a stand-in, not against SWITCH itself.
-- Image upload fails (no OCR engine in the image); a PDF without a text layer is accepted but yields no text.
+- Tesseract reads printed images only; a PDF without a text layer is accepted but yields no text until it is read
+  on the "Read" page.
+- `DHRA_MEMBERS_ONLY_MODELS=id1,id2` in `.env` reserves server models for SWITCH-connected members and
+  administrators (`default` is the `DHRA_GLM_*` model). It does not cover the interpreter.
 - Not load-tested.
 
 Opening the VM to the internet needs the university's security check. Personal or sensitive research data needs the

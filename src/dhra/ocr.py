@@ -338,7 +338,7 @@ def pdf_page_count(data: bytes) -> int:
         src.write(data)
         src.flush()
         try:
-            proc = subprocess.run(limited(["pdfinfo", src.name]), capture_output=True, text=True, errors="replace",
+            proc = subprocess.run(limited(["pdfinfo", src.name], read=(src.name,)), capture_output=True, text=True, errors="replace",
                                   check=True, timeout=PROGRAM_TIMEOUT, env=parser_env())
         except (OSError, subprocess.SubprocessError) as exc:
             raise OCRError("This PDF could not be opened (is poppler installed?).") from exc
@@ -355,7 +355,7 @@ def render_pdf_page(data: bytes, page: int) -> bytes:
         try:
             subprocess.run(
                 limited(["pdftoppm", "-png", "-singlefile", "-f", str(page), "-l", str(page), "-scale-to", str(MAX_LONG_EDGE),
-                 str(src), str(Path(work) / "page")]),
+                 str(src), str(Path(work) / "page")], write=(work,)),
                 capture_output=True, check=True, timeout=PROGRAM_TIMEOUT, env=parser_env(),
             )
             return (Path(work) / "page.png").read_bytes()

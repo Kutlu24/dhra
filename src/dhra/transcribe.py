@@ -21,6 +21,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -32,6 +33,7 @@ from typing import Callable, Iterator, Protocol
 
 from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity declarations and external references
 
+from dhra import sandbox
 from dhra.models import Quality
 
 
@@ -125,9 +127,28 @@ PARSER_CPU_SECONDS = 600  # all threads together
 PARSER_FILE_BYTES = 512 * 1024**2
 
 
-def limited(command: list[str]) -> list[str]:
+def confined(command: list[str], read: tuple[str, ...], write: tuple[str, ...]) -> list[str]:
+    """DHRA_PARSER_SANDBOX: `auto` (default) confines the parser where the kernel
+    can (dhra.sandbox), `required` refuses to parse where it can not, `off`."""
+    mode = (os.environ.get("DHRA_PARSER_SANDBOX") or "auto").strip().lower()
+    if mode == "off":
+        return command
+    if getattr(sys, "frozen", False) or sandbox.abi() < 1:
+        if mode == "required":
+            raise OSError("the parser sandbox is required but not available on this system")
+        return command
+    paths = [part for flag, group in (("--read", read), ("--write", write)) for path in group for part in (flag, path)]
+    return [sys.executable, "-I", sandbox.__file__, *paths, "--", *command]
+
+
+def limited(command: list[str], *, read: tuple[str, ...] = (), write: tuple[str, ...] = ()) -> list[str]:
+    """The command for one run of a parser of untrusted files: confined to the
+    paths named, and under resource ceilings."""
+    if shutil.which(command[0]) is None:  # a missing program keeps failing as before
+        return command
+    command = confined(command, read, write)
     tool = shutil.which("prlimit")
-    if tool is None or shutil.which(command[0]) is None:  # a missing program keeps failing as before
+    if tool is None:
         return command
     return [tool, f"--as={PARSER_MEMORY_BYTES}", f"--cpu={PARSER_CPU_SECONDS}", f"--fsize={PARSER_FILE_BYTES}",
             "--core=0", "--", *command]
@@ -136,7 +157,7 @@ def limited(command: list[str]) -> list[str]:
 def _extract(command: list[str], out: Path) -> str:
     """Runs a text extractor that writes to `out`, stopping it as soon as the
     output passes the cap or the time limit."""
-    proc = subprocess.Popen(limited(command), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=parser_env())
+    proc = subprocess.Popen(limited(command, write=(str(out.parent),)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=parser_env())
     deadline = time.monotonic() + PROGRAM_TIMEOUT
     try:
         while True:
@@ -243,7 +264,7 @@ class TesseractTranscriber:
             with tempfile.TemporaryDirectory() as out_dir:
                 out_base = str(Path(out_dir) / "out")
                 subprocess.run(
-                    limited([self.binary, src.name, out_base, "-l", self.lang, "txt", "tsv"]),
+                    limited([self.binary, src.name, out_base, "-l", self.lang, "txt", "tsv"], read=(src.name,), write=(out_dir,)),
                     capture_output=True,
                     text=True,
                     check=True,

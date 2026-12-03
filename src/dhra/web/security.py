@@ -32,7 +32,7 @@ from urllib.parse import urlsplit
 from fastapi.exceptions import HTTPException
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-_PUBLIC_PATHS = frozenset({"/login", "/logout", "/signup", "/robots.txt", "/privacy", "/terms"})
+_PUBLIC_PATHS = frozenset({"/healthz", "/login", "/logout", "/signup", "/robots.txt", "/privacy", "/terms"})
 _PUBLIC_PREFIXES = ("/static/", "/lang/", "/signup/", "/password/", "/auth/")
 # Apple answers a sign-in with a POST from its own site. That one path accepts it; the handler requires the signed
 # state cookie set when this browser started the sign-in.

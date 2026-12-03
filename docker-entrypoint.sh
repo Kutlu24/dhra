@@ -18,4 +18,7 @@ for dir in "$DHRA_STORE_DIR" "$DHRA_ACCOUNTS_DIR"; do
   fi
 done
 
-exec su -s /bin/sh user -c "python scripts/seed_demo_store.py && dhra --store \"$DHRA_STORE_DIR\" web --host 0.0.0.0 --port ${PORT:-7860}"
+if [ "${DHRA_SEED_DEMO:-1}" = 1 ]; then
+  su -s /bin/sh user -c 'python scripts/seed_demo_store.py'
+fi
+exec su -s /bin/sh user -c 'exec dhra --store "$DHRA_STORE_DIR" web --host 0.0.0.0 --port "${PORT:-7860}"'

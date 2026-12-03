@@ -301,6 +301,11 @@ def build_app(
     app = FastAPI(title="DHRA", description="Digital Humanities Research Assistant -- local evidence browser",
                   docs_url=None, redoc_url=None, openapi_url=None)
 
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        """Liveness only; no account, store, or provider details leave this endpoint."""
+        return {"status": "ok"}
+
     @app.middleware("http")
     async def _security_headers(request: Request, call_next: Any) -> Response:
         response: Response = await call_next(request)

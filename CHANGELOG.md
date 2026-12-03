@@ -1,0 +1,9 @@
+# Changelog
+
+## Unreleased — security completion branch
+
+- Added a minimal liveness endpoint and a Compose health check.
+- Disabled demo seeding on the institutional VM Compose profile.
+- Added a read-only staging smoke script and deployment, operations, recovery, upgrade, incident and release documentation.
+
+These changes have not been deployed. They do not satisfy Gate B by themselves.

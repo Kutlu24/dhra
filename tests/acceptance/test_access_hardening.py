@@ -45,6 +45,15 @@ def _member(idp, email="m@example.org"):
     idp.claims = {"sub": "sw-1", "email": email, "email_verified": True, "swissEduIDLinkedAffiliation": ["staff@unibe.ch"]}
 
 
+def test_healthz_is_public_and_reveals_no_configuration(tmp_path):
+    app, _, _ = _site(tmp_path)
+    client = browser(app)
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert client.get("/claims").status_code in (302, 303, 307)
+
+
 # -- logout --------------------------------------------------------------------
 
 def test_a_replayed_logout_writes_nothing_more(tmp_path):

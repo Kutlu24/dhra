@@ -21,12 +21,19 @@ sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx
 sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
-sudo git clone https://github.com/Kutlu24/dhra.git /opt/dhra
+# Transfer the approved release bundle and its SHA-256 file through the approved research-storage channel.
+cd /path/to/approved-transfer
+sha256sum -c dhra.bundle.sha256
+sudo git clone "$(pwd)/dhra.bundle" /opt/dhra
+sudo git -C /opt/dhra bundle verify "$(pwd)/dhra.bundle"
+# Check out the exact approved tag; never build an unspecified branch head.
+sudo git -C /opt/dhra checkout APPROVED_TAG
 cd /opt/dhra/deploy/vm
 sudo cp .env.example .env && sudo chmod 600 .env && sudo mkdir -p certs secrets
 sudo nano .env          # DHRA_DOMAIN, TLS_SETTING, DHRA_SESSION_SECRET, both GPUStack keys
 sudo docker compose up -d --build
 sudo docker compose ps
+sudo docker compose ps --format json   # wait for dhra to report healthy
 ```
 
 Create an account from the terminal (also works while sign-up is closed):
@@ -52,8 +59,8 @@ Register DHRA with SWITCH as an OpenID Connect service (through the university's
 - attributes marked as required: `email`, `email_verified`, `swissEduIDLinkedAffiliation`
 
 If every sign-in is refused and the log says "no affiliation was released", the attribute is missing from the
-registration. Someone who leaves the university can no longer sign in (an existing session ends after 30 days at the
-latest); an administrator can delete their account on request.
+registration. Someone who leaves the university can no longer sign in. Existing sessions remain valid until their
+30-day expiry unless an operator revokes them; define an offboarding procedure before admitting users.
 
 Accounts created by an administrator (`dhra user-add`) are not subject to the affiliation check.
 
@@ -171,18 +178,23 @@ echo '0 9 * * 1 root /opt/dhra/deploy/vm/event-report.sh USERNAME /var/lib/dhra-
 ## Updating
 
 ```sh
-cd /opt/dhra && sudo ./deploy/vm/backup.sh /mnt/resstore/backups && sudo git pull && cd deploy/vm && sudo docker compose up -d --build
+cd /opt/dhra/deploy/vm
+sudo ./backup.sh /mnt/resstore/backups
+# Verify the next bundle and approved tag as in Install, then follow VM_UPGRADE_GUIDE.md.
 ```
 
-Python dependencies are not pinned, so a rebuild can pull newer versions: check the site afterwards
-(`sudo docker compose logs --tail 50 dhra`).
+The Python image uses `deploy/constraints.txt`, but base images and the Whisper model remain floating. Record the
+resolved image digest and SBOM for each release; a rebuild can differ from the previous one.
+
+The VM compose file disables demo seeding. `/healthz` is a minimal public liveness check; it does not prove that
+accounts, storage, SWITCH, GPU services or scholarly workflows work. Run `python3 smoke.py STAGING_ORIGIN` on an
+authorized staging endpoint, then the full checklist in `RELEASE_CHECKLIST.md`.
 
 ## Security notes
 
 - The containers run with reduced rights and capped log files; the app itself runs as an unprivileged user.
   `DHRA_MEM_LIMIT` (default 3g) caps its memory.
-- Rebuild regularly (`sudo docker compose build --pull && sudo docker compose up -d`): that is how security fixes of
-  Debian and the Python packages arrive. Dependencies are not pinned.
+- Rebuild on a tested release branch, record the resulting image digest, and verify the release gates before upgrade.
 - Backups are encrypted (see above). Whoever holds the private key can read everything users uploaded.
 - Known and accepted for now: pages allow inline scripts (no injection was found in testing); five wrong passwords lock
   that account name for 15 minutes, which anyone who knows the name can trigger (SWITCH accounts have no password);

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from contextlib import contextmanager
 from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +59,11 @@ EVENT_TYPES = frozenset(
     }
 )
 
+try:
+    import fcntl
+except ImportError:  # Windows desktop build
+    fcntl = None
+
 # one lock per file, shared by every EventLog on it: an erasure rewrites the file and must not lose an event that
 # another instance is appending at the same moment (still one process only)
 _LOCKS: dict[str, threading.Lock] = {}
@@ -69,11 +75,27 @@ def _lock_for(path: Path) -> threading.Lock:
         return _LOCKS.setdefault(str(path.resolve()), threading.Lock())
 
 
+@contextmanager
+def _process_lock(path: Path) -> Iterator[None]:
+    """Keeps a command-line run and the web server from writing one log at the
+    same time. Locks the directory, which survives the replace in `erase` and
+    adds no file to the store. Without `fcntl` (Windows) there is no such lock."""
+    if fcntl is None:
+        yield
+        return
+    handle = os.open(path.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(handle)
+
+
 class EventLog:
     """Append-only writer/reader over a single events.jsonl file.
 
-    Thread-safe for append (single-process lock); not multi-process safe --
-    that is a Phase 3 concern (concurrent agent runs), out of scope here.
+    Appends and erasures are serialised across threads and, on POSIX, across
+    processes. Caches, rate limits and jobs elsewhere remain per process.
     """
 
     def __init__(self, path: str | Path, *, allowed_types: frozenset[str] | None = None):
@@ -102,7 +124,7 @@ class EventLog:
     def append(self, event_type: str, **fields: Any) -> dict:
         if event_type not in self._allowed_types:
             raise ValueError(f"Unknown event type {event_type!r}; add it to the log's allowed-types set deliberately.")
-        with self._lock:
+        with self._lock, _process_lock(self.path):
             seq = self._next_seq()
             event = {
                 "seq": seq,
@@ -113,6 +135,8 @@ class EventLog:
             line = json.dumps(event, ensure_ascii=False, sort_keys=True)
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
+                f.flush()
+                os.fsync(f.fileno())
             return event
 
     def erase(self, select: Callable[[list[dict]], set[int]], tombstone: str, **fields: Any) -> list[dict]:
@@ -124,7 +148,7 @@ class EventLog:
         removed."""
         if tombstone not in self._allowed_types:
             raise ValueError(f"Unknown event type {tombstone!r}")
-        with self._lock:
+        with self._lock, _process_lock(self.path):
             events = list(self.read_all())
             doomed = select(events)
             kept = [e for e in events if e["seq"] not in doomed]

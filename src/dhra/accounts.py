@@ -104,7 +104,8 @@ class AccountStore:
         """Logout. Written down so that a restart of the server does not make
         the signed cookie, which is valid by itself, work again."""
         with self._write_lock:
-            if self.get_by_id(user_id) is not None:
+            # once is enough: a signed cookie sent again and again must not grow the log
+            if self.get_by_id(user_id) is not None and not self.session_ended(user_id, session_id):
                 self.events.append("account.session_ended", user_id=user_id, session_id=session_id, expires=expires)
 
     def session_ended(self, user_id: str, session_id: str) -> bool:

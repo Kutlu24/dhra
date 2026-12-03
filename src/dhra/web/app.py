@@ -1201,8 +1201,13 @@ def build_app(
             raise HTTPException(status_code=404, detail="no such claim")
         history = repo.claim_history(claim_id)
         provenance = claim_provenance(repo, assessment)
+        proposal = repo.descent_proposal(claim_id)
+        excluded = repo.projection().active_exclusions
+        clusters = [{**c, "confirmed": any(m in excluded for m in c["members"])} for c in (proposal or {}).get("clusters", [])]
+        sources = sorted({l.item_id for l in repo.independence_inputs(claim_id)})
         return templates.TemplateResponse(
-            request, "claim_detail.html", _ctx("claims", request, assessment=assessment, history=history, provenance=provenance)
+            request, "claim_detail.html",
+            _ctx("claims", request, assessment=assessment, history=history, provenance=provenance, clusters=clusters, sources=sources),
         )
 
     def _parse_locators(repo: DHRARepo, raw: str) -> list[Locator]:
@@ -1241,16 +1246,52 @@ def build_app(
         contradicting_locs = _parse_locators(repo, contradicting)
         negating_locs = _parse_locators(repo, negating)
 
-        if run_independence and supporting_locs:
-            repo.assess_claim_with_independence(claim_id=claim_id, claim_text=claim_text, supporting=supporting_locs, actor=_actor(request, actor))
-        else:
-            repo.assess_claim(
-                claim_id=claim_id,
-                claim_text=claim_text,
-                supporting=supporting_locs,
-                contradicting=contradicting_locs,
-                negating=negating_locs,
-            )
+        with _claim_errors():
+            if run_independence and supporting_locs:
+                repo.assess_claim_with_independence(claim_id=claim_id, claim_text=claim_text, supporting=supporting_locs,
+                                                    contradicting=contradicting_locs, negating=negating_locs,
+                                                    actor=_actor(request, actor))
+            else:
+                repo.assess_claim(
+                    claim_id=claim_id,
+                    claim_text=claim_text,
+                    supporting=supporting_locs,
+                    contradicting=contradicting_locs,
+                    negating=negating_locs,
+                )
+        return RedirectResponse(f"/claims/{claim_id}", status_code=303)
+
+    @contextmanager
+    def _claim_errors():
+        """A refused assessment (no status rise without new evidence, empty
+        grounds) is the researcher's to read, not a server error."""
+        try:
+            yield
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/claims/{claim_id}/independence")
+    def claim_independence(request: Request, claim_id: str, item_ids: list[str] = Form([]), grounds: str = Form(""),
+                           actor: str = Form("researcher")) -> RedirectResponse:
+        repo = _current_repo(request)
+        current = repo.get_claim_assessment(claim_id)
+        if current is None:
+            raise HTTPException(status_code=404, detail="no such claim")
+        with _claim_errors():
+            supporting = repo.independence_inputs(claim_id)
+            if not set(item_ids) <= {l.item_id for l in supporting}:
+                raise ValueError("Choose among the sources supporting this claim.")
+            repo.assert_independence(item_ids=item_ids, grounds=grounds, actor=_actor(request, actor))
+            repo.assess_claim_with_independence(claim_id=claim_id, claim_text=current.claim_text, supporting=supporting,
+                                                contradicting=list(current.contradicting), negating=list(current.negating),
+                                                actor=_actor(request, actor))
+        return RedirectResponse(f"/claims/{claim_id}", status_code=303)
+
+    @app.post("/claims/{claim_id}/representative")
+    def claim_representative(request: Request, claim_id: str, representative: str = Form(...),
+                             actor: str = Form("researcher")) -> RedirectResponse:
+        with _claim_errors():
+            _current_repo(request).confirm_descent_cluster(claim_id=claim_id, representative=representative, actor=_actor(request, actor))
         return RedirectResponse(f"/claims/{claim_id}", status_code=303)
 
     # --- Trace / Research Audit Trail (section 12: decision-level trace

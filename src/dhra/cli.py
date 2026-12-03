@@ -137,10 +137,11 @@ def cmd_claims_assess(args: argparse.Namespace) -> None:
 
     if args.independence and supporting:
         assessment, clusters, _verdicts = repo.assess_claim_with_independence(
-            claim_id=args.claim_id, claim_text=args.text, supporting=supporting, actor=args.actor
+            claim_id=args.claim_id, claim_text=args.text, supporting=supporting,
+            contradicting=contradicting, negating=negating, actor=args.actor
         )
         if clusters:
-            print(f"{len(clusters)} descent cluster(s) found and collapsed:")
+            print(f"{len(clusters)} descent cluster(s) found, each counted once (confirm with `claims representative`):")
             for c in clusters:
                 print(f"  representative {c.representative}, {len(c.members)} members")
     else:
@@ -151,6 +152,34 @@ def cmd_claims_assess(args: argparse.Namespace) -> None:
             contradicting=contradicting,
             negating=negating,
         )
+    print(f"{assessment.status.value} -- {STATUS_MEANINGS[assessment.status]}")
+    print(assessment.note)
+
+
+def cmd_claims_independent(args: argparse.Namespace) -> None:
+    repo = _repo(args)
+    current = repo.get_claim_assessment(args.claim_id)
+    if current is None:
+        raise SystemExit(f"no such claim: {args.claim_id}")
+    try:
+        supporting = repo.independence_inputs(args.claim_id)
+        if not set(args.item) <= {l.item_id for l in supporting}:
+            raise ValueError("--item must name sources supporting this claim")
+        repo.assert_independence(item_ids=args.item, grounds=args.grounds, actor=args.actor)
+        assessment, _, _ = repo.assess_claim_with_independence(
+            claim_id=args.claim_id, claim_text=current.claim_text, supporting=supporting,
+            contradicting=list(current.contradicting), negating=list(current.negating), actor=args.actor)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"{assessment.status.value} -- {STATUS_MEANINGS[assessment.status]}")
+    print(assessment.note)
+
+
+def cmd_claims_representative(args: argparse.Namespace) -> None:
+    try:
+        assessment = _repo(args).confirm_descent_cluster(claim_id=args.claim_id, representative=args.item_id, actor=args.actor)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print(f"{assessment.status.value} -- {STATUS_MEANINGS[assessment.status]}")
     print(assessment.note)
 
@@ -431,6 +460,17 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("--negating", action="append", metavar="item_id,rep_id,start,end")
     cp.add_argument("--independence", action="store_true", help="run the independence engine over --supporting first (required for E2)")
     cp.set_defaults(func=cmd_claims_assess)
+    cp = claims_sub.add_parser("independent", help="record why sources are independent, then reassess")
+    cp.add_argument("claim_id")
+    cp.add_argument("--item", action="append", required=True, help="repeatable: item id (at least two)")
+    cp.add_argument("--grounds", required=True)
+    cp.add_argument("--actor", default="researcher")
+    cp.set_defaults(func=cmd_claims_independent)
+    cp = claims_sub.add_parser("representative", help="choose which source stands for a descent cluster")
+    cp.add_argument("claim_id")
+    cp.add_argument("item_id")
+    cp.add_argument("--actor", default="researcher")
+    cp.set_defaults(func=cmd_claims_representative)
 
     p = sub.add_parser("aggregate", help="source aggregate + bias report")
     p.add_argument("--expected-language", action="append", help="repeatable: a language the bias report should expect")

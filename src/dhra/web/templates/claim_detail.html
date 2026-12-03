@@ -12,6 +12,34 @@
 </details>
 {% endif %}
 
+{% if clusters %}
+<h2>{{ t('claim_detail.clusters') }}</h2>
+<p>{{ t('claim_detail.clusters_help') }}</p>
+{% for c in clusters %}
+<form method="post" action="/claims/{{ assessment.claim_id }}/representative" class="form-section">
+  {% for m in c.members %}
+  <p><label><input type="radio" name="representative" value="{{ m }}" {% if m == c.representative %}checked{% endif %}> <code>{{ m }}</code></label></p>
+  {% endfor %}
+  <ul>{% for s in c.signals %}<li>{{ s }}</li>{% endfor %}</ul>
+  {% if c.confirmed %}<p>{{ t('claim_detail.cluster_confirmed') }}</p>{% endif %}
+  <button type="submit">{{ t('claim_detail.cluster_choose') }}</button>
+</form>
+{% endfor %}
+{% endif %}
+
+{% if sources | length > 1 and not assessment.contradicting and not assessment.negating %}
+<h2>{{ t('claim_detail.independence') }}</h2>
+<p>{{ t('claim_detail.independence_help') }}</p>
+<form method="post" action="/claims/{{ assessment.claim_id }}/independence" class="form-section">
+  {% for s in sources %}
+  <p><label><input type="checkbox" name="item_ids" value="{{ s }}"> <code>{{ s }}</code></label></p>
+  {% endfor %}
+  <p><label>{{ t('claim_detail.grounds') }}<br><textarea name="grounds" rows="3" required></textarea></label></p>
+  <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
+  <button type="submit">{{ t('claim_detail.independence_submit') }}</button>
+</form>
+{% endif %}
+
 <h2>{{ t('claim_detail.history') }}</h2>
 <table>
   <tr><th>{{ t('claim_detail.col_status') }}</th><th>{{ t('claim_detail.col_note') }}</th></tr>

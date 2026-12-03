@@ -96,6 +96,7 @@ from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
 from dhra.transcribe import text_budget
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
+from dhra.web.discovery_routes import DiscoveryContext, register_discovery_routes
 from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
 from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
@@ -1634,6 +1635,10 @@ def build_app(
     ))
     register_work_routes(app, WorkContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+    ))
+    register_discovery_routes(app, DiscoveryContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+        who=lambda r: str(_who(r)[0]) if usage is not None else _client_ip(r),
     ))
 
     return app

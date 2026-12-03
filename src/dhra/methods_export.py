@@ -71,7 +71,7 @@ class ExternalSearchRecord:
 
 # what may appear in a published statement; anything else in a call's parameters stays in the log
 _PUBLIC_PARAMETERS = ("profile", "location", "temperature", "max_tokens", "passages_embedded")
-_EXTERNAL_SEARCH_TOOLS = ("literature_watch", "web_search", "search_by_meaning")
+_EXTERNAL_SEARCH_TOOLS = ("literature_search", "literature_watch", "web_search", "search_by_meaning")
 
 
 @dataclass(frozen=True)

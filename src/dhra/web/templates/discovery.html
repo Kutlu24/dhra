@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('discovery.title') }} -- DHRA{% endblock %}
+{% macro entry(r) %}
+<p><strong>{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</strong></p>
+<p class="muted">{{ r.authors | join('; ') }}{% if r.year %} &middot; {{ r.year }}{% endif %} &middot; {{ r.type }}{% if r.container %} &middot; {{ r.container }}{% endif %}{% if r.publisher %} &middot; {{ r.publisher }}{% endif %}</p>
+<p class="muted">{% if r.doi %}DOI <code>{{ r.doi }}</code> &middot; {% endif %}{% if r.isbn %}ISBN {{ r.isbn | join(', ') }} &middot; {% endif %}{% if r.open_access %}{{ t('discovery.open_access') }} &middot; {% endif %}{{ r.providers | map(attribute=0) | join(', ') }}</p>
+{% endmacro %}
+{% block content %}
+{{ page_head(t('discovery.title'), t('discovery.lede')) }}
+{% if error %}<div class="warning">{{ t('discovery.error_' ~ error) }}</div>{% endif %}
+{% if not providers %}<div class="warning">{{ t('discovery.disabled') }}</div>{% endif %}
+
+<form method="post" action="/discovery/search" class="form-section">
+  <p><label>{{ t('discovery.query') }}<br><input type="text" name="query" value="{{ query }}" maxlength="500" required></label></p>
+  <p><label>{{ t('discovery.year_from') }} <input type="number" name="year_from" value="{{ filters.year_from or '' }}" min="0" max="2100"></label>
+     <label>{{ t('discovery.year_to') }} <input type="number" name="year_to" value="{{ filters.year_to or '' }}" min="0" max="2100"></label>
+     <label>{{ t('discovery.type') }} <select name="record_type"><option value="">{{ t('discovery.any') }}</option>{% for x in types %}<option value="{{ x }}" {{ 'selected' if filters.record_type == x }}>{{ x }}</option>{% endfor %}</select></label></p>
+  <p>{% for p in providers %}<label><input type="checkbox" name="provider" value="{{ p.id }}" {{ 'checked' if not filters.provider or p.id in filters.provider }}> {{ p.name }}</label> <a href="{{ p.documentation }}" target="_blank" rel="noopener noreferrer" aria-label="{{ p.name }}: {{ t('discovery.terms') }}">({{ t('discovery.terms') }})</a> {% endfor %}</p>
+  <button type="submit">{{ t('discovery.search') }}</button>
+</form>
+
+{% if links %}<p>{{ t('discovery.elsewhere') }} {% for name, url in links %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name }}</a> {% endfor %}</p>{% endif %}
+
+{% if result %}
+<h2>{{ t('discovery.results') }} ({{ result.records | length }})</h2>
+<ul>{% for o in result.outcomes %}<li>{{ o.provider }}: {% if o.ok %}{{ o.count }}{% else %}{{ t('discovery.problem_' ~ o.problem) }}{% endif %}</li>{% endfor %}</ul>
+{% if result.partial %}<div class="warning">{{ t('discovery.partial') }}</div>{% endif %}
+<p class="muted">{{ t('discovery.not_evidence') }}</p>
+{% for r in result.records %}
+<div class="card">
+  {{ entry(r) }}
+  {% if r.record_id in saved_ids %}<p class="muted">{{ t('discovery.is_saved') }}</p>{% else %}
+  <form method="post" action="/discovery/save"><input type="hidden" name="record" value="{{ as_json(r) }}"><button type="submit" class="secondary">{{ t('discovery.save') }}</button></form>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+<h2 id="saved">{{ t('discovery.saved') }} ({{ saved | length }})</h2>
+{% if saved %}<p>{{ t('discovery.export') }} <a href="/discovery/export.bib">BibTeX</a> <a href="/discovery/export.ris">RIS</a> <a href="/discovery/export.json">CSL-JSON</a> <a href="/discovery/export.csv">CSV</a></p>{% endif %}
+{% for r in saved %}
+<div class="card">
+  {{ entry(r) }}
+  <form method="post" action="/discovery/remove"><input type="hidden" name="record_id" value="{{ r.record_id }}"><button type="submit" class="secondary">{{ t('discovery.remove') }}</button></form>
+</div>
+{% else %}<p class="muted">{{ t('discovery.none_saved') }}</p>{% endfor %}
+{% endblock %}

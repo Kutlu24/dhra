@@ -435,6 +435,28 @@ def cmd_user_unlink(args: argparse.Namespace) -> None:
     print(f"disconnected {args.provider} from {account.username}; all sessions ended")
 
 
+def cmd_discover(args: argparse.Namespace) -> None:
+    from dhra.discovery import enabled_providers, search
+    from dhra.discovery.export import FORMATS
+
+    providers = enabled_providers()
+    if not providers:
+        raise SystemExit("no provider is switched on: set DHRA_DISCOVERY_PROVIDERS (crossref,openalex,datacite)")
+    try:
+        result = search(_repo(args), args.query, providers=providers)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    for o in result.outcomes:
+        print(f"{o.provider}: {o.count if o.ok else 'NOT ANSWERED (' + o.problem + ')'}", file=sys.stderr)
+    if result.partial:
+        print("results are incomplete", file=sys.stderr)
+    if args.export:
+        print(FORMATS[args.export][0](list(result.records)))
+    else:
+        for r in result.records:
+            print(f"{r.year or '----'}  {r.title}  {r.doi or r.url}")
+
+
 def cmd_user_delete(args: argparse.Namespace) -> None:
     """Deletes an account and all its research data for good (a user's
     deletion request, handled by the operator)."""
@@ -625,6 +647,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("username")
     p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
     p.set_defaults(func=cmd_user_add)
+
+    p = sub.add_parser("discover", help="search open bibliographic catalogues (see DHRA_DISCOVERY_PROVIDERS)")
+    p.add_argument("query")
+    p.add_argument("--export", choices=["bib", "ris", "json", "csv"])
+    p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("user-sign-out", help="end every session of an account")
     p.add_argument("username")

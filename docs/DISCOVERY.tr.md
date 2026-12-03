@@ -1,0 +1,8 @@
+# Literatür keşfi
+
+- Menüde "Literatür" (`/discovery`). Anahtar kelime, başlık, yazar veya DOI ile arama; yıl ve tür filtresi.
+- Yönetici `DHRA_DISCOVERY_PROVIDERS=crossref,openalex,datacite` yazmadan hiçbir sağlayıcı sorgulanmaz. Açmadan önce sağlayıcının koşullarını oku.
+- Anahtar gönderilmez, bu yüzden ücret çıkamaz. Kota dolarsa o sağlayıcıya o gün istek gitmez ve sonuç "eksik" diye işaretlenir.
+- Aynı DOI birleştirilir; DOI yoksa yalnız yazar, yıl, tür ve başlık aynıysa. Farklı baskı ve çeviriler ayrı kalır.
+- Kayıtları okuma listesine ekleyip BibTeX, RIS, CSL-JSON veya CSV olarak indirebilirsin. Bunlar kanıt değildir.
+- Sorgular yöntem beyanında görünür.

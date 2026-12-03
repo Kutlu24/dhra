@@ -6,3 +6,10 @@
 - Aynı DOI birleştirilir; DOI yoksa yalnız yazar, yıl, tür ve başlık aynıysa. Farklı baskı ve çeviriler ayrı kalır.
 - Kayıtları okuma listesine ekleyip BibTeX, RIS, CSL-JSON veya CSV olarak indirebilirsin. Bunlar kanıt değildir.
 - Sorgular yöntem beyanında görünür.
+
+## İnceleme çalışma alanı ve atıflar
+
+- "Literatür incelemesi" (`/review`): ölçütleri yaz, okuma listesindeki yayınları dahil et ya da gerekçeyle dışla, konu ve not ekle.
+- "Tam metin" notu ancak korpusundaki destekleyen pasajla kaydedilir; özet okuyup tam metin bulgusu yazılamaz.
+- Kanıt matrisi (CSV) ve Markdown raporu indirilebilir; rapor çalıştırılan sorguları da listeler.
+- "Atıflar" (`/citations`): bir DOI'nin atıf yaptıkları ve ona atıf yapanlar (OpenAlex açıksa). Atıf onay anlamına gelmez.

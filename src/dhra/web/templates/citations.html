@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('citations.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('citations.title'), t('citations.lede')) }}
+{% if not citations_on %}<div class="warning">{{ t('citations.disabled') }}</div>{% endif %}
+{% if error %}<div class="warning">{{ t('citations.error_' ~ error) }}</div>{% endif %}
+<form method="post" action="/citations" class="form-section">
+  <p><label>DOI <input type="text" name="doi" value="{{ doi }}" maxlength="200" required></label>
+     <label>{{ t('citations.direction') }} <select name="direction">{% for d in ('references', 'citations') %}<option value="{{ d }}" {{ 'selected' if direction == d }}>{{ t('citations.' ~ d) }}</option>{% endfor %}</select></label></p>
+  <button type="submit">{{ t('citations.show') }}</button>
+</form>
+{% if result %}
+<h2>{{ result.work.title }}</h2>
+<p>{{ t('citations.' ~ result.direction) }}: {{ result.records | length }}{% if result.truncated %} ({{ t('citations.truncated') }}){% endif %}</p>
+<div class="table-wrap"><table>
+  <tr><th>{{ t('citations.year') }}</th><th>{{ t('citations.publication') }}</th><th></th></tr>
+  {% for r in result.records %}
+  <tr><td>{{ r.year or '?' }}</td>
+      <td>{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}<br><span class="muted">{{ r.authors[:5] | join('; ') }}</span></td>
+      <td><form method="post" action="/discovery/save"><input type="hidden" name="record" value="{{ as_json(r) }}"><button type="submit" class="secondary">{{ t('discovery.save') }}</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

@@ -11,7 +11,8 @@ from urllib.parse import quote_plus
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from dhra.discovery import enabled_providers, search
+from dhra.discovery import enabled_providers, review, search
+from dhra.discovery.citation_explorer import CitationError, explore
 from dhra.discovery.export import FORMATS
 from dhra.discovery.model import TYPES, Record
 from dhra.discovery.saved import remove, save, saved
@@ -95,6 +96,79 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
         with d.writing(repo):
             remove(repo, record_id, actor=d.actor(request, actor))
         return RedirectResponse("/discovery#saved", status_code=303)
+
+    def change(request: Request, act: Callable[[DHRARepo], None], size: str) -> RedirectResponse:
+        repo = d.current_repo(request)
+        d.require_room(request, repo, new_text=len(size.encode()))
+        try:
+            with d.writing(repo):
+                act(repo)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return RedirectResponse("/review", status_code=303)
+
+    @app.get("/review", response_class=HTMLResponse)
+    def review_page(request: Request) -> Response:
+        criteria, entries = review.review(d.current_repo(request))
+        return d.templates.TemplateResponse(request, "review.html", d.ctx(
+            "review", request, criteria=criteria, entries=entries, decisions=review.DECISIONS, fields=review.FIELDS,
+            bases=review.BASES, citations_on=citations_on()))
+
+    @app.post("/review/criteria")
+    def review_criteria(request: Request, text: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
+        return change(request, lambda repo: review.set_criteria(repo, text, actor=d.actor(request, actor)), text)
+
+    @app.post("/review/screen")
+    def review_screen(request: Request, record_id: str = Form(...), decision: str = Form(...), reason: str = Form(""),
+                      topic: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
+        return change(request, lambda repo: review.screen(repo, record_id, decision, reason=reason, topic=topic,
+                                                          actor=d.actor(request, actor)), reason + topic)
+
+    @app.post("/review/note")
+    def review_note(request: Request, record_id: str = Form(...), field: str = Form(...), text: str = Form(...),
+                    basis: str = Form(...), locator: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
+        return change(request, lambda repo: review.add_note(repo, record_id, field=field, text=text, basis=basis,
+                                                            locator=locator, actor=d.actor(request, actor)), text)
+
+    @app.get("/review/matrix.csv")
+    def review_matrix(request: Request) -> Response:
+        return Response(review.matrix_csv(d.current_repo(request)), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="dhra-evidence-matrix.csv"'})
+
+    @app.get("/review/report.md")
+    def review_report(request: Request) -> Response:
+        return Response(review.report_markdown(d.current_repo(request)), media_type="text/markdown; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="dhra-literature-review.md"'})
+
+    def citations_on() -> bool:
+        return any(p.id == "openalex" for p in enabled_providers())
+
+    def citations_view(request: Request, doi: str, direction: str, result: Any = None, error: str = "", status: int = 200) -> Response:
+        return d.templates.TemplateResponse(request, "citations.html", d.ctx(
+            "citations", request, doi=doi, direction=direction, result=result, error=error, citations_on=citations_on(),
+            as_json=lambda r: json.dumps(r.to_dict(), ensure_ascii=False)), status_code=status)
+
+    @app.get("/citations", response_class=HTMLResponse)
+    def citations_page(request: Request, doi: str = "") -> Response:
+        return citations_view(request, doi[:200], "references")
+
+    @app.post("/citations", response_class=HTMLResponse)
+    def citations_show(request: Request, doi: str = Form(...), direction: str = Form("references")) -> Response:
+        doi = doi[:200]
+        if not citations_on():
+            return citations_view(request, doi, direction)
+        who = d.who(request)
+        if per_person.blocked(who):
+            return citations_view(request, doi, direction, error="limit", status=429)
+        per_person.record(who)
+        repo = d.current_repo(request)
+        d.require_room(request, repo, new_text=len(doi.encode()) * 2)
+        try:
+            with d.writing(repo):
+                result = explore(repo, doi, direction)
+        except CitationError as exc:
+            return citations_view(request, doi, direction, error=str(exc), status=400 if str(exc) == "input" else 200)
+        return citations_view(request, doi, direction, result=result)
 
     @app.get("/discovery/export.{fmt}")
     def discovery_export(request: Request, fmt: str) -> Response:

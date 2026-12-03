@@ -22,6 +22,7 @@ DISCRETIONARY_TYPES = frozenset(
         "assertion.preference_set",
         "claim.assessed",
         "descent.proposed",
+        "review.screened",
         "independence.asserted",
         "independence.withdrawn",
         "approval.granted",
@@ -119,6 +120,8 @@ def audit_narrative(event_log: EventLog, task: str | None = None) -> list[AuditE
             text = f"Independence judged -- {e.get('actor')}: {e.get('grounds')}"
         elif etype == "independence.withdrawn":
             text = f"Independence judgement withdrawn -- {e.get('actor')}: {e.get('withdrawal_reason')}"
+        elif etype == "review.screened":
+            text = f"Publication screened -- {e.get('record_id')}: {e.get('decision')} {e.get('reason') or ''}".rstrip()
         elif etype == "item.excluded":
             text = f"Source excluded -- {e.get('item_id')} ({e.get('reason')})"
         elif etype == "item.restored":

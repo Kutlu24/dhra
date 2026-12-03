@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('review.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('review.title'), t('review.lede')) }}
+<p><a href="/discovery">{{ t('discovery.title') }} &rarr;</a> &middot; <a href="/review/matrix.csv">{{ t('review.matrix') }}</a> &middot; <a href="/review/report.md">{{ t('review.report') }}</a></p>
+
+<form method="post" action="/review/criteria" class="form-section">
+  <p><label>{{ t('review.criteria') }}<br><textarea name="text" rows="4" maxlength="4000">{{ criteria }}</textarea></label></p>
+  <button type="submit" class="secondary">{{ t('review.save') }}</button>
+</form>
+
+{% for e in entries %}
+<div class="card">
+  <p><strong>{{ e.record.title }}</strong></p>
+  <p class="muted">{{ e.record.authors | join('; ') }}{% if e.record.year %} &middot; {{ e.record.year }}{% endif %}{% if e.record.doi %} &middot; <code>{{ e.record.doi }}</code>{% endif %}</p>
+  <p>{{ t('review.decision_' ~ e.decision) }}{% if e.reason %}: {{ e.reason }}{% endif %}{% if e.topic %} &middot; {{ e.topic }}{% endif %}</p>
+  {% if e.notes %}<ul>{% for n in e.notes %}<li><strong>{{ t('review.field_' ~ n.field) }}</strong> ({{ t('review.basis_' ~ n.basis) }}): {{ n.text }}{% if n.quote %}<blockquote>{{ n.quote }}</blockquote><code>{{ n.locator }}</code>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if e.record.doi and citations_on %}<p><a href="/citations?doi={{ e.record.doi | urlencode }}">{{ t('citations.title') }} &rarr;</a></p>{% endif %}
+  <details><summary>{{ t('review.screen') }}</summary>
+  <form method="post" action="/review/screen">
+    <input type="hidden" name="record_id" value="{{ e.record.record_id }}">
+    <p><label>{{ t('review.screen') }} <select name="decision">{% for d in decisions %}<option value="{{ d }}" {{ 'selected' if e.decision == d }}>{{ t('review.decision_' ~ d) }}</option>{% endfor %}</select></label>
+       <label>{{ t('review.reason') }} <input type="text" name="reason" value="{{ e.reason }}" maxlength="4000"></label>
+       <label>{{ t('review.topic') }} <input type="text" name="topic" value="{{ e.topic }}" maxlength="200"></label></p>
+    <button type="submit" class="secondary">{{ t('review.save') }}</button>
+  </form>
+  <form method="post" action="/review/note">
+    <input type="hidden" name="record_id" value="{{ e.record.record_id }}">
+    <p><label>{{ t('review.field') }} <select name="field">{% for f in fields %}<option value="{{ f }}">{{ t('review.field_' ~ f) }}</option>{% endfor %}</select></label>
+       <label>{{ t('review.basis') }} <select name="basis">{% for b in bases %}<option value="{{ b }}">{{ t('review.basis_' ~ b) }}</option>{% endfor %}</select></label></p>
+    <p><label>{{ t('review.text') }}<br><textarea name="text" rows="2" maxlength="4000" required></textarea></label></p>
+    <p><label>{{ t('review.locator') }} <input type="text" name="locator" placeholder="item_id,rep_id,start,end"></label></p>
+    <button type="submit" class="secondary">{{ t('review.add_note') }}</button>
+  </form>
+  </details>
+</div>
+{% else %}<p class="muted">{{ t('discovery.none_saved') }}</p>{% endfor %}
+{% endblock %}

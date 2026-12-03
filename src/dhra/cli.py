@@ -405,6 +405,36 @@ def cmd_user_add(args: argparse.Namespace) -> None:
     print(f"created account {account.username!r} ({account.user_id})")
 
 
+def _operator_account(args: argparse.Namespace):
+    from dhra.accounts import AccountStore
+
+    accounts_dir = args.accounts_dir or os.environ.get("DHRA_ACCOUNTS_DIR")
+    if not accounts_dir:
+        raise SystemExit("set --accounts-dir or DHRA_ACCOUNTS_DIR")
+    store = AccountStore(accounts_dir)
+    account = store.get_by_username(args.username)
+    if account is None:
+        raise SystemExit(f"no such account: {args.username}")
+    return store, account
+
+
+def cmd_user_sign_out(args: argparse.Namespace) -> None:
+    store, account = _operator_account(args)
+    store.revoke_sessions(account.user_id)
+    print(f"signed out everywhere: {account.username}")
+
+
+def cmd_user_unlink(args: argparse.Namespace) -> None:
+    from dhra.accounts import AccountsError
+
+    store, account = _operator_account(args)
+    try:
+        store.operator_unlink(account.user_id, args.provider)
+    except AccountsError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"disconnected {args.provider} from {account.username}; all sessions ended")
+
+
 def cmd_user_delete(args: argparse.Namespace) -> None:
     """Deletes an account and all its research data for good (a user's
     deletion request, handled by the operator)."""
@@ -595,6 +625,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("username")
     p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
     p.set_defaults(func=cmd_user_add)
+
+    p = sub.add_parser("user-sign-out", help="end every session of an account")
+    p.add_argument("username")
+    p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
+    p.set_defaults(func=cmd_user_sign_out)
+
+    p = sub.add_parser("user-unlink", help="remove a sign-in connection (also one the holder can not remove)")
+    p.add_argument("username")
+    p.add_argument("provider")
+    p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
+    p.set_defaults(func=cmd_user_unlink)
 
     p = sub.add_parser("user-delete", help="delete an account and all its data for good")
     p.add_argument("login", help="user name or e-mail address")

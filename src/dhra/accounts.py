@@ -30,7 +30,8 @@ from dhra.store.events import EventLog
 from dhra.ulid import new_ulid
 
 _ACCOUNT_EVENT_TYPES = frozenset(
-    {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased", "account.session_ended"}
+    {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased", "account.session_ended",
+     "account.sessions_revoked"}
 )
 _PBKDF2_ITERATIONS = 600_000
 _MAX_USERNAME, _MAX_PASSWORD, _MAX_EMAIL = 64, 1024, 254
@@ -99,6 +100,36 @@ class AccountStore:
         self.users_dir = self.accounts_dir / "users"
         # "is this name still free?" and "take it" must be one step, or simultaneous sign-ups all succeed
         self._write_lock = threading.RLock()
+        self._cache: tuple[tuple, list[dict]] | None = None
+
+    def _log(self) -> list[dict]:
+        """The registry's events, read again only when the file changed (also
+        by another process, such as the command line). Every request asks."""
+        try:
+            stat = self.events.path.stat()
+        except FileNotFoundError:
+            return []
+        key = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        cached = self._cache
+        if cached is None or cached[0] != key:
+            cached = self._cache = (key, list(self.events.read_all()))
+        return cached[1]
+
+    def revoke_sessions(self, user_id: str) -> None:
+        """Signs the account out everywhere."""
+        with self._write_lock:
+            if self.get_by_id(user_id) is None:
+                raise AccountsError("No such account.")
+            self.events.append("account.sessions_revoked", user_id=user_id)
+
+    def operator_unlink(self, user_id: str, provider: str) -> None:
+        """For the operator only: removes a sign-in connection, including a
+        membership-checking one that the holder can not remove."""
+        with self._write_lock:
+            account = self.get_by_id(user_id)
+            if account is None or not any(i[0] == provider for i in account.identities):
+                raise AccountsError("That sign-in is not connected.")
+            self.events.append("account.identity_unlinked", user_id=user_id, provider=provider)
 
     def end_session(self, user_id: str, session_id: str, expires: float) -> None:
         """Logout. Written down so that a restart of the server does not make
@@ -113,12 +144,12 @@ class AccountStore:
         return any(
             e["type"] == "account.session_ended" and e["user_id"] == user_id and e["session_id"] == session_id
             and e["expires"] > now
-            for e in self.events.read_all()
+            for e in self._log()
         )
 
     def _fold(self) -> tuple[dict[str, Account], dict[str, Account]]:
         by_id: dict[str, Account] = {}
-        for event in self.events.read_all():
+        for event in self._log():
             kind, user_id = event["type"], event["user_id"]
             if kind == "account.created":
                 identity = event.get("identity")
@@ -141,6 +172,8 @@ class AccountStore:
                     )
                 elif kind == "account.identity_linked":
                     by_id[user_id] = replace(account, identities=account.identities | {(event["provider"], event["subject"])})
+                elif kind == "account.sessions_revoked":
+                    by_id[user_id] = replace(account, sessions_valid_from=datetime.fromisoformat(event["ts"]).timestamp())
                 elif kind == "account.identity_unlinked":
                     # whoever signed in through the removed method must not stay signed in
                     by_id[user_id] = replace(

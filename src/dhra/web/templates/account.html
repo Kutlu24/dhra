@@ -21,6 +21,10 @@
     {% endfor %}
   </ul>
   {% endif %}
+  <form method="post" action="/account/sign-out-everywhere">
+    <button type="submit" class="secondary">{{ t('account.sign_out_everywhere') }}</button>
+  </form>
+  <p class="muted">{{ t('account.sign_out_everywhere_help') }}</p>
 </div>
 
 <h2>{{ t('account.usage_title') }}</h2>

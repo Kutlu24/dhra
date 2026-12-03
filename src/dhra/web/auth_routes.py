@@ -451,6 +451,14 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             return RedirectResponse("/login", status_code=303)
         return a.start_session(RedirectResponse("/account?done=disconnected", status_code=303), a.store.get_by_id(user.user_id), request)
 
+    @app.post("/account/sign-out-everywhere", response_model=None)
+    def sign_out_everywhere(request: Request) -> Response:
+        user = require_user(request)
+        a.store.revoke_sessions(user.user_id)
+        resp = RedirectResponse("/login", status_code=303)
+        resp.delete_cookie(SESSION_COOKIE, secure=a.cookie_secure(request), httponly=True, samesite="lax")
+        return resp
+
     @app.post("/account/sources/{item_id}/delete", response_model=None)
     def delete_source(request: Request, item_id: str, confirm: str = Form("")) -> Response:
         user = require_user(request)

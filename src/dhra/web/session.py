@@ -12,6 +12,7 @@ uses it) signs the cookie so tampering is detectable, not just discouraged.
 
 from __future__ import annotations
 
+import os
 import secrets
 import time
 
@@ -21,8 +22,16 @@ SESSION_COOKIE = "dhra_session"
 SESSION_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 
+def signing_keys(secret: str) -> list[str]:
+    """For changing DHRA_SESSION_SECRET without signing everyone out: put the
+    old value into DHRA_SESSION_SECRET_PREVIOUS until old cookies and links
+    have expired (30 days). Not for a secret that leaked: drop that at once."""
+    previous = os.environ.get("DHRA_SESSION_SECRET_PREVIOUS")
+    return [previous, secret] if previous else [secret]  # itsdangerous signs with the last one
+
+
 def make_serializer(secret: str) -> URLSafeTimedSerializer:
-    return URLSafeTimedSerializer(secret, salt="dhra-session")
+    return URLSafeTimedSerializer(signing_keys(secret), salt="dhra-session")
 
 
 def session_cookie_value(serializer: URLSafeTimedSerializer, user_id: str) -> str:

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
-from dhra.llm import LLMClient, log_and_complete
+from dhra.llm import DATA_RULE, LLMClient, log_and_complete, as_material
 from dhra.repo import DHRARepo
 
 _SYSTEM_PROMPT = (
@@ -49,8 +49,8 @@ def suggest_research_questions(
         for p in response.evidence[:max_passages]
     )
     messages = [
-        {"role": "system", "content": _SYSTEM_PROMPT},
-        {"role": "user", "content": f"Corpus excerpts matching '{context_query}':\n{excerpts}\n\nSuggest research directions."},
+        {"role": "system", "content": _SYSTEM_PROMPT + DATA_RULE},
+        {"role": "user", "content": f"Corpus excerpts matching '{context_query}':\n{as_material(excerpts)}\n\nSuggest research directions."},
     ]
     suggestions = log_and_complete(client, repo, purpose="research_question_suggestion", messages=messages, task=task)
 

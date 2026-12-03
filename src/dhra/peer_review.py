@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
-from dhra.llm import LLMClient, log_and_complete
+from dhra.llm import DATA_RULE, LLMClient, log_and_complete, as_material
 from dhra.models import Passage
 from dhra.repo import DHRARepo
 
@@ -55,8 +55,8 @@ def extract_claims(client: LLMClient, repo: DHRARepo, *, paper_text: str, task: 
     """Returns [(claim_text, [query, ...]), ...] -- a proposal, not
     evidence. Parsing failures are silently dropped, not guessed at."""
     messages = [
-        {"role": "system", "content": _EXTRACT_SYSTEM_PROMPT},
-        {"role": "user", "content": paper_text},
+        {"role": "system", "content": _EXTRACT_SYSTEM_PROMPT + DATA_RULE},
+        {"role": "user", "content": as_material(paper_text)},
     ]
     raw = log_and_complete(client, repo, purpose="peer_review_claim_extraction", messages=messages, task=task)
     out = []

@@ -48,5 +48,6 @@ if [ "${BACKUP_PLAINTEXT:-}" != 1 ]; then
 fi
 cp "$tmp" "$out.part"
 mv "$out.part" "$out"
-ls -1 "$DEST"/dhra-*.tar.gz "$DEST"/dhra-*.tar.gz.age 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while IFS= read -r old; do rm -f -- "$old"; done
+(cd "$DEST" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+ls -1 "$DEST"/dhra-*.tar.gz "$DEST"/dhra-*.tar.gz.age 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while IFS= read -r old; do rm -f -- "$old" "$old.sha256"; done
 echo "backup written to $out"

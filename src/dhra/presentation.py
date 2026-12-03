@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 from dhra.citations import claim_marks
 from dhra.evidence import search as evidence_search
-from dhra.llm import LLMClient, LLMError, log_and_complete
+from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 
@@ -188,8 +188,8 @@ def generate_outline(
         for i, p in enumerate(passages, 1)
     )
     messages = [
-        {"role": "system", "content": _SYSTEM_PROMPT.format(language=LANGUAGES[lang].name, n=n_slides)},
-        {"role": "user", "content": f"Topic: {topic}\n\nEvidence excerpts:\n{excerpts}"},
+        {"role": "system", "content": _SYSTEM_PROMPT.format(language=LANGUAGES[lang].name, n=n_slides) + DATA_RULE},
+        {"role": "user", "content": f"Topic: {topic}\n\nEvidence excerpts:\n{as_material(excerpts)}"},
     ]
     try:
         raw = log_and_complete(client, repo, purpose="presentation_drafting", messages=messages, task=task, temperature=0.2, max_tokens=4096)

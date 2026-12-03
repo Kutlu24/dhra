@@ -42,7 +42,7 @@ from __future__ import annotations
 from dhra.citations import claim_marks
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
-from dhra.llm import LLMClient, log_and_complete
+from dhra.llm import DATA_RULE, LLMClient, as_material, log_and_complete
 from dhra.repo import DHRARepo
 from dhra.websearch import WebSearchClient, WebSearchError, web_search
 
@@ -72,8 +72,8 @@ def draft_exam_questions(
     task: str | None = None,
 ) -> str:
     messages = [
-        {"role": "system", "content": _EXAM_SYSTEM_PROMPT},
-        {"role": "user", "content": f"Course material:\n{source_text}\n\nDraft {n_questions} exam questions."},
+        {"role": "system", "content": _EXAM_SYSTEM_PROMPT + DATA_RULE},
+        {"role": "user", "content": f"Course material:\n{as_material(source_text)}\n\nDraft {n_questions} exam questions."},
     ]
     draft_body = log_and_complete(client, repo, purpose="exam_question_drafting", messages=messages, task=task)
     return create_draft(repo, kind="exam_questions", text=draft_body, actor=actor, task=task)
@@ -89,8 +89,8 @@ def assess_paper_against_rubric(
     task: str | None = None,
 ) -> str:
     messages = [
-        {"role": "system", "content": _RUBRIC_SYSTEM_PROMPT},
-        {"role": "user", "content": f"Rubric:\n{rubric_text}\n\nStudent submission:\n{paper_text}\n\nGive a first-pass, per-criterion reading."},
+        {"role": "system", "content": _RUBRIC_SYSTEM_PROMPT + DATA_RULE},
+        {"role": "user", "content": f"Rubric:\n{rubric_text}\n\nStudent submission:\n{as_material(paper_text)}\n\nGive a first-pass, per-criterion reading."},
     ]
     draft_body = log_and_complete(client, repo, purpose="rubric_first_pass", messages=messages, task=task)
     return create_draft(repo, kind="rubric_assessment", text=draft_body, actor=actor, task=task)
@@ -164,13 +164,13 @@ def draft_reading_list(
     if web_results:
         results_block = "\n".join(f"- \"{r.title}\" {r.url} -- {r.snippet}" for r in web_results)
         messages = [
-            {"role": "system", "content": _READING_LIST_SYSTEM_PROMPT_GROUNDED},
-            {"role": "user", "content": f"Course topic: {course_topic}\n\nCorpus excerpts:\n{excerpts}\n\nWeb search results:\n{results_block}"},
+            {"role": "system", "content": _READING_LIST_SYSTEM_PROMPT_GROUNDED + DATA_RULE},
+            {"role": "user", "content": f"Course topic: {course_topic}\n\nCorpus excerpts:\n{as_material(excerpts)}\n\nWeb search results:\n{as_material(results_block)}"},
         ]
     else:
         messages = [
-            {"role": "system", "content": _READING_LIST_SYSTEM_PROMPT},
-            {"role": "user", "content": f"Course topic: {course_topic}\n\nCorpus excerpts:\n{excerpts}"},
+            {"role": "system", "content": _READING_LIST_SYSTEM_PROMPT + DATA_RULE},
+            {"role": "user", "content": f"Course topic: {course_topic}\n\nCorpus excerpts:\n{as_material(excerpts)}"},
         ]
 
     body = log_and_complete(client, repo, purpose="reading_list_drafting", messages=messages, task=task)

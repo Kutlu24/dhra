@@ -12,6 +12,10 @@ file=$(readlink -f -- "$1")
 key=
 [ $# -lt 3 ] || key=$(readlink -f -- "$3")
 cd "$(dirname "$0")"
+if [ -f "$file.sha256" ]; then  # catches a damaged or truncated copy; it does not prove who wrote it
+  expected=$(cut -d' ' -f1 < "$file.sha256")
+  [ "$(sha256sum < "$file" | cut -d' ' -f1)" = "$expected" ] || { echo "checksum does not match: $file" >&2; exit 1; }
+fi
 
 plain=
 trap '[ -z "$plain" ] || rm -f "$plain"' EXIT

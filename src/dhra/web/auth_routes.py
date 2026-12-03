@@ -31,7 +31,7 @@ from dhra.web.limits import MB, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.oidc import NotAMember, OIDCClient, OIDCError, Provider, membership_gate
 from dhra.web.security import AttemptLimiter
-from dhra.web.session import SESSION_COOKIE
+from dhra.web.session import SESSION_COOKIE, signing_keys
 
 log = logging.getLogger(__name__)
 
@@ -104,9 +104,9 @@ class AuthContext:
 
 
 def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
-    signup_links = URLSafeTimedSerializer(a.secret, salt="dhra-signup-link")
-    reset_links = URLSafeTimedSerializer(a.secret, salt="dhra-reset-link")
-    flows = URLSafeTimedSerializer(a.secret, salt="dhra-oidc-flow")
+    signup_links = URLSafeTimedSerializer(signing_keys(a.secret), salt="dhra-signup-link")
+    reset_links = URLSafeTimedSerializer(signing_keys(a.secret), salt="dhra-reset-link")
+    flows = URLSafeTimedSerializer(signing_keys(a.secret), salt="dhra-oidc-flow")
     _hide_secrets_in_access_log()
     # generous per address: a whole seminar room can share one
     mail_ip_limiter = AttemptLimiter(30, 60 * 60)

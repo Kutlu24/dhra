@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dhra.citations import check_answer
-from dhra.llm import LLMClient, LLMError, log_and_complete
+from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
 from dhra.evidence import search as evidence_search
 from dhra.models import Passage
 from dhra.repo import DHRARepo
@@ -74,12 +74,12 @@ def answer(
         for p in response.evidence[:max_passages]
     )
     language_name = _RESPONSE_LANGUAGE_NAMES.get(lang, "English")
-    system_prompt = f"{_CHAT_SYSTEM_PROMPT} Answer in {language_name}, regardless of the language of the evidence excerpts."
+    system_prompt = f"{_CHAT_SYSTEM_PROMPT}{DATA_RULE} Answer in {language_name}, regardless of the language of the evidence excerpts."
     history_messages = [{"role": h["role"], "content": h["text"]} for h in history if h.get("role") in ("user", "assistant") and h.get("text")]
     messages = (
         [{"role": "system", "content": system_prompt}]
         + history_messages
-        + [{"role": "user", "content": f"Evidence:\n{excerpts}\n\nQuestion: {question}"}]
+        + [{"role": "user", "content": f"Evidence:\n{as_material(excerpts)}\n\nQuestion: {question}"}]
     )
     try:
         answer_text = log_and_complete(client, repo, purpose="chat_answer", messages=messages, task=task)

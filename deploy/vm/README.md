@@ -200,7 +200,8 @@ Known gaps in the application, as of this writing:
 - Tesseract reads printed images only; a PDF without a text layer is accepted but yields no text until it is read
   on the "Read" page.
 - `DHRA_MEMBERS_ONLY_MODELS=id1,id2` in `.env` reserves server models for SWITCH-connected members and
-  administrators (`default` is the `DHRA_GLM_*` model). It does not cover the interpreter.
+  administrators (`default` is the `DHRA_GLM_*` model). It does not cover the interpreter or embeddings. SWITCH
+  connections cannot be removed by the account holder.
 - Not load-tested.
 
 Opening the VM to the internet needs the university's security check. Personal or sensitive research data needs the

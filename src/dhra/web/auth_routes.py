@@ -189,7 +189,9 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         try:
             data = reset_links.loads(token, max_age=RESET_LINK_MAX_AGE)
             account = a.store.get_by_id(data["id"])
-            return account if account is not None and data["fp"] == fingerprint(account) else None
+            if account is None or membership_gate(account.identities, a.providers):
+                return None  # also a link mailed before the account was connected to its institution
+            return account if data["fp"] == fingerprint(account) else None
         except (BadData, KeyError, TypeError):
             return None
 
@@ -435,11 +437,18 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         user = require_user(request)
         if refusal := not_reauthenticated(request, user, password):
             return refusal
+        gate = membership_gate(user.identities, a.providers)
+        if provider_id in gate:
+            return account_page(request, user, 403, "This connection checks your institutional membership and cannot be "
+                                "removed here. Ask the operator of this site.")
         try:
             a.store.unlink_provider(user.user_id, provider_id, can_mail_reset_link=a.mailer is not None)
         except AccountsError as exc:
             return account_page(request, user, 400, str(exc))
-        # every session ended, this one included: give this browser a new one
+        # every session ended, this one included: give this browser a new one -- except where only a fresh
+        # institutional sign-in may start a session, or a former member could renew one for ever
+        if gate:
+            return RedirectResponse("/login", status_code=303)
         return a.start_session(RedirectResponse("/account?done=disconnected", status_code=303), a.store.get_by_id(user.user_id), request)
 
     @app.post("/account/sources/{item_id}/delete", response_model=None)

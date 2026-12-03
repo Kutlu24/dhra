@@ -91,6 +91,56 @@ def test_a_second_provider_does_not_open_a_member_account(tmp_path):
     assert response.status_code == 403 and "dhra_session" not in other.cookies
 
 
+def test_the_member_connection_cannot_be_removed_to_shed_the_check(tmp_path):
+    app, mailer, idp = _site(tmp_path)
+    _member(idp)
+    client, _, _ = external(app, idp, "switch")
+    idp.claims = {"sub": "g-1", "email": "m@gmail.example", "email_verified": True}
+    query, _ = connect(client, idp, "google", password="")
+    client.get("/auth/google/callback", params=query)
+    assert client.post("/account/disconnect/switch").status_code == 403
+    assert {p for p, _ in AccountStore(tmp_path / "acc").accounts()[0].identities} == {"switch", "google"}
+    browser(app).post("/password/forgot", data={"email": "m@example.org"})
+    assert not [m for m in mailer.sent if "/password/reset" in str(m)]
+
+
+def test_removing_another_provider_does_not_renew_a_member_session(tmp_path):
+    app, _, idp = _site(tmp_path)
+    _member(idp)
+    client, _, _ = external(app, idp, "switch")
+    idp.claims = {"sub": "g-1", "email": "m@gmail.example", "email_verified": True}
+    query, _ = connect(client, idp, "google", password="")
+    client.get("/auth/google/callback", params=query)
+    response = client.post("/account/disconnect/google")
+    assert response.status_code == 303 and response.headers["location"] == "/login"
+    assert client.get("/account").status_code == 303
+
+
+def test_a_reset_link_mailed_before_connecting_does_not_open_a_member_account(tmp_path):
+    app, mailer, idp = _site(tmp_path)
+    store = AccountStore(tmp_path / "acc")
+    account = store.create_email_account("m@example.org", "password-123")
+    browser(app).post("/password/forgot", data={"email": "m@example.org"})
+    token = parse_qs(urlsplit(mailer.link()).query)["token"][0]
+    store.link_identity(account.user_id, "switch", "sw-1")
+    client = browser(app)
+    response = client.post("/password/reset", data={"token": token, "password": "password-456", "password_confirm": "password-456"})
+    assert response.status_code == 400 and "dhra_session" not in client.cookies
+    assert client.get("/password/reset", params={"token": token}).status_code == 400
+
+
+def test_an_old_sign_up_link_does_not_open_a_member_account(tmp_path):
+    app, mailer, idp = _site(tmp_path)
+    browser(app).post("/signup/email", data={"email": "m@example.org"})
+    token = parse_qs(urlsplit(mailer.link()).query)["token"][0]
+    _member(idp)
+    external(app, idp, "switch")
+    client = browser(app)
+    client.post("/signup/confirm", data={"token": token, "password": "password-456", "password_confirm": "password-456"})
+    assert "dhra_session" not in client.cookies
+    assert len(AccountStore(tmp_path / "acc").accounts()) == 1
+
+
 # -- models ---------------------------------------------------------------------
 
 def test_reserved_models_are_for_members_only(tmp_path, monkeypatch):

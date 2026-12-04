@@ -49,7 +49,7 @@
 <aside>
   <div class="wordmark"><img src="/static/logo.svg" alt="" width="40" height="40"> DHRA</div>
   <div class="lang-switch">
-    {% for code in languages %}<a href="{{ lang_urls[code] if lang_urls is defined else '/lang/' ~ code }}" class="{{ 'active' if code == lang }}">{{ language_labels[code] }}</a>{% endfor %}
+    {% for code in languages %}<a href="{{ lang_urls[code] if lang_urls is defined else '/lang/' ~ code }}" class="{{ 'active' if code == lang }}" title="{{ language_names[code] }}" aria-label="{{ language_names[code] }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ language_labels[code] }}</a>{% endfor %}
   </div>
   {% if llm_profiles | length > 1 or llm_unavailable or (llm_profiles and not llm_selected) %}
   <form method="post" action="/llm/select" class="llm-switch">

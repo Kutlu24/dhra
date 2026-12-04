@@ -45,6 +45,7 @@ LANGUAGES: dict[str, Language] = {
         Language("en", "English", "English", draft_note="AI-generated draft; check against the sources before use.", sources_title="Sources"),
         Language("de", "German", "Deutsch", draft_note="KI-Entwurf; vor der Verwendung mit den Quellen abgleichen.", sources_title="Quellen"),
         Language("fr", "French", "Français", draft_note="Brouillon généré par IA ; à vérifier avec les sources avant usage.", sources_title="Sources"),
+        Language("it", "Italian", "Italiano", draft_note="Bozza generata dall'IA; da verificare sulle fonti prima dell'uso.", sources_title="Fonti"),
         Language("ar", "Arabic", "العربية", rtl=True, draft_note="مسودة أنشأها الذكاء الاصطناعي؛ راجعها مع المصادر قبل الاستخدام.", sources_title="المصادر"),
         Language("ru", "Russian", "Русский", draft_note="Черновик, созданный ИИ; сверьте с источниками перед использованием.", sources_title="Источники"),
         Language("es", "Spanish", "Español", draft_note="Borrador generado por IA; contrástelo con las fuentes antes de usarlo.", sources_title="Fuentes"),

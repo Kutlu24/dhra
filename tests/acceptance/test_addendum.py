@@ -316,7 +316,7 @@ def test_web_integrity_page_and_actions(repo):
     assert web.post("/integrity/teach", data={"statements": "base | It proves it."}).status_code == 400
     assert web.post("/integrity/teach", data={"statements": "base", "output": "md"}).text.startswith("# Seminar")
     repo.exclude_item(item_id=one.item_id, reason=list(ExclusionReason)[0], actor="r")
-    for lang in ("en", "de", "fr"):
+    for lang in ("en", "de", "fr", "it"):
         web.cookies.set("dhra_lang", lang)
         page = web.get("/integrity")
         assert page.status_code == 200 and "base" in page.text and "integrity." not in page.text

@@ -25,10 +25,14 @@ from __future__ import annotations
 
 from markupsafe import Markup
 
-LANGUAGES = ("en", "de", "fr")
+from dhra.web.i18n_it import IT
+
+LANGUAGES = ("en", "de", "fr", "it")
 DEFAULT_LANGUAGE = "en"
 
-LANGUAGE_LABELS = {"en": "EN", "de": "DE", "fr": "FR"}
+LANGUAGE_LABELS = {"en": "EN", "de": "DE", "fr": "FR", "it": "IT"}
+# each language in its own words, shown when hovering over its button
+LANGUAGE_NAMES = {"en": "English", "de": "Deutsch", "fr": "Français", "it": "Italiano"}
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
@@ -3257,6 +3261,10 @@ _ACCESS_HELP = {
 }
 for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _ACCESS_HELP.items()})
+
+
+# Italian is complete in its own file rather than a fourth column in the tables above.
+TRANSLATIONS["it"] = IT
 
 
 def translate(lang: str, key: str, **kwargs: object) -> Markup:

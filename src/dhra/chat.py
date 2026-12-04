@@ -33,7 +33,7 @@ _CHAT_SYSTEM_PROMPT = (
 # Web UI language (dhra.web.i18n), never the evidence's own language --
 # the excerpts above stay exactly as ingested either way; this only
 # steers which language the model answers IN.
-_RESPONSE_LANGUAGE_NAMES = {"en": "English", "de": "German", "fr": "French"}
+_RESPONSE_LANGUAGE_NAMES = {"en": "English", "de": "German", "fr": "French", "it": "Italian"}
 
 
 @dataclass(frozen=True)

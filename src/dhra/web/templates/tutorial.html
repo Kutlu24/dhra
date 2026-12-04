@@ -29,14 +29,14 @@
 <div class="card">
   <p>{{ t('tutorial.step1_body') }}</p>
   <p class="muted">{{ t('tutorial.terminal_equivalent') }}</p>
-  <pre><code>dhra ingest --source-id "my_archive" --text "paste your text here"
+  <pre tabindex="0"><code>dhra ingest --source-id "my_archive" --text "paste your text here"
 dhra ingest --source-id "my_archive" --file path/to/scan.pdf</code></pre>
 </div>
 
 <h2>{{ t('tutorial.step2_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.step2_body') }}</p>
-  <pre><code>dhra search "your query"</code></pre>
+  <pre tabindex="0"><code>dhra search "your query"</code></pre>
 </div>
 
 <h2>{{ t('tutorial.step3_heading') }}</h2>
@@ -49,27 +49,27 @@ dhra ingest --source-id "my_archive" --file path/to/scan.pdf</code></pre>
     <tr><td><span class="status-code" data-tone="warn" title="{{ status_meaning('E6', lang) }}">E6</span></td><td>{{ t('tutorial.status_unsupported') }}</td></tr>
   </table>
   <p class="muted">{{ t('tutorial.step3_hover_note') }}</p>
-  <pre><code>dhra claims assess my-claim-id --text "the claim, in your words" \
+  <pre tabindex="0"><code>dhra claims assess my-claim-id --text "the claim, in your words" \
   --supporting item_id,rep_id,start,end</code></pre>
 </div>
 
 <h2>{{ t('tutorial.step4_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.step4_body') }}</p>
-  <pre><code>dhra aggregate</code></pre>
+  <pre tabindex="0"><code>dhra aggregate</code></pre>
 </div>
 
 <h2>{{ t('tutorial.step5_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.step5_body') }}</p>
-  <pre><code>dhra exclusions list
+  <pre tabindex="0"><code>dhra exclusions list
 dhra exclusions restore &lt;item_id&gt;</code></pre>
 </div>
 
 <h2>{{ t('tutorial.step6_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.step6_body') }}</p>
-  <pre><code>dhra watch add "Ottoman manuscripts"
+  <pre tabindex="0"><code>dhra watch add "Ottoman manuscripts"
 dhra watch check
 dhra watch candidates</code></pre>
 </div>
@@ -112,7 +112,7 @@ dhra watch candidates</code></pre>
 <h2>{{ t('tutorial.terminal_heading') }}</h2>
 <div class="card">
   <p>{{ t('tutorial.terminal_body') }}</p>
-  <pre><code>export DHRA_STORE_DIR=/path/to/your/store
+  <pre tabindex="0"><code>export DHRA_STORE_DIR=/path/to/your/store
 dhra search "some query"
 dhra web --port 8420   # launch this UI against the same store</code></pre>
   <p class="muted">{{ t('tutorial.terminal_mcp_note') }}</p>

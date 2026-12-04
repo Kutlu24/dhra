@@ -13,7 +13,7 @@ from dhra.discovery.review import BASES, review
 from dhra.repo import DHRARepo
 from dhra.ulid import new_ulid
 
-EXPECTED_LANGUAGES = ("en", "de", "fr")
+EXPECTED_LANGUAGES = ("en", "de", "fr", "it")
 
 
 @dataclass(frozen=True)

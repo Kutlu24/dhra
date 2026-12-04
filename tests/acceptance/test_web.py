@@ -636,7 +636,7 @@ def test_content_page_batch_2_renders(client, path):
 
 @pytest.mark.parametrize("path", CONTENT_PAGES_BATCH_2)
 def test_content_page_batch_2_has_lang_prefixed_variants(client, path):
-    for lang in ("en", "de", "fr"):
+    for lang in ("en", "de", "fr", "it"):
         resp = client.get(f"/{lang}{path}")
         assert resp.status_code == 200, f"{lang}{path}"
         assert f'lang="{lang}"' in resp.text

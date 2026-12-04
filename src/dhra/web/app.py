@@ -110,7 +110,7 @@ from dhra.web.discovery_routes import DiscoveryContext, register_discovery_route
 from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
 from dhra.web.integrity_routes import IntegrityContext, register_integrity_routes
 from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
-from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
+from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGE_NAMES, LANGUAGES, resolve_language, translate
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
@@ -376,6 +376,7 @@ def build_app(
     templates.env.globals["status_label"] = lambda s, lang: translate(lang, STATUS_LABEL_KEYS.get(Status(s), ""))
     templates.env.globals["languages"] = LANGUAGES
     templates.env.globals["language_labels"] = LANGUAGE_LABELS
+    templates.env.globals["language_names"] = LANGUAGE_NAMES
     _registry_path = registry_path_from_env()
     _registry_cache: dict[str, Any] = {}
 

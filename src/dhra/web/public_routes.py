@@ -51,7 +51,7 @@ def register_public_routes(app: FastAPI, *, templates: Any, ctx: Callable[..., d
     @app.get("/methodology", response_class=HTMLResponse)
     def methodology(request: Request) -> Response:
         gate()
-        return page(request, "methodology", "methodology_de.html" if lang(request) == "de" else "methodology.html")
+        return page(request, "methodology", {"de": "methodology_de.html", "it": "methodology_it.html"}.get(lang(request), "methodology.html"))
 
     @app.get("/benchmark", response_class=HTMLResponse)
     def benchmark_page(request: Request) -> Response:

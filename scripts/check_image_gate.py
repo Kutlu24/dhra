@@ -14,8 +14,13 @@ from pathlib import Path
 
 
 def assess(report: dict) -> Counter:
+    results = report.get("Results")
+    if not isinstance(results, list) or not results:
+        raise ValueError("image scan contains no results")
     counts: Counter = Counter()
-    for result in report.get("Results", []):
+    for result in results:
+        if not isinstance(result, dict):
+            raise ValueError("image scan contains an invalid result")
         for item in result.get("Vulnerabilities", []):
             counts[item.get("Severity", "UNKNOWN")] += 1
     return counts
@@ -24,7 +29,7 @@ def assess(report: dict) -> Counter:
 def main(path: str) -> int:
     try:
         counts = assess(json.loads(Path(path).read_text(encoding="utf-8")))
-    except (OSError, ValueError, TypeError) as exc:
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
         print(f"image scan report unreadable: {type(exc).__name__}")
         return 2
     print("image findings: " + ", ".join(f"{name}={counts[name]}" for name in

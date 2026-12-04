@@ -1,0 +1,307 @@
+{
+ "curve": [
+  {
+   "recall_threshold": 0.02,
+   "strict": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0,
+    "dependent_claims": 156
+   },
+   "legacy": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.5384615384615384,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.5384615384615384,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0.5385,
+    "dependent_claims": 156
+   },
+   "false_e2_legacy_minus_strict_ci95": [
+    0.4615,
+    0.6154
+   ]
+  },
+  {
+   "recall_threshold": 0.05,
+   "strict": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0,
+    "dependent_claims": 156
+   },
+   "legacy": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.5384615384615384,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.46153846153846156,
+      "false_independence_rate": 0.5384615384615384,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0.5385,
+    "dependent_claims": 156
+   },
+   "false_e2_legacy_minus_strict_ci95": [
+    0.4615,
+    0.6154
+   ]
+  },
+  {
+   "recall_threshold": 0.08,
+   "strict": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.4358974358974359,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7166666666666667,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.44871794871794873,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7083333333333334,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0,
+    "dependent_claims": 156
+   },
+   "legacy": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.4358974358974359,
+      "false_independence_rate": 0.5641025641025641,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.44871794871794873,
+      "false_independence_rate": 0.5512820512820513,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0.5577,
+    "dependent_claims": 156
+   },
+   "false_e2_legacy_minus_strict_ci95": [
+    0.4808,
+    0.6346
+   ]
+  },
+  {
+   "recall_threshold": 0.12,
+   "strict": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.41025641025641024,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7333333333333333,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.4358974358974359,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7166666666666667,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0,
+    "dependent_claims": 156
+   },
+   "legacy": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.41025641025641024,
+      "false_independence_rate": 0.5897435897435898,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.4358974358974359,
+      "false_independence_rate": 0.5641025641025641,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0.5769,
+    "dependent_claims": 156
+   },
+   "false_e2_legacy_minus_strict_ci95": [
+    0.5,
+    0.6603
+   ]
+  },
+  {
+   "recall_threshold": 0.2,
+   "strict": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.34615384615384615,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.775,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5192307692307693,
+      "bcubed_f1": 0.6835443037974684,
+      "witness_count_error": 5
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.41025641025641024,
+      "false_independence_rate": 0.0,
+      "undetermined_rate": 0.7333333333333333,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0,
+    "dependent_claims": 156
+   },
+   "legacy": {
+    "datasets": {
+     "bridge": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.34615384615384615,
+      "false_independence_rate": 0.6538461538461539,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5192307692307693,
+      "bcubed_f1": 0.6835443037974684,
+      "witness_count_error": 5
+     },
+     "fire": {
+      "descent_precision": 1.0,
+      "descent_recall": 0.41025641025641024,
+      "false_independence_rate": 0.5897435897435898,
+      "undetermined_rate": 0.0,
+      "bcubed_precision": 1.0,
+      "bcubed_recall": 0.5961538461538461,
+      "bcubed_f1": 0.7469879518072289,
+      "witness_count_error": 4
+     }
+    },
+    "false_e2_rate": 0.6218,
+    "dependent_claims": 156
+   },
+   "false_e2_legacy_minus_strict_ci95": [
+    0.5449,
+    0.6987
+   ]
+  }
+ ],
+ "run": {
+  "at": "2026-12-04T07:53:06.559744+00:00",
+  "commit": "bb720717820fba52d361bf865a9f875e48ffb00b",
+  "uncommitted_changes": false,
+  "python": "3.14.7",
+  "ground_truth_version": "1",
+  "kind": "synthetic"
+ }
+}

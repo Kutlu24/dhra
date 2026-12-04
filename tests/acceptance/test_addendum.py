@@ -317,6 +317,9 @@ def test_web_integrity_page_and_actions(repo):
         page = web.get("/integrity")
         assert page.status_code == 200 and "base" in page.text and "integrity." not in page.text
     assert "a source was excluded" in web.get("/claims/base").text
+    inferred = web.get("/claims/i")
+    assert inferred.status_code == 200 and "claim:base" in inferred.text
+    assert web.get("/claims").status_code == 200 and web.get("/claims/new").status_code == 200
     assert web.get("/teaching/student-notice.txt").status_code == 200
     assert web.get("/teaching").status_code == 200
 

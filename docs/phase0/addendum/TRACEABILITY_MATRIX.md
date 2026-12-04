@@ -1,3 +1,42 @@
+# Addendum v2 (A2-1 … A2-29): status after implementation
+
+2026-12-04, on top of `origin/master` `12ae820` (Agents A and B). Tests: `tests/acceptance/test_addendum.py` unless named.
+The Phase 0 audit of `ca77485` follows below.
+
+| ID | Status | Implemented in | Still open |
+|---|---|---|---|
+| A2-1 | done | `independence.py`, `repo.assess_claim_with_independence`, methods `corroborations` | distinct-provenance route not built (assertion route is) |
+| A2-2 | done (mock tested) | `descent_candidates.py`, claim page button | no run against a real embedding model |
+| A2-3 | done | `shared_cut`, `shared_antecedent`, metadata descent | antecedent markers cover a short list of phrases |
+| A2-4 | partial | `lexicon.py` v2, names known elsewhere in the corpus | lists are hand-written, not frequency lexicons; no TR/other list; witness-count effect not measured on real data |
+| A2-5 | done | rationale, one-action change | |
+| A2-6 | done | `needs_review.py`, `/integrity`, `dhra review` | |
+| A2-7 | done | `repo.assess_inference` | |
+| A2-8 | done for EN/DE/FR/TR | `status.py` | pattern lists, not language understanding; owner to name further languages |
+| A2-9 | done | `claim_teaching.py` | excerpt mode unchanged; seminar plans use the same Markdown |
+| A2-10 | done | `teaching.py`, teaching page, notice template | `institutional` includes servers on this machine; retention runs when the page is used |
+| A2-11 | done | provider shown per utterance; VM example had fallback and read-aloud off | read-aloud decision stays with the owner |
+| A2-12 | done, with stated limits | `labels.py`, model, embedding, rerank, OCR, MCP, export, aggregates | unlabelled sources unrestricted; paraphrases typed by hand not recognised |
+| A2-13 | done | `injection.py`, `tests/fixtures/injection/` | detector is a phrase list; protection rests on the model having no tools |
+| A2-14 | done | fixed by Agent B; CI runs the suite in the pinned image; `av<19` added | |
+| A2-15 | done | tombstone with affected-claim count; decks removed with their claims | backups and shared projects: owner / data protection |
+| A2-16 | done | `model.completed`, template hash, OCR representation | |
+| A2-17 | partial | `eval/independence/` with a real run | licensed reuse benchmark and historian annotations missing |
+| A2-18 | partial | `benchmark.py`: nDCG@10, literal with variants | relevance judgements and error analysis need data |
+| A2-19 | toolkit, switched off | `study.py` | neutral renderer and log need a pilot; ethics determination; no D1 switch in the web UI |
+| A2-20 | partial | randomised histories over three mocked destinations; rejection counts for chat citations and variants | no run against real models |
+| A2-21 | done | `anti_metrics.py` | |
+| A2-22 | proposed | `docs/adr/0001` | owner to accept |
+| A2-23 | proposed | `docs/adr/0002` | owner to accept |
+| A2-24 | partial | `docs/design/MODULE_CORE_CONNECTION.md` | provenance test only for discovery and the new modules |
+| A2-25 | done | `bibliographic_record`, `about_literature` | |
+| A2-26 | done for current statements | `CLAIMS_MATRIX.md`, checker in the suite | other manuscripts; release tag |
+| A2-27 | recorded | `AI_ASSISTANCE.md` | human review column |
+| A2-28 | partial | `CITATION.cff`, `codemeta.json` | licence not chosen (no LICENSE file); DOI deposit |
+| A2-29 | open | | deployed demo answered `Disallow: /` on 2026-12-04, code allows; cause not found, owner picks policy |
+
+---
+
 # Addendum v2 (A2-1 … A2-29): Phase 0 audit
 
 Code audited: `origin/master` `ca77485` (the addendum reviewed `52f0a12`). Date: 2026-12-04.

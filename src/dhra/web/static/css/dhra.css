@@ -1264,3 +1264,13 @@ th { text-transform: none; letter-spacing: 0; font-size: .8rem; }
   aside nav a.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
   .status-strip > div, .status-strip > div + div { padding-left: 0; border-left: none; flex-basis: 45%; }
 }
+
+/* sidebar group headings lead their links: larger, bold, in the accent colour */
+aside .nav-section-title, aside .nav-section[open] > .nav-section-title {
+  font-size: 1.08rem; font-weight: 700; color: var(--accent); opacity: 1;
+}
+aside .nav-section + .nav-section { border-top: 1px solid var(--ink-border); padding-top: .35rem; }
+@media (max-width: 720px) {
+  aside .nav-section-title { font-size: 1rem; }
+  aside .nav-section + .nav-section { border-top: none; padding-top: 0; }
+}

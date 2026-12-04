@@ -12,10 +12,10 @@ Assessed 2026-12-03 on a local integration branch based on `86953fe`. This is a 
 | B | Approved internal GPU routing; external denial; no silent fallback | NOT RUN | configure approved IDs and run gateway-side tests | owner + GPU owner / — |
 | B | Four modules, free literature search, evidence and citation integrity | NOT RUN | run acceptance and user journeys on release image | academic lead / — |
 | B | Zero paid academic API spend, BYOK and quota isolation | NOT RUN | audit outbound calls and concurrent budgets | owner + maintainer / — |
-| B | Offline security regression suite | PASS (local source only) | 657 passed, 1 skipped, 11 e2e deselected on the pre-VM branch rebased onto `3112367`, Python 3.14.7, 2026-12-04; repeat on exact release image | maintainer / — |
+| B | Offline security regression suite | PASS (local source only) | 669 passed, 1 skipped, 11 e2e deselected on security branch rebased onto `db6cfdb`, Python 3.14.7, 2026-12-04; repeat on exact release image | maintainer / — |
 | B | Staging smoke, TLS, upload, exports, backup/restore, rollback | NOT RUN | `deploy/vm/smoke.py` covers only three anonymous GETs; full rehearsal required | IT + maintainer / — |
 | B | Authorized vulnerability assessment and independent manual pentest/retest | BLOCKED | written authorization and qualified tester required | owner + IT / — |
-| B | SBOM, image/dependency/secret scans, approved risks | FAIL (local image) | Python and image SBOMs produced; Python dependency audit and source/history secret scans found none. Image OS scan has unresolved findings; restricted triage and institutional risk decision needed. See `docs/security/PRE_VM_VERIFICATION.md` | maintainer + IT / — |
+| B | SBOM, image/dependency/secret scans, approved risks | FAIL (local image) | Refreshed 301-component image SBOM and image scan on merged source; 79 pinned Python dependencies audited, zero known vulnerabilities; source secret scan zero. Debian OS findings remain unresolved; restricted triage and institutional risk decision needed. See `docs/security/PRE_VM_VERIFICATION.md` | maintainer + IT / — |
 | B | RAM/CPU/disk and concurrency on actual 4 GB VM | BLOCKED | VM allocation and synthetic pilot workload required | IT + maintainer / — |
 | B | Incident contacts, data protection, retention and sign-off | BLOCKED | `INCIDENT_RESPONSE.md` is a draft | owner + institution / — |
 | C | External DNS/identity/privacy/cost/security approvals | BLOCKED | Gate B and written external-access approval | owner + IT / — |

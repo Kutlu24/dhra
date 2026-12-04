@@ -31,3 +31,5 @@ Phase 0 belgelerindeki açık bulguların bazıları sonradan giderildi. Eski sa
 
 4 Aralık VM öncesi doğrulama: yerel imaj ve sentetik Compose kontrolü, yapılandırma denetleyicisi, Python ve imaj SBOM’ları ile bağımlılık/sır taramaları `docs/security/PRE_VM_VERIFICATION.md` içinde kaydedildi. İmajın işletim sistemi taramasında çözülmemiş bulgular bulundu; Gate B açık kalır. Ayrıntılı bulgu değerlendirmesi erişimi kısıtlı Agent B çalışma ağacındadır.
 `3112367` üzerine yeniden birleştirilen kaynakta 657 test geçti, 1 atlandı; 11 tarayıcı testi çalıştırılmadı. Yerel imaj taraması daha önceki `cb60b26` tabanına aittir.
+
+4 Aralık son güvenlik takibi: `db6cfdb` üzerine taşınan düzeltmelerde 669 çevrimdışı test geçti, 1 atlandı; 11 tarayıcı testi çalıştırılmadı. Güncel kaynakla oluşturulan yerel imaj ve kaynak güvenlik taramaları `docs/security/PRE_VM_VERIFICATION.md` içinde; Debian imaj bulguları nedeniyle Gate B hâlâ **FAIL**. İç VM profili artık harici model/ses uçlarını ve çevrim içi TTS'yi yapılandırma denetiminde reddediyor. Bu kayıt üretim VM'sinde doğrulama veya bağımsız sızma testi yerine geçmez.

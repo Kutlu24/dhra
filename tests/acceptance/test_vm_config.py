@@ -44,6 +44,8 @@ def test_gate_b_config_passes_narrow_synthetic_profile():
               "GPUSTACK_API_KEY": "synthetic", "STT_PROVIDER": "gpustack", "TRANSLATE_PROVIDER": "gpustack",
               "TTS_ENABLED": "false"}
     assert checker["check"](values, "b") == []
+    values["TLS_SETTING"] = "none"
+    assert any("TLS" in issue for issue in checker["check"](values, "b"))
 
 
 def test_gate_b_rejects_external_model_and_speech_routes():

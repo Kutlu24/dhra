@@ -52,8 +52,10 @@ def check(values: dict[str, str], gate: str) -> list[str]:
     if values.get("INTERPRETER_EXTERNAL_FALLBACK", "false").lower() not in ("false", "0"):
         issues.append("INTERPRETER_EXTERNAL_FALLBACK must be false")
     if gate == "b":
-        if values.get("TLS_SETTING", "internal") == "internal":
-            issues.append("Gate B requires an approved TLS certificate")
+        cert_paths = values.get("TLS_SETTING", "").split()
+        if (len(cert_paths) != 2 or not all(path.startswith("/certs/") and ".." not in Path(path).parts
+                                             for path in cert_paths)):
+            issues.append("Gate B TLS requires two certificate paths under /certs")
         for key in ("DHRA_SWITCH_CLIENT_ID", "DHRA_SWITCH_CLIENT_SECRET"):
             if not values.get(key):
                 issues.append(f"{key} must be configured")

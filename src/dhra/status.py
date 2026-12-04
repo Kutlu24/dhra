@@ -91,6 +91,26 @@ _DENIAL_PATTERNS = [
         r"\bger\u00e7ekle\u015fmedi\b",
         r"\bvar olmam\u0131\u015ft\u0131r\b",
         r"\bmevcut de\u011fil(?:dir|di)?\b",
+        r"\b(?:ya\u015fanmam\u0131\u015f|olmam\u0131\u015f|meydana gelmemi\u015f|vuku bulmam\u0131\u015f)(?:t\u0131r|tir)?\b",
+        r"\b(?:ya\u015fanmad\u0131|meydana gelmedi|vuku bulmad\u0131)\b",
+        r"\byoktur\b",
+        # Italian
+        r"\bnon (?:c['\u2019]\u00e8|c['\u2019]era|ci fu|ci furono|ci sono|vi fu|vi furono)\b",
+        r"\bnon (?:\u00e8|era) mai (?:accadut|avvenut|success|esistit)\w*",
+        r"\bnon (?:ebbe|ha avuto) (?:mai )?luogo\b",
+        r"\bnon (?:esiste|esisteva|esistette|\u00e8 mai esistit\w*)\b",
+        # Spanish
+        r"\bno (?:hubo|hay|hab\u00eda|ha habido)\b",
+        r"\b(?:nunca|jam\u00e1s) (?:ocurri\u00f3|sucedi\u00f3|existi\u00f3|tuvo lugar|hubo)(?!\w)",
+        r"\bno (?:ocurri\u00f3|sucedi\u00f3|existi\u00f3|existe|tuvo lugar)(?!\w)",
+        # Russian
+        r"\bне было\b",
+        r"\b(?:никогда )?не (?:происходил|произош[её]л|случал|случил|существовал|состоял)\w*",
+        r"\bне существует\b",
+        # Chinese, simplified and traditional (no word boundaries)
+        r"(?:从未|從未|并未|並未|没有|沒有)(?:发生|發生|存在|出现过|出現過)",
+        r"(?:根本)?不存在",
+        r"(?:并无|並無)此",
     )
 ]
 
@@ -103,6 +123,15 @@ _CERTAINTY_PATTERNS = [
         r"\b(?:best\u00e4tigt\w*|beweist|bewiesen\w*|belegt eindeutig|nachgewiesen\w*|zweifellos|eindeutig|steht fest|erwiesen\w*)\b",
         r"\b(?:confirm\u00e9e?s?|prouv(?:e|ent|\u00e9e?s?)|\u00e9tabli(?:t|e|es|s)?|d\u00e9montr(?:e|ent|\u00e9e?s?)|sans aucun doute|incontestablement|certainement)",
         r"(?:\bkan\u0131tl(?:an\w+|\u0131yor|ar)\b|\bdo\u011frulan\w+|\bkesin(?:dir|likle)\b|\bispatlan\w+|\b\u015f\u00fcphesiz\b)",
+        # Italian
+        r"\b(?:confermat[oaie]|conferma(?:no)?|dimostra(?:no|t[oaie])?|prova(?:no|t[oaie]) che|accertat[oaie]|senza (?:alcun )?dubbio|indubbiamente|certamente|sicuramente)\b",
+        # Spanish
+        r"\b(?:confirmad[oa]s?|confirma(?:n)?|demuestra(?:n)?|demostrad[oa]s?|comprobad[oa]s?|prueba(?:n)? que|sin (?:lugar a )?dudas?|indudablemente|ciertamente)(?!\w)",
+        # Russian
+        r"\b(?:подтвержда\w+|подтвержд[её]н\w*|подтвердил\w*|доказыва\w+|доказан\w*|установлено|несомненно|бесспорно|безусловно|достоверно)\b",
+        # Chinese; "未经证实", "无法证明" and the like are not claims of certainty
+        r"(?<![未不无無法能經经])(?:证实|證實|证明|證明|确认|確認|确定无疑|確定無疑)",
+        r"(?:毫无疑问|毫無疑問|无可置疑|無可置疑|确凿|確鑿|肯定是)",
     )
 ]
 

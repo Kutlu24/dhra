@@ -12,7 +12,7 @@ The Phase 0 audit of `ca77485` follows below.
 | A2-5 | done | rationale, one-action change | |
 | A2-6 | done | `needs_review.py`, `/integrity`, `dhra review` | |
 | A2-7 | done | `repo.assess_inference` | |
-| A2-8 | done for EN/DE/FR/TR | `status.py` | pattern lists, not language understanding; owner to name further languages |
+| A2-8 | done for EN/DE/FR/TR/IT/ES/RU/ZH | `status.py` | pattern lists, not language understanding; not reviewed by native speakers; Arabic and Ottoman script not covered |
 | A2-9 | done | `claim_teaching.py` | excerpt mode unchanged; seminar plans use the same Markdown |
 | A2-10 | done | `teaching.py`, teaching page, notice template | `institutional` includes servers on this machine; retention runs when the page is used |
 | A2-11 | done | provider shown per utterance; VM example had fallback and read-aloud off | read-aloud decision stays with the owner |

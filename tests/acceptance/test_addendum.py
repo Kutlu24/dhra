@@ -149,13 +149,17 @@ def test_a2_7_inference_is_no_stronger_than_its_premises_and_chains_are_short(re
 
 
 @pytest.mark.parametrize("text", ["Es gab keinen Vertrag.", "Die Schlacht fand nie statt.", "Il n'y a pas eu de traité.",
-                                  "La bataille n’a jamais eu lieu.", "Antlaşma hiç olmadı."])
+                                  "La bataille n’a jamais eu lieu.", "Antlaşma hiç olmadı.",
+                                  "Böyle bir savaş yaşanmamıştır.", "Antlaşma yoktur.", "Non ci fu alcun trattato.",
+                                  "La battaglia non è mai avvenuta.", "No hubo ningún tratado.", "La batalla nunca ocurrió.",
+                                  "Никакого договора не было.", "Эта битва никогда не происходила.", "这场战役从未发生。", "該條約並不存在。"])
 def test_a2_8_denial_in_other_languages(text):
     with pytest.raises(ValueError):
         lint_e6_text(text)
 
 
-@pytest.mark.parametrize("text", ["This proves the date.", "Das ist eindeutig belegt.", "C'est confirmé.", "Bu kesindir."])
+@pytest.mark.parametrize("text", ["This proves the date.", "Das ist eindeutig belegt.", "C'est confirmé.", "Bu kesindir.", "La data è confermata.",
+                                  "Está demostrado.", "Это доказано.", "这证明了日期。", "毫無疑問如此。"])
 def test_a2_8_certainty_over_weak_claims(text):
     with pytest.raises(ValueError):
         lint_certainty(text, Status.SINGLE_WITNESS)
@@ -430,3 +434,10 @@ def test_a2_12_only_the_project_owner_lifts_or_lowers_a_classification(tmp_path)
     assert labels.locked_items(DHRARepo(store)) == {item}
     assert anna.post("/integrity/unlock", data={"item_id": item, "justification": "agreed"}).status_code == 303
     assert not labels.locked_items(DHRARepo(store))
+
+
+@pytest.mark.parametrize("text", ["Antlaşma 1849 tarihli bir mektupta anılıyor.", "La lettera menziona il trattato.",
+                                  "La carta menciona el tratado.", "Письмо упоминает договор.", "该消息未经证实。", "无法证明这一点。"])
+def test_a2_8_cautious_wording_passes(text):
+    lint_e6_text(text)
+    lint_certainty(text, Status.SINGLE_WITNESS)

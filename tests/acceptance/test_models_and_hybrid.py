@@ -151,3 +151,17 @@ def test_models_page_and_refusal(tmp_path, monkeypatch):
     assert "78000" in page and "two" in page
     client.cookies.set("dhra_llm", "one")
     assert client.post("/evidence/variants", data={"q": "x"}).status_code == 409
+
+
+def test_without_a_default_the_menu_asks_to_choose(tmp_path, monkeypatch):
+    monkeypatch.delenv("DHRA_SINGLE_USER", raising=False)  # "first" is then reserved, and nothing stands in for it
+    monkeypatch.setenv("DHRA_LLM_MODELS", json.dumps([
+        {"id": "first", "base_url": "http://first/v1", "model": "m", "api_key": "k"},
+        {"id": "second", "base_url": "http://second/v1", "model": "m", "api_key": "k"}]))
+    monkeypatch.setenv("DHRA_TASK_MODELS", '{"reasoning": ["first", "second"]}')
+    monkeypatch.setenv("DHRA_MEMBERS_ONLY_MODELS", "first")
+    client = TestClient(build_app(DHRARepo(tmp_path)))
+    page = client.get("/").text
+    assert "Choose a model" in page and "no assigned model is open to you" not in page
+    client.cookies.set("dhra_llm", "gone")
+    assert "Choose a model" not in client.get("/").text

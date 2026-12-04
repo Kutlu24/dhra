@@ -603,7 +603,8 @@ def build_app(
             "email_signup": mailer is not None,
             "username_signup": username_signup,
             "llm_profiles": [(p.id, p.label) for p in _allowed_profiles(request)],
-            "llm_unavailable": _choice_unavailable(request),
+            # only a choice can be "gone"; without one the menu asks to choose
+            "llm_unavailable": _choice_unavailable(request) if request.cookies.get(LLM_COOKIE) else "",
             "llm_selected": (_selected_profile(request).id if _selected_profile(request) else ""),
             "htr_models": usable(_model_registry(), "htr"),
             "llm_models": usable(_model_registry(), "llm"),

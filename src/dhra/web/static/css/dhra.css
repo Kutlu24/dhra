@@ -1294,3 +1294,18 @@ aside .nav-section + .nav-section { border-top: 1px solid var(--ink-border); pad
   .brand-tagline-eyebrow { font-size: 1.65rem; letter-spacing: -.01em; }
   .brand-tagline-title { font-size: 1.1rem; }
 }
+
+/* the name beside the logo: red capitals on a parchment plate with a double
+   gold frame, as at the head of a manuscript; the same in light and dark */
+@font-face {
+  font-family: 'DHRA Wordmark'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('/static/fonts/cormorantgaramond-dhra.ttf') format('truetype');
+}
+.wordmark-plate { display: inline-block; padding: 3px; background: #f6efdc; border: 2px solid #9a7a2c; border-radius: 6px; }
+.wordmark-plate > span {
+  display: block; padding: 0 .28em 0 .36em; border: 1px solid #9a7a2c; color: #9c2a17;
+  font-family: 'DHRA Wordmark', var(--font-serif); font-weight: 700; font-size: 1.9rem; line-height: 1.12; letter-spacing: .08em;
+}
+.footer-wordmark .wordmark-plate { padding: 2px; border-width: 1px; border-radius: 4px; }
+.footer-wordmark .wordmark-plate > span { font-size: 1.05rem; }
+@media (max-width: 720px) { .wordmark-plate > span { font-size: 1.45rem; } }

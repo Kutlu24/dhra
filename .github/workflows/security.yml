@@ -27,8 +27,6 @@ jobs:
         run: pip-audit -r deploy/constraints.txt --no-deps --disable-pip
       - name: Python static scan (high severity gate)
         run: bandit -r src/dhra -lll
-      - name: Offline regression suite
-        run: PYTHONPATH=src:. pytest -q
       - name: Source secret scan
         run: |
           docker run --rm -v "$PWD:/source:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
@@ -40,6 +38,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build current image
         run: docker build --pull -t dhra:ci .
+      - name: Offline regression suite in release image
+        run: |
+          docker run --rm --security-opt seccomp=unconfined --cap-drop ALL --user 1000:1000 \
+            -v "$PWD:/source:ro" -w /source --entrypoint /bin/sh dhra:ci -c \
+            'python -m pip install --user pytest httpx && PYTHONPATH=/source/src:/source python -m pytest -q -p no:cacheprovider'
       - name: Image vulnerability report
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \

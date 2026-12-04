@@ -134,6 +134,19 @@ def test_graph_pages(repo):
         assert "graph." not in text.split("<main>")[1].replace("claim-graph.", "")
 
 
+def test_exports_withhold_notes_on_any_link_of_a_touched_claim(repo, tmp_path):
+    a, b = contested(repo)
+    claim_graph.review_edge(repo, claim_id="fire", relation="supports", passage=claim_graph.key_of(a), verdict="disputed",
+                            note="NOTE-QUOTING-THE-CLERK", actor="r")
+    repo.assess_inference(claim_id="then", claim_text="INFERRED-FROM-THE-CLERK", premise_claims=["fire"], actor="r")
+    labels.set_label(repo, target_id=b.item_id, label="restricted", actor="r")
+    statement = build_methods_statement(repo.events, withheld=labels.locked_items(repo)).to_dict()
+    assert statement["edge_reviews"][0]["note"] == ""
+    out = export_corpus(repo.root, tmp_path / "out")
+    everything = "".join(p.read_text(errors="ignore") for p in out.rglob("*.json*"))
+    assert "NOTE-QUOTING-THE-CLERK" not in everything and "INFERRED-FROM-THE-CLERK" not in everything
+
+
 # --- source criticism ---------------------------------------------------------
 
 

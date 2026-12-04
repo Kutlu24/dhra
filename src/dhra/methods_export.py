@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from dhra.erasure import claims_touching
 from dhra.lexicon import LEXICON_SOURCE, LEXICON_VERSION
 from dhra.bias import BiasReport, compute_bias_report
 from dhra.corpus import CorpusVersion, corpus_version_from_projection
@@ -178,8 +179,9 @@ def _criticism(events: list[dict], withheld: set[str]) -> tuple[dict, ...]:
 def _edge_reviews(events: list[dict], withheld: set[str]) -> tuple[dict, ...]:
     """The latest check each person made of each passage-claim link."""
     latest = {(e["claim_id"], e["relation"], e["passage"], e["actor"]): e for e in events if e["type"] == "edge.reviewed"}
+    hidden = claims_touching(events, withheld)  # a note on one passage may repeat another, withheld one
     return tuple({"claim_id": e["claim_id"], "relation": e["relation"], "passage": e["passage"], "verdict": e["verdict"],
-                  "note": "" if e["item_id"] in withheld else e["note"], "actor": e["actor"], "ts": e["ts"]}
+                  "note": "" if e["item_id"] in withheld or e["claim_id"] in hidden else e["note"], "actor": e["actor"], "ts": e["ts"]}
                  for e in latest.values())
 
 

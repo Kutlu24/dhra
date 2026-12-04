@@ -17,7 +17,7 @@ from pathlib import Path
 from dhra.corpus import corpus_version_at
 from dhra.methods_export import build_methods_statement
 from dhra.store.blobs import BlobStore
-from dhra.erasure import claims_citing
+from dhra.erasure import claims_touching
 from dhra.labels import locked_items
 from dhra.repo import DHRARepo
 from dhra.store.events import EventLog
@@ -96,7 +96,7 @@ def _for_sharing(events: list[dict], withheld: set[str]) -> list[dict]:
     ids |= {e["rep_id"] for e in events if e["type"] == "representation.created" and e["item_id"] in withheld}
     ids |= {e["assertion_id"] for e in events if e["type"] == "assertion.added" and e["subject_item_id"] in withheld}
     ids |= {e["judgement_id"] for e in events if e["type"] == "independence.asserted" and withheld & set(e["item_ids"])}
-    claims = {c for item_id in withheld for c in claims_citing(events, item_id)}
+    claims = claims_touching(events, withheld)
     notes = {e["annotation_id"] for e in events
              if e["type"] == "annotation.added" and (e["target_id"] in ids or (e["target_type"] == "claim" and e["target_id"] in claims))}
     kept = []

@@ -35,6 +35,18 @@ def claims_citing(events: list[dict], item_id: str) -> set[str]:
     }
 
 
+def claims_touching(events: list[dict], item_ids: set[str]) -> set[str]:
+    """Claims that cite one of these sources, and every inference resting on such a
+    claim: its wording, and notes about it, may repeat what the source says."""
+    found = {c for item_id in item_ids for c in claims_citing(events, item_id)}
+    while True:
+        more = {e["claim_id"] for e in events if e["type"] == "claim.assessed" and e["claim_id"] not in found
+                and any(p.startswith("claim:") and p[6:] in found for p in e.get("premises") or [])}
+        if not more:
+            return found
+        found |= more
+
+
 def erase_item(repo: DHRARepo, *, item_id: str, actor: str) -> bool:
     """False if this store has no such item."""
     if not any(e["type"] == "item.acquired" and e["item_id"] == item_id for e in repo.events.read_all()):

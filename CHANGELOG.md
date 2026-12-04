@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-04: new logo, an open manuscript with one line marked in red; also on the sharing image.
 - 2026-12-04: journal-style masthead: the name large between heavy and thin rules, the motto in italics beneath it.
 - 2026-12-04: larger accent-coloured sidebar group headings; the stylesheet address now changes with its content, so browsers do not keep an old look.
 - 2026-12-04: the header slogan is again "Evidence before narrative, always." in all four interface languages.

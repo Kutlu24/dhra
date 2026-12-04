@@ -378,6 +378,8 @@ def build_app(
     # the address of the stylesheet changes with its content, so no browser keeps an old look after an update
     stylesheet = Path(__file__).with_name("static") / "css" / "dhra.css"
     templates.env.globals["css_version"] = hashlib.sha256(stylesheet.read_bytes()).hexdigest()[:12]
+    logo = stylesheet.parent.with_name("logo.svg")
+    templates.env.globals["logo_version"] = hashlib.sha256(logo.read_bytes()).hexdigest()[:12]
     templates.env.globals["languages"] = LANGUAGES
     templates.env.globals["language_labels"] = LANGUAGE_LABELS
     templates.env.globals["language_names"] = LANGUAGE_NAMES

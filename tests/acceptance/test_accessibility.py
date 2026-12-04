@@ -46,6 +46,8 @@ PAGES = [
     "/discovery",
     "/review",
     "/debates",
+    "/claim-graph",
+    "/criticism",
 ]
 
 # axe rule IDs known-bad and intentionally deferred, keyed by reason.

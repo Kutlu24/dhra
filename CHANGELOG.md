@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-04: evidence and claim graph with inspectable passage links, counter-evidence and researcher link reviews; structured source criticism with separately labelled AI suggestions. Added JSON and printable methods records, restricted-source redaction across claim histories and inference chains, and browser accessibility coverage for both pages.
 - 2026-12-04: "DHRA" beside the logo is set as four illuminated tiles, a red capital in a gold frame on parchment (Cormorant Garamond, OFL, four-letter subset).
 - 2026-12-04: new logo, an open manuscript with one line marked in red; also on the sharing image.
 - 2026-12-04: journal-style masthead: the name large between heavy and thin rules, the motto in italics beneath it.

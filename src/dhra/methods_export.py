@@ -144,16 +144,18 @@ class MethodsStatement:
 def _corroborations(events: list[dict], projection, withheld: set[str]) -> tuple[dict, ...]:
     judgements = {e["judgement_id"]: e for e in events if e["type"] == "independence.asserted"}
     latest = {e["claim_id"]: e for e in events if e["type"] == "claim.assessed"}
+    hidden_claims = claims_touching(events, withheld)
     found = []
     for claim_id, e in sorted(latest.items()):
         if e["status"] != "E2":
             continue
         basis = e.get("basis") or {}
-        hidden = bool(withheld & set(basis.get("items", [])))
+        hidden = claim_id in hidden_claims or bool(withheld & set(basis.get("items", [])))
         found.append({
             "claim_id": claim_id, "rule": basis.get("rule", ""), "pairs": basis.get("pairs", []),
             "judgements": [{"judgement_id": j, "actor": judgements[j].get("actor"), "items": judgements[j].get("item_ids"),
-                            "grounds": "" if hidden else judgements[j].get("grounds", "")}
+                            "grounds": "" if hidden or withheld & set(judgements[j].get("item_ids") or [])
+                            else judgements[j].get("grounds", "")}
                            for j in basis.get("judgements", []) if j in judgements],
         })
     return tuple(found)

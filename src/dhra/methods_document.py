@@ -39,6 +39,13 @@ def sections(m: MethodsStatement) -> list[tuple[str, list[str] | list[list[str]]
          str(c.parameters.get("location", "undeclared")),
          ", ".join(f"{k}={v}" for k, v in sorted(c.parameters.items()) if k not in ("profile", "location")), c.prompt_sha256]
         for c in m.model_invocations]))
+    out.append(("Source criticism", [["Source item", "Aspect", "Assessment", "Source class", "Researcher", "Recorded", "Suggested by model"]] + [
+        [e["item_id"], e["field"], e["text"], e.get("source_class", ""), e["actor"], e["ts"][:19],
+         e.get("suggested_by_model", "")]
+        for e in m.source_criticism]))
+    out.append(("Claim graph link reviews", [["Claim", "Relation", "Passage", "Verdict", "Review note", "Researcher", "Reviewed"]] + [
+        [e["claim_id"], e["relation"], e["passage"], e["verdict"], e["note"], e["actor"], e["ts"][:19]]
+        for e in m.edge_reviews]))
     out.append(("Limitations", list(m.limitations) or ["No warnings from the bias report."]))
     return out
 

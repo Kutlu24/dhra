@@ -13,6 +13,8 @@ from dhra.erasure import erase_item
 from dhra.export import export_corpus
 from dhra.llm import ClassificationError, LLMClient, LLMConfig
 from dhra.methods_export import build_methods_statement
+from dhra.methods_export import _corroborations
+from dhra.methods_document import to_docx, to_html
 from dhra.models import ExclusionReason, Locator
 from dhra.repo import DHRARepo
 from dhra.status import Status
@@ -145,6 +147,38 @@ def test_exports_withhold_notes_on_any_link_of_a_touched_claim(repo, tmp_path):
     out = export_corpus(repo.root, tmp_path / "out")
     everything = "".join(p.read_text(errors="ignore") for p in out.rglob("*.json*"))
     assert "NOTE-QUOTING-THE-CLERK" not in everything and "INFERRED-FROM-THE-CLERK" not in everything
+
+
+def test_corroboration_grounds_follow_claim_history_and_judgement_sources():
+    events = [
+        {"type": "claim.assessed", "claim_id": "c", "status": "E1", "supporting": [{"item_id": "restricted"}]},
+        {"type": "independence.asserted", "judgement_id": "j", "item_ids": ["a", "b"],
+         "grounds": "QUOTED-RESTRICTED-SOURCE", "actor": "r"},
+        {"type": "claim.assessed", "claim_id": "c", "status": "E2",
+         "basis": {"items": ["a", "b"], "judgements": ["j"], "rule": "reviewed", "pairs": []}},
+    ]
+    entry = _corroborations(events, None, {"restricted"})[0]
+    assert entry["judgements"][0]["grounds"] == ""
+
+    events[0] = {"type": "claim.assessed", "claim_id": "unrelated", "status": "E1", "supporting": []}
+    events[1]["item_ids"] = ["a", "restricted"]
+    entry = _corroborations(events, None, {"restricted"})[0]
+    assert entry["judgements"][0]["grounds"] == ""
+
+
+def test_methods_documents_show_criticism_and_link_reviews(repo):
+    a, _ = contested(repo)
+    source_criticism.record(repo, item_id=a.item_id, field="bias", text="Official perspective.", actor="historian")
+    claim_graph.review_edge(repo, claim_id="fire", relation="supports", passage=claim_graph.key_of(a),
+                            verdict="disputed", note="Compare the register.", actor="historian")
+    statement = build_methods_statement(repo.events)
+    html = to_html(statement)
+    from io import BytesIO
+    from docx import Document
+    word = " ".join(cell.text for table in Document(BytesIO(to_docx(statement))).tables for row in table.rows for cell in row.cells)
+    for content in (html, word):
+        assert "Official perspective." in content
+        assert "Compare the register." in content
 
 
 # --- source criticism ---------------------------------------------------------

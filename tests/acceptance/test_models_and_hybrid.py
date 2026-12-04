@@ -42,6 +42,16 @@ def test_routing(allowed, chosen, wanted, expected, why):
     assert (found.id if found else None) == expected and reason == why
 
 
+@pytest.mark.parametrize("outside", ["https://api.z.ai/api/paas/v4", "http://ollama:11434/v1"])
+def test_undeclared_places_are_not_mixed(outside):
+    uni = LLMProfile("uni", "uni", LLMConfig("https://gpustack.unibe.ch/v1", "k", "m", profile="uni"))
+    other = LLMProfile("other", "other", LLMConfig(outside, "k", "m", profile="other"))
+    env = {"DHRA_TASK_MODELS": '{"routine": ["uni", "other"]}'}
+    assert capabilities.route("routine", [other], [uni, other], "", env) == (None, "models.llm_task")
+    assert capabilities.route("routine", [other], [uni, other], "other", env)[0] is other  # chosen, it may serve
+    assert capabilities.route("routine", [uni, other], [uni, other], "", env)[0] is uni
+
+
 def test_a_broken_assignment_sends_nothing():
     assert capabilities.route("routine", [A], [A], "", {"DHRA_TASK_MODELS": "{not json"}) == (None, "models.routing_broken")
     with pytest.raises(ValueError):

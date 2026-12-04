@@ -20,6 +20,9 @@ import json
 import os
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
+from urllib.parse import urlparse
+
+from dhra.institution import institutional
 
 TASKS = ("reasoning", "long_document", "routine")
 KINDS = ("llm", "embedding", "reranker", "vision", "stt", "diarize")
@@ -134,9 +137,19 @@ def route(task: str, allowed: list, configured: list, chosen: str, environ: dict
     first = next((everything[i] for i in wanted if i in everything), None)
     for pid in wanted:
         profile = by_id.get(pid)
-        if profile is not None and writes_text(profile) and profile.config.location == first.config.location:
+        if profile is not None and writes_text(profile) and _place(profile, env) == _place(first, env):
             return profile, ""
     return None, "models.llm_task"
+
+
+def _place(profile, env: dict[str, str]) -> str:
+    """Where a profile's requests go. Institutional by declaration or by host;
+    otherwise as declared, and where nothing is declared each host counts as a
+    place of its own."""
+    config = profile.config
+    if institutional(config.base_url, config.location, env):
+        return "institutional"
+    return config.location or f"host:{urlparse(config.base_url).hostname}"
 
 
 def describe(profile) -> dict:

@@ -5,7 +5,7 @@
 
 **Görev ataması.** `DHRA_TASK_MODELS`: `reasoning`, `long_document`, `routine` için profil kimlikleri. Seçilen model
 görevde atanmamışsa istek gönderilmez. Seçim yoksa listedeki ilk uygun model alınır, ama kurum içinden dışarıya (ya da
-tersine) kendiliğinden geçilmez. Kullanıcının kendi anahtarı yalnız kendisi seçtiyse kullanılır.
+tersine) kendiliğinden geçilmez; konumu belirtilmemiş profillerde her sunucu adresi ayrı yer sayılır. Kullanıcının kendi anahtarı yalnız kendisi seçtiyse kullanılır.
 
 **Sınırlar.** Bağlama sığmayan istek kesilmez, reddedilir. Sunucu başına eşzamanlı istek: `DHRA_LLM_CONCURRENCY` (4).
 

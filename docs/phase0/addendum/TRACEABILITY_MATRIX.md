@@ -16,7 +16,7 @@ The Phase 0 audit of `ca77485` follows below.
 | A2-9 | done | `claim_teaching.py` | excerpt mode unchanged; seminar plans use the same Markdown |
 | A2-10 | done | `teaching.py`, teaching page, notice template | `institutional` includes servers on this machine; retention runs when the page is used |
 | A2-11 | done | provider shown per utterance; VM example had fallback and read-aloud off | read-aloud decision stays with the owner |
-| A2-12 | done, with stated limits | `labels.py`, model, embedding, rerank, OCR, MCP, export, aggregates | unlabelled sources unrestricted; paraphrases typed by hand not recognised |
+| A2-12 | done, with stated limits | `labels.py`, model, embedding, rerank, OCR, MCP, export, aggregates; only the workspace owner lifts or lowers a label | unlabelled sources unrestricted; paraphrases typed by hand not recognised |
 | A2-13 | done | `injection.py`, `tests/fixtures/injection/` | detector is a phrase list; protection rests on the model having no tools |
 | A2-14 | done | fixed by Agent B; CI runs the suite in the pinned image; `av<19` added | |
 | A2-15 | done | tombstone with affected-claim count; decks removed with their claims | backups and shared projects: owner / data protection |

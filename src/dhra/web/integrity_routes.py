@@ -25,6 +25,7 @@ class IntegrityContext:
     writing: Callable
     require_room: Callable
     actor: Callable
+    may_declassify: Callable  # lifting protection: the project's owner or one's own workspace
 
 
 @contextmanager
@@ -40,6 +41,10 @@ def _lines(raw: str) -> list[str]:
 
 
 def register_integrity_routes(app: FastAPI, c: IntegrityContext) -> None:
+    def _owner_only(request: Request) -> None:
+        if not c.may_declassify(request):
+            raise HTTPException(status_code=403, detail="Only the owner of this workspace may lift or lower a classification.")
+
     @app.get("/integrity", response_class=HTMLResponse)
     def page(request: Request) -> HTMLResponse:
         repo = c.current_repo(request)
@@ -65,6 +70,11 @@ def register_integrity_routes(app: FastAPI, c: IntegrityContext) -> None:
     def classify(request: Request, target_id: str = Form(...), label: str = Form(...), justification: str = Form(""),
                  actor: str = Form("researcher")) -> RedirectResponse:
         repo = c.current_repo(request)
+        target = target_id.strip()
+        item_id = rep.item_id if (rep := repo.projection().representations.get(target)) else target
+        # compared with the source's effective label: a lower one anywhere must come from the owner
+        if labels.rank(label) < labels.rank(labels.item_labels(repo).get(item_id, "")):
+            _owner_only(request)
         _write(request, repo, justification, lambda: labels.set_label(
             repo, target_id=target_id.strip(), label=label, justification=justification, actor=c.actor(request, actor)))
         return RedirectResponse("/integrity", status_code=303)
@@ -74,6 +84,8 @@ def register_integrity_routes(app: FastAPI, c: IntegrityContext) -> None:
                actor: str = Form("researcher")) -> RedirectResponse:
         repo = c.current_repo(request)
         who = c.actor(request, actor)
+        if action != "lock":
+            _owner_only(request)
         _write(request, repo, justification, lambda: labels.lock(repo, item_id=item_id, actor=who) if action == "lock"
                else labels.unlock(repo, item_id=item_id, justification=justification, actor=who))
         return RedirectResponse("/integrity", status_code=303)

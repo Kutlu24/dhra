@@ -1843,8 +1843,15 @@ def build_app(
         may_erase=lambda r: (_current_user(r) is not None and ((p := _active_project(r, _current_user(r))) is None or p[1] == "owner"))
         if account_store is not None else single_user,
     ))
+    def _owns_workspace(request: Request) -> bool:
+        if account_store is None:
+            return single_user
+        account = _current_user(request)
+        return account is not None and ((p := _active_project(request, account)) is None or p[1] == "owner")
+
     register_integrity_routes(app, IntegrityContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+        may_declassify=_owns_workspace,
     ))
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

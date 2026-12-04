@@ -410,3 +410,23 @@ def test_a2_26_every_manuscript_claim_has_code_and_a_test():
     root = Path(__file__).resolve().parents[2]
     done = subprocess.run([sys.executable, str(root / "scripts/check_claims_matrix.py")], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout
+
+
+def test_a2_12_only_the_project_owner_lifts_or_lowers_a_classification(tmp_path):
+    from tests.acceptance.test_team import app_at, new_project, switch, user
+
+    app = app_at(tmp_path)
+    anna, ben = user(app, "anna"), user(app, "ben")
+    pid = new_project(anna)
+    switch(anna, pid)
+    anna.post("/ingest", data={"source_id": "s", "text": DISPATCH})
+    anna.post(f"/projects/{pid}/members", data={"who": "ben", "role": "editor"})
+    switch(ben, pid)
+    (store,) = [p.parent for p in (tmp_path / "accounts").rglob("events.jsonl") if "item.acquired" in p.read_text()]
+    (item,) = DHRARepo(store).projection().items
+    assert ben.post("/integrity/classify", data={"target_id": item, "label": "restricted"}).status_code == 303  # more protection
+    assert ben.post("/integrity/unlock", data={"item_id": item, "justification": "x"}).status_code == 403
+    assert ben.post("/integrity/classify", data={"target_id": item, "label": "public", "justification": "x"}).status_code == 403
+    assert labels.locked_items(DHRARepo(store)) == {item}
+    assert anna.post("/integrity/unlock", data={"item_id": item, "justification": "agreed"}).status_code == 303
+    assert not labels.locked_items(DHRARepo(store))

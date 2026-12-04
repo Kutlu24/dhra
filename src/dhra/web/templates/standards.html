@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('standards.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('standards.title'), t('standards.lede')) }}
+<ul>
+  <li><a href="/export/prov.jsonld">W3C PROV-O (JSON-LD)</a></li>
+  <li><a href="/export/dublincore.xml">Dublin Core (XML)</a></li>
+</ul>
+<h2>ORCID</h2>
+{% if problem %}<div class="warning">{{ problem }}</div>{% endif %}
+<ul>{% for name, id in people.items() %}<li>{{ name }}: <a href="https://orcid.org/{{ id }}" rel="noopener noreferrer">{{ id }}</a></li>{% endfor %}</ul>
+<form method="post" action="/standards/orcid" class="form-section">
+  <p><label>{{ t('standards.person') }} <input type="text" name="person" maxlength="200" required></label>
+     <label>ORCID iD <input type="text" name="value" maxlength="60" placeholder="0000-0002-1825-0097"></label></p>
+  <button type="submit">{{ t('standards.save') }}</button>
+  <p class="muted">{{ t('standards.note') }}</p>
+</form>
+{% endblock %}

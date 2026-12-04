@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('runs.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('runs.title'), t('runs.lede')) }}
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+<form method="post" action="/runs" class="form-section">
+  <p><label>{{ t('runs.objective') }}<br><input type="text" name="objective" value="{{ form.objective or '' }}" maxlength="500" required></label></p>
+  {% if model %}<p><button type="submit" formaction="/runs/propose" formnovalidate class="secondary">{{ t('runs.propose') }}</button></p>{% endif %}
+  <p><label>{{ t('runs.queries') }}<br><textarea name="queries" rows="4">{{ form.queries or '' }}</textarea></label></p>
+  <p><label>{{ t('runs.counter') }}<br><textarea name="counter_queries" rows="3">{{ form.counter or '' }}</textarea></label></p>
+  <details><summary>{{ t('runs.limits') }}</summary>
+    <p><label>{{ t('runs.calls') }} <input type="number" name="model_calls" min="0" max="5" value="1"></label>
+       <label>{{ t('runs.tokens') }} <input type="number" name="tokens" min="1000" max="200000" value="{{ limits.tokens }}"></label>
+       <label>{{ t('runs.seconds') }} <input type="number" name="seconds" min="10" max="3600" value="{{ limits.seconds }}"></label></p>
+  </details>
+  <button type="submit">{{ t('runs.plan') }}</button>
+</form>
+{% for r in runs %}
+<div class="card">
+  <p><strong>{{ r.plan.objective }}</strong> <span class="muted">{{ r.plan.ts[:16].replace('T', ' ') }} &middot; {{ t('runs.state_' ~ r.state) }}</span></p>
+  <p>{{ t('runs.queries') }}: {{ r.plan.queries | join(' · ') }}{% if r.plan.counter_queries %}<br>{{ t('runs.counter') }}: {{ r.plan.counter_queries | join(' · ') }}{% endif %}<br>
+     <span class="muted">{{ t('runs.calls') }} {{ r.plan.limits.model_calls }}, {{ t('runs.tokens') }} {{ r.plan.limits.tokens }}, {{ t('runs.seconds') }} {{ r.plan.limits.seconds }}</span></p>
+  {% if r.state in ('planned', 'interrupted', 'failed', 'cancelled', 'timed_out') %}
+  <form method="post" action="/runs/{{ r.id }}/approve">
+    {% if model %}<p><label><input type="checkbox" name="use_model" value="yes"> {{ t('runs.use_model') }}</label></p>{% endif %}
+    {% for c in catalogues %}<label><input type="checkbox" name="catalogue" value="{{ c }}"> {{ t('runs.send_to') }} {{ c }}</label> {% endfor %}
+    <button type="submit">{{ t('runs.approve') }}</button>
+  </form>
+  {% endif %}
+  {% if r.state == 'running' %}<form method="post" action="/runs/{{ r.id }}/cancel"><button type="submit" class="secondary">{{ t('runs.cancel') }}</button></form><p class="muted">{{ t('runs.reload') }}</p>{% endif %}
+  {% if r.steps %}<details><summary>{{ t('runs.log') }} ({{ r.steps | length }})</summary><ul>{% for s in r.steps %}<li>{{ '' if s.ok else '! ' }}{{ s.name }}{% if s.detail.query %}: {{ s.detail.query }}{% endif %}{% if s.detail.found is defined %} &rarr; {{ s.detail.found | length }}{% endif %}{% if s.detail.error %} &ndash; {{ s.detail.error }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+  {% if r.draft %}<details><summary>{{ t('runs.report') }} ({{ r.draft.status }})</summary><pre dir="auto" class="cite-text">{{ r.draft.text }}</pre>
+    {% if r.draft.status == 'pending' %}<form method="post" action="/runs/{{ r.id }}/decide"><label>{{ t('runs.reason') }} <input type="text" name="reason" maxlength="500"></label> <button type="submit" name="decision" value="accept">{{ t('runs.accept') }}</button> <button type="submit" name="decision" value="reject" class="secondary">{{ t('runs.reject') }}</button></form>{% endif %}</details>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

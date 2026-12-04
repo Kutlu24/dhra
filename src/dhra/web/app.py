@@ -85,7 +85,9 @@ from dhra.presentation import LANGUAGES as PRESENTATION_LANGUAGES, PresentationE
 from dhra.importers import ingest_xml
 from dhra.connections import ConnectionStore, local_secret, master_key
 from dhra.institution import institutional
-from dhra import capabilities
+from dhra import capabilities, orcid
+from dhra.discovery.providers import enabled_providers
+from dhra.interchange import standards
 from dhra.rerank import RerankConfig
 from dhra.semantic import EmbedConfig
 from dhra.llm import LLMClient, LLMConfig, LLMError, LLMProfile, load_profiles
@@ -110,6 +112,7 @@ from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
 from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
+from dhra.web.agent_routes import AgentContext, register_agent_routes
 from dhra.web.audio_routes import AudioContext, register_audio_routes
 from dhra.web.model_access import may_use
 from dhra.web.read_only import NOTICE, ReadOnlyMiddleware, read_only
@@ -1744,6 +1747,42 @@ def build_app(
     register_work_routes(app, WorkContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
     ))
+    def _may_continue(request: Request, store: DHRARepo) -> Callable[[], bool]:
+        account = _current_user(request)
+        return (lambda: True) if account is None else (lambda: _may_write(account.user_id, store))
+
+    register_agent_routes(app, AgentContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+        llm=_require_llm, llm_available=lambda r: _llm_client_or_none(r) is not None, catalogues=enabled_providers,
+        may_continue=_may_continue,
+    ))
+
+    @app.get("/standards", response_class=HTMLResponse)
+    def standards_page(request: Request, problem: str = "") -> HTMLResponse:
+        return templates.TemplateResponse(request, "standards.html", _ctx(
+            "standards", request, people=orcid.known(_current_repo(request)), problem=problem), status_code=400 if problem else 200)
+
+    @app.post("/standards/orcid", response_model=None)
+    def standards_orcid(request: Request, person: str = Form(...), value: str = Form(""), actor: str = Form("researcher")) -> Response:
+        repo = _current_repo(request)
+        _require_room(request, repo, new_text=len(person) + 40)
+        try:
+            with _writing(repo):
+                orcid.record(repo, person=person, value=value, actor=_actor(request, actor))
+        except ValueError as exc:
+            return standards_page(request, problem=str(exc))
+        return RedirectResponse("/standards", status_code=303)
+
+    @app.get("/export/prov.jsonld")
+    def export_prov(request: Request) -> Response:
+        return Response(standards.prov_jsonld(_current_repo(request)), media_type="application/ld+json",
+                        headers={"Content-Disposition": 'attachment; filename="dhra-prov.jsonld"'})
+
+    @app.get("/export/dublincore.xml")
+    def export_dublin_core(request: Request) -> Response:
+        return Response(standards.dublin_core(_current_repo(request)), media_type="application/xml",
+                        headers={"Content-Disposition": 'attachment; filename="dhra-dublincore.xml"'})
+
     register_audio_routes(app, AudioContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
         # recordings of people never go into a store that visitors share

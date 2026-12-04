@@ -32,7 +32,7 @@ def test_browser_resources_stay_on_site(tmp_path):
     interpreter = c.get("/interpreter/")
     assert interpreter.status_code == 200
     assert "fonts.googleapis.com" not in interpreter.text
-    assert "/static/fonts/ibmplexsans-latin.woff2" in interpreter.text
+    assert "/static/fonts/instrumentsans-latin.woff2" in interpreter.text
 
 
 def test_denial_audit_omits_url_and_secret_values(tmp_path, caplog):

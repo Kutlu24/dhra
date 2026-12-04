@@ -29,7 +29,7 @@
   <button type="submit">{{ t('integrity.save') }}</button>
 </form>
 {% if by_item %}
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0"><table>
 {% for id, l in by_item.items() %}
 <tr><td><code>{{ id }}</code></td><td>{{ l }}</td><td>
 {% if l in ('restricted', 'community-protocol') %}
@@ -66,7 +66,7 @@
 <p>{{ t('integrity.metrics_help') }}</p>
 {% if metrics.warning %}<p class="alert"><strong>{{ t('integrity.metrics_warning') }}</strong></p>{% endif %}
 {% if metrics.sessions %}
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0"><table>
 <tr><th>{{ t('integrity.m_began') }}</th><th>{{ t('integrity.m_length') }}</th><th>{{ t('integrity.m_first') }}</th><th>{{ t('integrity.m_docs') }}</th><th>{{ t('integrity.m_complications') }}</th></tr>
 {% for s in metrics.sessions[-10:] %}
 <tr><td>{{ s.began[:16] }}</td><td>{{ s.length_s }}</td><td>{{ s.time_to_first_answer_s if s.time_to_first_answer_s is not none else '-' }}</td><td>{{ s.documents_processed }}</td><td>{{ s.complications }}</td></tr>

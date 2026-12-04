@@ -1,5 +1,6 @@
-{% macro evidence_card(locator, text, rationale=None, source_label=None, use_as_evidence_url=None, open_source_url=None) %}
-<div class="card evidence-card">
+{% macro evidence_card(locator, text, rationale=None, source_label=None, use_as_evidence_url=None, open_source_url=None, stance=None, against=False) %}
+<div class="card evidence-card{% if against %} evidence-card--against{% endif %}">
+  {% if stance %}<span class="stance">{{ stance }}</span>{% endif %}
   <blockquote>&ldquo;{{ text }}&rdquo;</blockquote>
   <div class="meta">
     <a class="locator" href="/locator/{{ locator.item_id }}/{{ locator.rep_id }}/{{ locator.start }}/{{ locator.end }}">{{ locator.item_id }} / {{ locator.rep_id }} [{{ locator.start }}:{{ locator.end }}]</a>
@@ -22,46 +23,46 @@
 </span>
 {% endmacro %}
 
-{% macro claim_card(assessment, lang, provenance=None) %}
-<div class="card claim-card">
-  <div>{{ status_badge(assessment.status, lang) }}</div>
-  <p class="claim-text">&ldquo;{{ assessment.claim_text }}&rdquo;</p>
-  <p class="status-explain">{{ assessment.note }}</p>
-
-  {% set supporting_nodes = provenance.supporting if provenance else [] %}
-  {% set contradicting_nodes = provenance.contradicting if provenance else [] %}
-  {% set negating_nodes = provenance.negating if provenance else [] %}
-
-  {% if supporting_nodes %}
-  <div class="evidence-group-title">{{ t('claim_detail.supporting') }}</div>
-  {% for node in supporting_nodes %}
-    {{ evidence_card(node.locator, node.resolved_text, source_label=node.source_id,
-       open_source_url='/locator/' ~ node.locator.item_id ~ '/' ~ node.locator.rep_id ~ '/' ~ node.locator.start ~ '/' ~ node.locator.end) }}
-  {% endfor %}
-  {% elif assessment.supporting %}
-    {% for loc in assessment.supporting %}
-    <div class="card evidence-card"><div class="meta"><a class="locator" href="/locator/{{ loc.item_id }}/{{ loc.rep_id }}/{{ loc.start }}/{{ loc.end }}">{{ loc.item_id }} / {{ loc.rep_id }} [{{ loc.start }}:{{ loc.end }}]</a></div></div>
-    {% endfor %}
-  {% endif %}
-
-  {% if contradicting_nodes %}
-  <div class="evidence-group-title contradicting">{{ t('claim_detail.contradicting') }}</div>
-  {% for node in contradicting_nodes %}
-    {{ evidence_card(node.locator, node.resolved_text, source_label=node.source_id,
-       open_source_url='/locator/' ~ node.locator.item_id ~ '/' ~ node.locator.rep_id ~ '/' ~ node.locator.start ~ '/' ~ node.locator.end) }}
-  {% endfor %}
-  {% endif %}
-
-  {% if negating_nodes %}
-  <div class="evidence-group-title">{{ t('claim_detail.negating') }}</div>
-  {% for node in negating_nodes %}
-    {{ evidence_card(node.locator, node.resolved_text, source_label=node.source_id,
-       open_source_url='/locator/' ~ node.locator.item_id ~ '/' ~ node.locator.rep_id ~ '/' ~ node.locator.start ~ '/' ~ node.locator.end) }}
-  {% endfor %}
-  {% endif %}
-
-  <div class="actions">
-    <a href="/claims/new?item_id=&amp;rep_id=&amp;start=&amp;end=">{{ t('claim_detail.reassess') }}</a>
+{% macro claim_card(assessment, lang, provenance=None, judged=False) %}
+{% set supporting_nodes = provenance.supporting if provenance else [] %}
+{% set contradicting_nodes = provenance.contradicting if provenance else [] %}
+{% set negating_nodes = provenance.negating if provenance else [] %}
+<div class="claim-view claim-card">
+  <h1 class="claim-text">{{ assessment.claim_text }}</h1>
+  <dl class="status-strip">
+    <div><dt>{{ t('claim_detail.strip_status') }}</dt><dd>{{ status_badge(assessment.status, lang) }}</dd></div>
+    <div><dt>{{ t('claim_detail.supporting') }}</dt><dd>{{ assessment.supporting | length }}</dd></div>
+    <div><dt>{{ t('claim_detail.contradicting') }}</dt><dd>{{ assessment.contradicting | length }}</dd></div>
+    {% if assessment.negating %}<div><dt>{{ t('claim_detail.negating') }}</dt><dd>{{ assessment.negating | length }}</dd></div>{% endif %}
+    <div><dt>{{ t('claim_detail.strip_independence') }}</dt><dd>{{ t('claim_detail.independence_recorded') if judged else t('claim_detail.independence_none') }}</dd></div>
+  </dl>
+  <div class="claim-columns">
+    <div class="claim-passages">
+      {% if supporting_nodes %}
+        {% for node in supporting_nodes %}
+          {{ evidence_card(node.locator, node.resolved_text, source_label=node.source_id, stance=t('claim_detail.supports'),
+             open_source_url='/locator/' ~ node.locator.item_id ~ '/' ~ node.locator.rep_id ~ '/' ~ node.locator.start ~ '/' ~ node.locator.end) }}
+        {% endfor %}
+      {% elif assessment.supporting %}
+        {% for loc in assessment.supporting %}
+        <div class="card evidence-card"><span class="stance">{{ t('claim_detail.supports') }}</span><div class="meta"><a class="locator" href="/locator/{{ loc.item_id }}/{{ loc.rep_id }}/{{ loc.start }}/{{ loc.end }}">{{ loc.item_id }} / {{ loc.rep_id }} [{{ loc.start }}:{{ loc.end }}]</a></div></div>
+        {% endfor %}
+      {% endif %}
+      {% for node in contradicting_nodes %}
+        {{ evidence_card(node.locator, node.resolved_text, source_label=node.source_id, stance=t('claim_detail.contradicts'), against=True,
+           open_source_url='/locator/' ~ node.locator.item_id ~ '/' ~ node.locator.rep_id ~ '/' ~ node.locator.start ~ '/' ~ node.locator.end) }}
+      {% endfor %}
+      {% for node in negating_nodes %}
+        {{ evidence_card(node.locator, node.resolved_text, source_label=node.source_id, stance=t('claim_detail.negates'), against=True,
+           open_source_url='/locator/' ~ node.locator.item_id ~ '/' ~ node.locator.rep_id ~ '/' ~ node.locator.start ~ '/' ~ node.locator.end) }}
+      {% endfor %}
+    </div>
+    <div class="claim-about">
+      <h2>{{ t('claim_detail.about_status') }}</h2>
+      <p>{{ status_meaning(assessment.status, lang) }}</p>
+      <p class="status-explain">{{ assessment.note }}</p>
+      <div class="action-row"><a class="btn btn-secondary" href="/claims/new?item_id=&amp;rep_id=&amp;start=&amp;end=">{{ t('claim_detail.reassess') }}</a></div>
+    </div>
   </div>
 </div>
 {% endmacro %}

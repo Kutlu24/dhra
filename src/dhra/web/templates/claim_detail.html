@@ -3,7 +3,7 @@
 {% from "macros/graph.html" import provenance_graph with context %}
 {% block title %}{{ assessment.claim_id }} -- DHRA{% endblock %}
 {% block content %}
-{{ claim_card(assessment, lang, provenance=provenance) }}
+{{ claim_card(assessment, lang, provenance=provenance, judged=(judgements | length > 0)) }}
 {% if stale %}<p class="alert"><strong>{{ t('claim_detail.old_rule') }}</strong></p>{% endif %}
 {% if review_reasons %}<div class="alert"><strong>{{ t('integrity.review') }}</strong><ul>{% for r in review_reasons %}<li>{{ r }}</li>{% endfor %}</ul><a href="/integrity">{{ t('integrity.title') }}</a></div>{% endif %}
 {% if assessment.premises %}<h2>{{ t('integrity.premises_head') }}</h2><ul>{% for p in assessment.premises %}<li><code>{{ p }}</code></li>{% endfor %}</ul>{% endif %}

@@ -54,7 +54,7 @@
 
 <h2>{{ t('dashboard.recent_heading') }}</h2>
 {% if recent %}
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0">
   <table>
     <tr><th>{{ t('trace.col_ts') }}</th><th>{{ t('trace.col_type') }}</th></tr>
     {% for e in recent %}

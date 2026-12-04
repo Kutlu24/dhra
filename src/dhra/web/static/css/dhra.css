@@ -12,34 +12,34 @@
    Keep axe color-contrast green when touching any color token. */
 
 @font-face {
-  font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400 600; font-display: swap;
-  src: url('/static/fonts/ibmplexsans-latin.woff2') format('woff2');
+  font-family: 'Instrument Sans'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('/static/fonts/instrumentsans-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Instrument Sans'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('/static/fonts/instrumentsans-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400 600; font-display: swap;
-  src: url('/static/fonts/ibmplexsans-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-family: 'Newsreader'; font-style: italic; font-weight: 400 600; font-display: swap;
+  src: url('/static/fonts/newsreader-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: 'IBM Plex Serif'; font-style: normal; font-weight: 400; font-display: swap;
-  src: url('/static/fonts/ibmplexserif-latin.woff2') format('woff2');
+  font-family: 'Newsreader'; font-style: italic; font-weight: 400 600; font-display: swap;
+  src: url('/static/fonts/newsreader-italic-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'IBM Plex Serif'; font-style: normal; font-weight: 400; font-display: swap;
-  src: url('/static/fonts/ibmplexserif-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-family: 'Newsreader'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('/static/fonts/newsreader-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: 'IBM Plex Serif'; font-style: normal; font-weight: 600; font-display: swap;
-  src: url('/static/fonts/ibmplexserif-600-latin.woff2') format('woff2');
+  font-family: 'Newsreader'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('/static/fonts/newsreader-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'IBM Plex Serif'; font-style: normal; font-weight: 600; font-display: swap;
-  src: url('/static/fonts/ibmplexserif-600-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap;
@@ -60,8 +60,8 @@
   --amber: #7d5208; --amber-soft: #f8f0e0;
   --red: #a13b2e; --red-soft: #f7ece9;
   --radius: 8px; --radius-lg: 12px;
-  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-serif: 'IBM Plex Serif', Georgia, serif;
+  --font-ui: 'Instrument Sans', system-ui, sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
   --shadow-sm: 0 1px 2px rgba(20, 18, 10, .05);
   --shadow-md: 0 2px 6px rgba(20, 18, 10, .08), 0 1px 2px rgba(20, 18, 10, .04);
@@ -1142,4 +1142,125 @@ main details > :last-child { margin-bottom: 1.15rem; }
   .page-head__actions { justify-content: flex-start; }
   .chat-bubble { max-width: 100%; }
   .table-wrap table { min-width: 28rem; }
+}
+
+/* =====================================================================
+   v5 "editorial" refresh (owner's choice, 2026-12-04): Instrument Sans
+   for the interface, Newsreader for claims and quoted sources; warm
+   white paper, ink rules, one cobalt accent. The v4 dark frame becomes a
+   light one by redefining its tokens. Keep text pairs at WCAG AA in both
+   colour schemes.
+   ===================================================================== */
+:root {
+  --bg: #fcfcfa; --surface: #ffffff; --surface-2: #f4f4ef; --border: #e6e6df;
+  --text: #14140f; --text-muted: #5f5f56;
+  --accent: #2740c4; --accent-soft: #e9ecfb; --accent-contrast: #ffffff;
+  --mint: #2740c4; --mint-deep: #ffffff;
+  --ink: #f7f7f3; --ink-text: #14140f; --ink-muted: #5f5f56; --ink-border: #e6e6df;
+  --nav-chip-bg: transparent; --nav-chip-text: #5f5f56;
+  --red: #a3341f; --red-soft: #fcf0ec;
+  --radius: 8px; --radius-lg: 10px;
+  --shadow-sm: none;
+  --shadow-md: 0 8px 22px -16px rgba(20, 20, 15, .28);
+  --shadow-lg: 0 20px 44px -24px rgba(20, 20, 15, .35);
+  --rule: #14140f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121210; --surface: #1a1a17; --surface-2: #20201c; --border: #33332d;
+    --text: #ecebe4; --text-muted: #aaa99f;
+    --accent: #9db0ff; --accent-soft: #232844; --accent-contrast: #0e1330;
+    --mint: #9db0ff; --mint-deep: #0e1330;
+    --ink: #171714; --ink-text: #ecebe4; --ink-muted: #aaa99f; --ink-border: #33332d;
+    --nav-chip-bg: transparent; --nav-chip-text: #aaa99f;
+    --red: #f2a393; --red-soft: #34201c;
+    --shadow-sm: none;
+    --rule: #ecebe4;
+  }
+}
+body { background-image: none; }
+
+h1 { font-family: var(--font-serif); font-weight: 400; font-size: 2.4rem; line-height: 1.15; letter-spacing: -.02em; }
+h2 { font-family: var(--font-ui); font-size: .85rem; text-transform: none; letter-spacing: 0; font-weight: 600; }
+h2::before { display: none; }
+.dashboard-hero h1, .welcome-hero h1 { font-weight: 400; }
+
+/* frame: quiet paper sidebar and footer */
+.wordmark { font-family: var(--font-serif); font-weight: 500; font-size: 1.7rem; letter-spacing: -.02em; }
+.wordmark img { box-shadow: none; }
+.nav-section-title { text-transform: none; letter-spacing: 0; font-size: .8rem; padding: .45rem .65rem; }
+.nav-section-title:hover { background: var(--surface-2); }
+.nav-section[open] > .nav-section-title { color: var(--text-muted); }
+aside nav a { opacity: 1; font-weight: 400; border: 1px solid transparent; }
+aside nav a:hover { background: var(--surface); border-color: var(--border); }
+aside nav a.active, aside nav a.active:hover {
+  background: var(--surface); color: var(--accent); border-color: var(--border); font-weight: 600; box-shadow: none;
+}
+aside .lang-switch { background: var(--surface); }
+aside .lang-switch a:hover { background: var(--accent-soft); color: var(--accent); }
+aside .lang-switch a.active { color: var(--accent-contrast); background: var(--accent); }
+.llm-switch select { background: var(--surface); }
+.site-footer { box-shadow: none; border-top: 1px solid var(--ink-border); }
+
+.brand-tagline {
+  background: transparent; color: var(--text); box-shadow: none;
+  border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: .2rem 0 1.1rem;
+}
+.brand-tagline::after { display: none; }
+.brand-tagline-mark { display: none; }
+.brand-tagline-eyebrow { font-family: var(--font-ui); text-transform: none; letter-spacing: 0; font-size: .75rem; }
+.brand-tagline-title { font-weight: 500; }
+
+/* controls: ink pills */
+button, input[type=submit], .btn {
+  background: var(--text); color: var(--bg); border-color: var(--text); box-shadow: none;
+}
+button.secondary, .btn.btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--rule); box-shadow: none; }
+.auth-badge button { background: none; color: var(--accent); }
+.chip button, .demo-banner .dismiss { background: none; }
+.chip button { color: inherit; }
+.demo-banner .dismiss { color: var(--amber); }
+
+.hero { background: var(--surface); box-shadow: none; }
+.hero-step-num, .flow-num { background: var(--text); color: var(--bg); box-shadow: none; }
+.flow-step--warn .flow-num { background: var(--amber); color: var(--amber-contrast); }
+.card, .stat-tile, .feature-card { box-shadow: none; }
+.tile-link::before, a.stat-tile::before { display: none; }
+.stat-tile .value { font-family: var(--font-serif); font-weight: 500; font-size: 2rem; }
+th { text-transform: none; letter-spacing: 0; font-size: .8rem; }
+.panel__title, .form-section > legend, .form-section > .form-section__title, .stat-tile .label {
+  text-transform: none; letter-spacing: 0; font-size: .85rem;
+}
+.panel__head .panel__title::before, .form-section > .form-section__title::before { display: none; }
+
+/* quotations carry the page */
+.evidence-card { border: none; border-top: 1px solid var(--border); border-radius: 0; background: transparent; margin: 0; padding: 1.2rem 0; }
+.evidence-card:hover { border-color: var(--border); }
+.evidence-card blockquote { border-left: none; padding-left: 0; font-size: 1.3rem; line-height: 1.45; }
+.evidence-card .stance { display: block; font-size: .82rem; font-weight: 600; color: var(--accent); margin-bottom: .45rem; }
+.evidence-card--against { background: var(--red-soft); padding-left: 1.2rem; padding-right: 1.2rem; }
+.evidence-card--against .stance { color: var(--red); }
+/* muted text and links on the tinted card keep AA contrast */
+.evidence-card--against .meta { color: var(--text); }
+
+/* claim page: claim, status strip, passages beside the explanation */
+.claim-view { margin-bottom: 2rem; }
+.claim-view h1.claim-text { font-size: clamp(1.9rem, 3.4vw, 2.9rem); line-height: 1.14; max-width: 30ch; margin: 0 0 1.4rem; overflow-wrap: anywhere; }
+.status-strip { display: flex; flex-wrap: wrap; margin: 0 0 1.8rem; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.status-strip > div { flex: 1 1 9rem; padding: .85rem 1.1rem .85rem 0; }
+.status-strip > div:first-child { flex-grow: 2; }
+.status-strip > div + div { padding-left: 1.1rem; border-left: 1px solid var(--border); }
+.status-strip dt { font-size: .82rem; color: var(--text-muted); margin-bottom: .35rem; }
+.status-strip dd { margin: 0; font-family: var(--font-serif); font-size: 1.4rem; line-height: 1.25; }
+.status-strip dd .status-badge { font-family: var(--font-ui); font-size: 1rem; flex-wrap: wrap; }
+.claim-columns { display: flex; flex-wrap: wrap; gap: 2.2rem; align-items: flex-start; }
+.claim-passages { flex: 3 1 26rem; min-width: 0; }
+.claim-passages .evidence-card:first-child { border-top: none; padding-top: 0; }
+.claim-passages .evidence-card--against:first-child { padding-top: 1.2rem; }
+.claim-about { flex: 1 1 14rem; min-width: 0; }
+.claim-about h2 { font-family: var(--font-serif); font-size: 1.4rem; font-weight: 500; color: var(--text); margin: 0 0 .5rem; }
+@media (max-width: 720px) {
+  aside nav a { background: var(--surface); border-color: var(--border); }
+  aside nav a.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+  .status-strip > div, .status-strip > div + div { padding-left: 0; border-left: none; flex-basis: 45%; }
 }

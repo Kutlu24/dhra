@@ -17,3 +17,4 @@ deploy/vm/.env
 deploy/vm/certs/
 !deploy/vm/.env.example
 deploy/vm/secrets/
+image-vulnerabilities.ci.json

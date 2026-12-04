@@ -1,0 +1,49 @@
+name: Security and regression
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Parser tools for acceptance tests
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-ara tesseract-ocr-tur
+      - name: Install pinned runtime and test tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c deploy/constraints.txt -e '.[dev]' pip-audit bandit
+      - name: Pinned dependency audit
+        run: pip-audit -r deploy/constraints.txt --no-deps --disable-pip
+      - name: Python static scan (high severity gate)
+        run: bandit -r src/dhra -lll
+      - name: Offline regression suite
+        run: PYTHONPATH=src:. pytest -q
+      - name: Source secret scan
+        run: |
+          docker run --rm -v "$PWD:/source:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            fs --scanners secret --quiet --format json --output /tmp/source-secrets.json --exit-code 1 /source
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build current image
+        run: docker build --pull -t dhra:ci .
+      - name: Image vulnerability report
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD:/out" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image \
+            --scanners vuln --format json --output /out/image-vulnerabilities.ci.json dhra:ci
+      - name: Release security gate
+        run: python scripts/check_image_gate.py image-vulnerabilities.ci.json

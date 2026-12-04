@@ -39,10 +39,14 @@ def test_gate_b_config_passes_narrow_synthetic_profile():
               "DHRA_DOMAIN": "research.unibe.ch", "DHRA_PUBLIC_URL": "https://research.unibe.ch",
               "DHRA_SWITCH_AFFILIATIONS": "unibe.ch", "DHRA_SWITCH_CLIENT_ID": "synthetic",
               "DHRA_SWITCH_CLIENT_SECRET": "synthetic", "TLS_SETTING": "/certs/fullchain.pem /certs/privkey.pem",
+              "DHRA_MEMBER_SESSION_MAX_AGE": "86400",
               "DHRA_LLM_MODELS": '[{"id":"synthetic","model":"synthetic","base_url":"https://gpustack.unibe.ch/v1","api_key_env":"DHRA_UNIBE_API_KEY"}]',
               "DHRA_UNIBE_API_KEY": "synthetic", "GPUSTACK_BASE_URL": "https://gpustack.unibe.ch/v1",
               "GPUSTACK_API_KEY": "synthetic", "STT_PROVIDER": "gpustack", "TRANSLATE_PROVIDER": "gpustack",
-              "TTS_ENABLED": "false"}
+              "TTS_ENABLED": "false", "DHRA_CONNECTIONS_KEY": "y" * 32, "DHRA_BYOK_POLICY": "disabled",
+              "DHRA_LIMIT_LLM_CONCURRENT": "2", "DHRA_LIMIT_LLM_TOKEN_ESTIMATE_PER_DAY": "500000",
+              "DHRA_LIMIT_LLM_TOKEN_ESTIMATE_PER_DAY_TOTAL": "15000000",
+              "DHRA_LIMIT_LLM_TOKEN_ESTIMATE_PER_PROJECT_DAY": "1000000"}
     assert checker["check"](values, "b") == []
     values["TLS_SETTING"] = "none"
     assert any("TLS" in issue for issue in checker["check"](values, "b"))
@@ -56,10 +60,12 @@ def test_gate_b_rejects_external_model_and_speech_routes():
               "DHRA_DOMAIN": "research.unibe.ch", "DHRA_PUBLIC_URL": "https://research.unibe.ch",
               "DHRA_SWITCH_AFFILIATIONS": "unibe.ch", "DHRA_SWITCH_CLIENT_ID": "synthetic",
               "DHRA_SWITCH_CLIENT_SECRET": "synthetic", "TLS_SETTING": "/certs/fullchain.pem /certs/privkey.pem",
+              "DHRA_MEMBER_SESSION_MAX_AGE": "0",
               "DHRA_LLM_MODELS": '[{"id":"external","model":"test","base_url":"https://api.example.org/v1","api_key_env":"DHRA_UNIBE_API_KEY"}]',
               "DHRA_UNIBE_API_KEY": "synthetic", "GPUSTACK_BASE_URL": "https://gpustack.unibe.ch/v1",
               "GPUSTACK_API_KEY": "synthetic", "STT_PROVIDER": "auto", "TRANSLATE_PROVIDER": "gpustack",
-              "TTS_ENABLED": "true", "GROQ_API_KEY": "synthetic",
+              "TTS_ENABLED": "true", "GROQ_API_KEY": "synthetic", "DHRA_CONNECTIONS_KEY": "x" * 32,
+              "DHRA_BYOK_POLICY": "allow",
               "DHRA_OCR_MODELS": '[{"id":"external","kind":"anthropic"}]',
               "DHRA_COMPLIANCE_URL": "https://api.example.org/v1"}
     issues = checker["check"](values, "b")
@@ -69,6 +75,9 @@ def test_gate_b_rejects_external_model_and_speech_routes():
     assert any("GROQ_API_KEY" in issue for issue in issues)
     assert any("DHRA_OCR_MODELS" in issue for issue in issues)
     assert any("DHRA_COMPLIANCE_URL" in issue for issue in issues)
+    assert any("DHRA_CONNECTIONS_KEY" in issue for issue in issues)
+    assert any("DHRA_BYOK_POLICY" in issue for issue in issues)
+    assert any("DHRA_MEMBER_SESSION_MAX_AGE" in issue for issue in issues)
 
 
 def test_preflight_never_prints_secret_values(tmp_path):

@@ -37,10 +37,11 @@ import os
 import shutil
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import ContextManager
 
 from dhra.llm import LLMClient, LLMConfig, LLMError
 from dhra.repo import DHRARepo
@@ -56,6 +57,10 @@ class Limits:
     llm_per_day: int = 100
     llm_per_day_total: int = 3000
     llm_input_chars: int = 120_000
+    llm_concurrent: int = 2
+    llm_token_estimate_per_day: int = 500_000
+    llm_token_estimate_per_day_total: int = 15_000_000
+    llm_token_estimate_per_project_day: int = 1_000_000
     speech_per_day: int = 600
     speech_per_day_total: int = 5000
     checks_per_day: int = 20
@@ -114,27 +119,38 @@ class Ledger:
     def take(self, kind: str, who: str | None, *, per_user: int = 0, total: int = 0) -> str | None:
         """Counts one use unless a limit is reached. Returns None (counted),
         "user" or "total" (refused, nothing counted)."""
+        return self.take_units(kind, who, 1, per_user=per_user, total=total)
+
+    def take_units(self, kind: str, who: str | None, amount: int, *, per_user: int = 0, total: int = 0) -> str | None:
+        """Atomically reserve a nonnegative amount against daily limits."""
+        if amount < 0:
+            raise ValueError("usage amount must be nonnegative")
         with self._lock:
             self._roll()
             bucket = self._counts.setdefault(kind, {})
-            if total and bucket.get("*", 0) >= total:
+            if total and bucket.get("*", 0) + amount > total:
                 return "total"
-            if who is not None and per_user and bucket.get(who, 0) >= per_user:
+            if who is not None and per_user and bucket.get(who, 0) + amount > per_user:
                 return "user"
-            bucket["*"] = bucket.get("*", 0) + 1
+            bucket["*"] = bucket.get("*", 0) + amount
             if who is not None:
-                bucket[who] = bucket.get(who, 0) + 1
+                bucket[who] = bucket.get(who, 0) + amount
             self._save()
             return None
 
     def give_back(self, kind: str, who: str | None = None) -> None:
         """Undoes one count (from the total and, if named, from that user)."""
+        self.give_back_units(kind, who, 1)
+
+    def give_back_units(self, kind: str, who: str | None, amount: int) -> None:
+        if amount < 0:
+            raise ValueError("usage amount must be nonnegative")
         with self._lock:
             self._roll()
             bucket = self._counts.get(kind, {})
             for key in ("*", who):
                 if key is not None and bucket.get(key, 0) > 0:
-                    bucket[key] -= 1
+                    bucket[key] = max(0, bucket[key] - amount)
             self._save()
 
     def used(self, kind: str, who: str = "*") -> int:
@@ -160,6 +176,7 @@ class Usage:
         self.limits, self.ledger = limits, ledger
         self._hourly = AttemptLimiter(limits.llm_per_hour, 60 * 60) if limits.llm_per_hour else None
         self._hour_lock = threading.Lock()
+        self._model_slots = threading.BoundedSemaphore(limits.llm_concurrent) if limits.llm_concurrent else None
         self._store_locks: dict[str, threading.Lock] = {}
         self._store_locks_guard = threading.Lock()
 
@@ -172,19 +189,49 @@ class Usage:
 
     # --- model requests and other counted actions ---------------------------
 
-    def llm(self, who: str, exempt: bool, *, characters: int = 0, count: bool = True) -> Refusal | None:
+    @contextmanager
+    def model_slot(self) -> Iterator[None]:
+        """Reject excess concurrent model work before spending a request quota."""
+        if self._model_slots is None:
+            yield
+            return
+        if not self._model_slots.acquire(blocking=False):
+            raise LimitReached("The model is busy; try again shortly.")
+        try:
+            yield
+        finally:
+            self._model_slots.release()
+
+    def llm(self, who: str, exempt: bool, *, characters: int = 0, count: bool = True,
+            estimated_tokens: int | None = None, project_id: str | None = None) -> Refusal | None:
         lim = self.limits
         if lim.llm_input_chars and characters > lim.llm_input_chars:
             return Refusal("limit.input_too_long", lim.llm_input_chars)
+        estimate = max(1, characters + 1024) if estimated_tokens is None else max(1, estimated_tokens)
         with self._hour_lock:
             if not exempt and self._hourly is not None and self._hourly.blocked(who):
                 return Refusal("limit.llm_hour", lim.llm_per_hour)
             per_user = 0 if exempt else lim.llm_per_day
             kind, total = self._budget("llm", who, lim.llm_per_day_total)
             if count:
+                token_kind, token_total = self._budget("llm_tokens", who, lim.llm_token_estimate_per_day_total)
+                token_user_limit = 0 if exempt else lim.llm_token_estimate_per_day
+                token_refusal = self.ledger.take_units(token_kind, who, estimate, per_user=token_user_limit,
+                                                       total=token_total)
+                if token_refusal:
+                    return Refusal("limit.model_tokens", token_user_limit if token_refusal == "user" else token_total)
+                project_kind = f"project:{project_id}:llm_tokens" if project_id else None
+                if project_kind and self.ledger.take_units(project_kind, None, estimate,
+                                                           total=lim.llm_token_estimate_per_project_day):
+                    self.ledger.give_back_units(token_kind, who, estimate)
+                    return Refusal("limit.project_tokens", lim.llm_token_estimate_per_project_day)
                 reached = self.ledger.take(kind, who, per_user=per_user, total=total)
                 if reached is None and not exempt and self._hourly is not None:
                     self._hourly.record(who)
+                if reached:
+                    self.ledger.give_back_units(token_kind, who, estimate)
+                    if project_kind:
+                        self.ledger.give_back_units(project_kind, None, estimate)
             elif total and self.ledger.used(kind) >= total:
                 reached = "total"
             else:
@@ -278,12 +325,20 @@ class LimitReached(LLMError):
 class LimitedLLMClient(LLMClient):
     """Asks before every single model call, however many one page makes."""
 
-    def __init__(self, config: LLMConfig, ask: Callable[[int], str | None]):
+    def __init__(self, config: LLMConfig, ask: Callable[[int, int], str | None],
+                 slot: Callable[[], ContextManager[None]] | None = None):
         super().__init__(config)
         self._ask = ask
+        self._slot = slot
 
     def complete(self, messages: list[dict], **kwargs) -> str:
-        refusal = self._ask(sum(len(str(m.get("content", ""))) for m in messages))
-        if refusal is not None:
-            raise LimitReached(refusal)
-        return super().complete(messages, **kwargs)
+        with self._slot() if self._slot is not None else nullcontext():
+            inputs = [str(m.get("content", "")) for m in messages]
+            characters = sum(len(item) for item in inputs)
+            # UTF-8 bytes plus the requested output ceiling is a conservative
+            # reservation, not a provider-reported billable token count.
+            estimate = sum(len(item.encode("utf-8")) for item in inputs) + max(0, int(kwargs.get("max_tokens", 1024)))
+            refusal = self._ask(characters, estimate)
+            if refusal is not None:
+                raise LimitReached(refusal)
+            return super().complete(messages, **kwargs)

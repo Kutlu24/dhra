@@ -83,7 +83,7 @@ from dhra.literature_watch import (
 from dhra.model_registry import GatewayTranscriber, ModelGatewayError, load_registry, registry_path_from_env, require_gateway, usable
 from dhra.presentation import LANGUAGES as PRESENTATION_LANGUAGES, PresentationError, make_presentation
 from dhra.importers import ingest_xml
-from dhra.connections import ConnectionStore, local_secret, master_key
+from dhra.connections import ConnectionStore, local_secret, master_key, previous_master_key
 from dhra.institution import institutional
 from dhra import capabilities, orcid
 from dhra.discovery.providers import enabled_providers
@@ -423,6 +423,10 @@ def build_app(
     # always returns the one shared `repo`. When set, a session cookie
     # (signed, see dhra.web.session) selects a per-account DHRARepo instead.
     account_store = AccountStore(accounts_dir) if accounts_dir is not None else None
+    member_age_raw = os.environ.get("DHRA_MEMBER_SESSION_MAX_AGE", "0").strip()
+    if not member_age_raw.isdigit():
+        raise ValueError("DHRA_MEMBER_SESSION_MAX_AGE must be a whole number of seconds")
+    member_session_max_age = int(member_age_raw)
     # single-user use (no accounts) has no limits
     usage = None if accounts_dir is None else Usage(limits or Limits.from_env(), Ledger(Path(accounts_dir) / "usage.json"))
     _serializer = make_serializer(session_secret or secrets.token_urlsafe(32)) if account_store is not None else None
@@ -431,6 +435,7 @@ def build_app(
     projects = None if accounts_dir is None else ProjectStore(accounts_dir)
     ocr_jobs = JobManager()
     master = master_key(accounts_dir if accounts_dir is not None else repo.root)  # a broken setting stops the start
+    previous_master = previous_master_key()
     demo = read_only(security.require_auth)
     if demo:
         repo.visitors_only = True
@@ -466,6 +471,9 @@ def build_app(
         account = account_store.get_by_id(user_id)
         if account is not None and issued < account.sessions_valid_from:
             return None  # signed in before the password was changed or a sign-in method removed
+        if (account is not None and member_session_max_age and membership_gate(account.identities, sign_in_providers or {})
+                and time.time() - issued > member_session_max_age):
+            return None  # a new SWITCH sign-in is needed to recheck current affiliation
         return account
 
     def _current_user(request: Request) -> Account | None:
@@ -697,6 +705,7 @@ def build_app(
         except AccountsError as exc:
             _login_limiter_user.record(user_key)
             _login_limiter_ip.record(ip_key)
+            log.warning('{"event":"login_failed"}')
             return templates.TemplateResponse(request, "login.html", _ctx("", request, error=str(exc)))
         _login_limiter_user.reset(user_key)
         if gate := membership_gate(account.identities, sign_in_providers or {}):
@@ -865,14 +874,17 @@ def build_app(
             account = _current_user(request)
             if account is None or master is None:
                 return None
-            return ConnectionStore(_repo_of(account).root, master, (session_secret or "", os.environ.get("DHRA_SESSION_SECRET_PREVIOUS", "")))
+            return ConnectionStore(_repo_of(account).root, master, (previous_master or "", session_secret or "",
+                                                                      os.environ.get("DHRA_SESSION_SECRET_PREVIOUS", "")))
         try:
             local = master or session_secret or local_secret(repo.root)
         except OCRError as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
-        return ConnectionStore(repo.root, local, (session_secret or "",))
+        return ConnectionStore(repo.root, local, (previous_master or "", session_secret or ""))
 
     def _own_profiles(request: Request) -> list[LLMProfile]:
+        if os.environ.get("DHRA_BYOK_POLICY", "allow").strip().lower() == "disabled":
+            return []
         if (account_store is not None and (_current_user(request) is None or master is None)):
             return []
         try:
@@ -915,11 +927,13 @@ def build_app(
         if usage is None:
             return LLMClient(profile.config)
 
-        def ask(characters: int) -> str | None:
-            refusal = usage.llm(*_who(request), characters=characters)
+        def ask(characters: int, estimated_tokens: int) -> str | None:
+            active = _active_project(request, _current_user(request))
+            refusal = usage.llm(*_who(request), characters=characters, estimated_tokens=estimated_tokens,
+                                project_id=active[0] if active else None)
             return None if refusal is None else _refusal_text(request, refusal)
 
-        return LimitedLLMClient(profile.config, ask)
+        return LimitedLLMClient(profile.config, ask, usage.model_slot)
 
     def _websearch_client_or_none() -> WebSearchClient | None:
         try:

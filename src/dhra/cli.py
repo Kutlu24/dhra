@@ -524,6 +524,7 @@ def cmd_user_delete(args: argparse.Namespace) -> None:
     """Deletes an account and all its research data for good (a user's
     deletion request, handled by the operator)."""
     from dhra.accounts import AccountStore
+    from dhra.projects import ProjectStore
 
     accounts_dir = args.accounts_dir or os.environ.get("DHRA_ACCOUNTS_DIR")
     if not accounts_dir:
@@ -535,7 +536,9 @@ def cmd_user_delete(args: argparse.Namespace) -> None:
     if not args.yes:
         raise SystemExit(f"this deletes {account.username!r} and all of its data for good; repeat with --yes")
     store.erase(account.user_id)
-    print(f"deleted {account.username!r} ({account.user_id}). Backups made earlier still contain it.")
+    ProjectStore(Path(accounts_dir)).forget_user(account.user_id)
+    print(f"deleted {account.username!r} ({account.user_id}) and its personal workspace. "
+          "Shared-project contributions may remain; earlier backups still contain data until expiry.")
 
 
 def cmd_web(args: argparse.Namespace) -> None:
@@ -746,7 +749,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
     p.set_defaults(func=cmd_user_unlink)
 
-    p = sub.add_parser("user-delete", help="delete an account and all its data for good")
+    p = sub.add_parser("user-delete", help="delete an account and personal workspace")
     p.add_argument("login", help="user name or e-mail address")
     p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
     p.add_argument("--yes", action="store_true", help="really delete")

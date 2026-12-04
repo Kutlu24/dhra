@@ -52,6 +52,19 @@ def check(values: dict[str, str], gate: str) -> list[str]:
     if values.get("INTERPRETER_EXTERNAL_FALLBACK", "false").lower() not in ("false", "0"):
         issues.append("INTERPRETER_EXTERNAL_FALLBACK must be false")
     if gate == "b":
+        for key in ("DHRA_LIMIT_LLM_CONCURRENT", "DHRA_LIMIT_LLM_TOKEN_ESTIMATE_PER_DAY",
+                    "DHRA_LIMIT_LLM_TOKEN_ESTIMATE_PER_DAY_TOTAL", "DHRA_LIMIT_LLM_TOKEN_ESTIMATE_PER_PROJECT_DAY"):
+            raw = values.get(key, "")
+            if not raw.isdigit() or int(raw) < 1:
+                issues.append(f"{key} must be a positive integer")
+        member_age = values.get("DHRA_MEMBER_SESSION_MAX_AGE", "")
+        if not member_age.isdigit() or not 0 < int(member_age) <= 86400:
+            issues.append("DHRA_MEMBER_SESSION_MAX_AGE must be between 1 and 86400 seconds")
+        connections_key = values.get("DHRA_CONNECTIONS_KEY", "")
+        if len(connections_key) < 32 or connections_key == values.get("DHRA_SESSION_SECRET"):
+            issues.append("DHRA_CONNECTIONS_KEY must be a separate key of at least 32 characters")
+        if values.get("DHRA_BYOK_POLICY") != "disabled":
+            issues.append("DHRA_BYOK_POLICY must be disabled until an institutional BYOK policy is approved")
         cert_paths = values.get("TLS_SETTING", "").split()
         if (len(cert_paths) != 2 or not all(path.startswith("/certs/") and ".." not in Path(path).parts
                                              for path in cert_paths)):

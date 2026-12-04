@@ -89,8 +89,8 @@ def test_chat_keeps_showing_evidence_when_the_limit_is_reached(tmp_path, fake_mo
 def test_every_model_call_is_asked_for_not_only_every_page(tmp_path, fake_model):
     usage = Usage(Limits(llm_per_day=2, llm_per_hour=0, llm_input_chars=50), Ledger(tmp_path / "u.json"))
 
-    def ask_limit(characters):
-        refusal = usage.llm("u:1", False, characters=characters)
+    def ask_limit(characters, estimated_tokens):
+        refusal = usage.llm("u:1", False, characters=characters, estimated_tokens=estimated_tokens)
         return refusal.key if refusal else None
 
     client = LimitedLLMClient(LLMConfig("https://m", "k", "m"), ask_limit)
@@ -101,6 +101,26 @@ def test_every_model_call_is_asked_for_not_only_every_page(tmp_path, fake_model)
     with pytest.raises(LimitReached, match="llm_day"):
         client.complete([{"role": "user", "content": "c"}])
     assert len(fake_model) == 2
+
+
+def test_model_concurrency_rejects_busy_work_without_spending_quota(tmp_path):
+    usage = Usage(Limits(llm_concurrent=1), Ledger(tmp_path / "u.json"))
+    with usage.model_slot():
+        with pytest.raises(LimitReached, match="busy"):
+            with usage.model_slot():
+                pass
+    assert usage.ledger.used("llm") == 0
+
+
+def test_estimated_model_tokens_have_user_and_shared_project_budgets(tmp_path):
+    usage = Usage(Limits(llm_per_hour=0, llm_token_estimate_per_day=100,
+                         llm_token_estimate_per_day_total=500, llm_token_estimate_per_project_day=80),
+                  Ledger(tmp_path / "u.json"))
+    assert usage.llm("u:anna", False, estimated_tokens=60, project_id="p1") is None
+    assert usage.llm("u:ben", False, estimated_tokens=30, project_id="p1").key == "limit.project_tokens"
+    assert usage.ledger.used("llm_tokens", "u:ben") == 0
+    assert usage.llm("u:anna", False, estimated_tokens=50, project_id="p2").key == "limit.model_tokens"
+    assert usage.llm("u:ben", False, estimated_tokens=30, project_id="p2") is None
 
 
 def test_counts_survive_a_restart_and_start_again_next_day(tmp_path):

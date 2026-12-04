@@ -81,6 +81,9 @@ Days are UTC days.
 | Setting (`DHRA_LIMIT_...`) | Default | What it limits |
 |---|---|---|
 | `LLM_PER_HOUR` / `LLM_PER_DAY` | 30 / 100 | model requests per user |
+| `LLM_CONCURRENT` | 2 | model calls in progress in this app process |
+| `LLM_TOKEN_ESTIMATE_PER_DAY` / `LLM_TOKEN_ESTIMATE_PER_DAY_TOTAL` | 500000 / 15000000 | conservative daily reservations: UTF-8 input bytes plus requested output limit, not provider-billed tokens |
+| `LLM_TOKEN_ESTIMATE_PER_PROJECT_DAY` | 1000000 | shared-project daily reservation across its members |
 | `LLM_PER_DAY_TOTAL` | 3000 | model requests, everyone together |
 | `LLM_INPUT_CHARS` | 120000 | text sent to a model in one request |
 | `SPEECH_PER_DAY` / `SPEECH_PER_DAY_TOTAL` | 600 / 5000 | interpreter utterances and read-aloud calls |
@@ -103,7 +106,7 @@ everything, and keeps 30 copies, so with that much data use fewer copies (`BACKU
 
 ## Deleting data
 
-Users delete single sources, all AI drafts, or their whole account on the "My account" page. An administrator can
+Users delete single sources, all AI drafts, or their personal account workspace on the "My account" page. Shared-project contributions remain with the project pending a separate owner review; see `docs/security/DATA_LIFECYCLE_POLICY.md`. An administrator can
 delete an account on request:
 
 ```sh
@@ -112,6 +115,19 @@ sudo docker compose exec --user user dhra dhra user-delete NAME-OR-EMAIL --yes
 
 Deleted data stays in earlier backups until they rotate out (the newest 30 daily copies are kept). **After restoring
 an older backup, repeat the deletions made since it was taken.**
+
+## Stored personal API keys
+
+The internal VM profile sets `DHRA_BYOK_POLICY=disabled`, so personal external model connections cannot be created or used. It also requires a separate `DHRA_CONNECTIONS_KEY` even if old encrypted connections exist. Do not reuse `DHRA_SESSION_SECRET` as this key. A policy decision is needed before enabling personal connections or adding exact hosts to `DHRA_BYOK_ALLOWED_HOSTS`.
+
+To rotate the encryption key, stop the app and take an encrypted backup. Put the new value in `DHRA_CONNECTIONS_KEY` and the old value in `DHRA_CONNECTIONS_KEY_PREVIOUS` in the protected `.env`, then run:
+
+```sh
+sudo docker compose stop dhra
+sudo docker compose run --rm --no-deps --user 1000:1000 --entrypoint python dhra scripts/rotate_connections.py /data/accounts
+```
+
+Keep the previous key until the script reports that every store was checked; then remove it and restart the app with `sudo docker compose up -d dhra`. The script never prints decrypted keys. A failed store leaves its old key usable for a later retry.
 
 ## Backups on the share
 
@@ -189,13 +205,23 @@ resolved image digest and SBOM for each release; a rebuild can differ from the p
 
 Before an internal beta, fill in the SWITCH and approved TLS settings and run `sudo python3 check_config.py .env --gate b`.
 The local Gate B preflight checks that configured model and speech routes stay on HTTPS `*.unibe.ch`, that
-read-aloud is disabled, and that external provider credentials are absent. It cannot prove how the remote
+read-aloud and personal external model connections are disabled, that a separate connections key exists, that SWITCH-linked sessions expire within 24 hours, and that external provider credentials are absent. It cannot prove how the remote
 gateway routes requests; the GPU owner must verify that separately.
 The checker prints setting names and errors only; it does not contact SWITCH or validate model permissions.
 
 The VM compose file disables demo seeding. `/healthz` is a minimal public liveness check; it does not prove that
 accounts, storage, SWITCH, GPU services or scholarly workflows work. Run `python3 smoke.py STAGING_ORIGIN` on an
 authorized staging endpoint, then the full checklist in `RELEASE_CHECKLIST.md`.
+
+The app emits sanitized JSON security events for failed logins and rejected requests. An operator can connect the
+following threshold check to the VM's approved monitoring/alerting system (exit 1 at 20 events in five minutes):
+
+```sh
+sudo docker compose logs --since 5m --no-color dhra | python3 check_security_logs.py --threshold 20
+```
+
+The summary prints counts only; the Docker JSON log driver rotates raw logs locally. Set incident contacts and
+alert ownership before Gate B.
 
 ## Security notes
 

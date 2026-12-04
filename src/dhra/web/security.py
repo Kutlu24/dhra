@@ -20,6 +20,8 @@ the stricter, internal-deployment behaviour is opt-in via environment:
 from __future__ import annotations
 
 import ipaddress
+import json
+import logging
 import os
 import threading
 import time
@@ -30,6 +32,8 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from fastapi.exceptions import HTTPException
+
+log = logging.getLogger("dhra.security")
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _PUBLIC_PATHS = frozenset({"/healthz", "/login", "/logout", "/signup", "/robots.txt", "/privacy", "/terms"})
@@ -338,13 +342,24 @@ class SecurityMiddleware:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
         path = scope.get("path", "")
         is_ws = scope["type"] == "websocket"
+
+        async def audit_send(message: dict) -> None:
+            if message["type"] == "http.response.start" and message["status"] in (401, 403, 413, 421, 429):
+                area = ("auth" if path.startswith(("/auth", "/login", "/password")) else
+                        "credentials" if path.startswith("/connections") else
+                        "model" if path.startswith(("/chat", "/assistant", "/ocr")) else
+                        "speech" if path.startswith("/interpreter") else "other")
+                # No URL, query string, account id, source text, token or client address.
+                log.warning(json.dumps({"event": "request_denied", "area": area, "status": message["status"]}))
+            await send(message)
+
         if self.config.allowed_hosts:
             try:
                 host = urlsplit("//" + headers.get("host", "")).hostname
             except ValueError:
                 host = None
             if host not in self.config.allowed_hosts:
-                await self._deny(scope, send, 421, "Unknown host name.")
+                await self._deny(scope, audit_send, 421, "Unknown host name.")
                 return
         method = scope.get("method", "GET")
 
@@ -354,25 +369,25 @@ class SecurityMiddleware:
         if self.config.trust_proxy and headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https":
             scheme = "https"
         if (is_ws or method not in _SAFE_METHODS) and not expected_cross_site and not self._origin_ok(headers, scheme):
-            await self._deny(scope, send, 403, "Cross-origin request refused.")
+            await self._deny(scope, audit_send, 403, "Cross-origin request refused.")
             return
 
         if self.config.require_auth and not self._public(path):
             if self.is_authenticated is None or not self.is_authenticated(headers):
                 if not is_ws and method in ("GET", "HEAD"):
-                    await self._deny(scope, send, 303, "Login required.", location="/login")
+                    await self._deny(scope, audit_send, 303, "Login required.", location="/login")
                 else:
-                    await self._deny(scope, send, 401, "Login required.")
+                    await self._deny(scope, audit_send, 401, "Login required.")
                 return
 
         if is_ws or method in _SAFE_METHODS:
-            await self.app(scope, receive, send)
+            await self.app(scope, receive, audit_send)
             return
 
         limit = self.config.interpreter_max_bytes if path.startswith("/interpreter") else self.config.max_upload_bytes
         declared = headers.get("content-length", "")
         if declared.isdigit() and int(declared) > limit:
-            await self._deny(scope, send, 413, f"Request body too large (limit {_human(limit)}).")
+            await self._deny(scope, audit_send, 413, f"Request body too large (limit {_human(limit)}).")
             return
 
         received = 0
@@ -398,11 +413,11 @@ class SecurityMiddleware:
                 # in a generic 400), the client gets the accurate 413.
                 if not sent_413:
                     sent_413 = True
-                    await self._deny(scope, send, 413, too_large)
+                    await self._deny(scope, audit_send, 413, too_large)
                 return
             if message["type"] == "http.response.start":
                 started = True
-            await send(message)
+            await audit_send(message)
 
         try:
             await self.app(scope, counting_receive, tracking_send)
@@ -410,7 +425,7 @@ class SecurityMiddleware:
             if not _has_too_large(exc):
                 raise
             if not started and not sent_413:
-                await self._deny(scope, send, 413, too_large)
+                await self._deny(scope, audit_send, 413, too_large)
 
 
 def user_cookie_value(headers: dict[str, str], cookie_name: str) -> str | None:

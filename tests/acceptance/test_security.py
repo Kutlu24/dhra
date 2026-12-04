@@ -35,6 +35,16 @@ def test_browser_resources_stay_on_site(tmp_path):
     assert "/static/fonts/ibmplexsans-latin.woff2" in interpreter.text
 
 
+def test_denial_audit_omits_url_and_secret_values(tmp_path, caplog):
+    c = TestClient(make(tmp_path, accounts=False))
+    response = c.post("/ingest?token=do-not-log", data={"text": "private research text"},
+                      headers={"Origin": "https://outside.example"})
+    assert response.status_code == 403
+    records = "\n".join(r.message for r in caplog.records if r.name == "dhra.security")
+    assert '"event": "request_denied"' in records
+    assert "do-not-log" not in records and "private research text" not in records
+
+
 # -- 1. upload size ---------------------------------------------------------
 
 def test_oversized_upload_rejected_by_declared_length(tmp_path):

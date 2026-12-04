@@ -17,6 +17,7 @@ import secrets
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
@@ -83,6 +84,30 @@ def master_key(data_root: Path | None, environ: dict[str, str] | None = None) ->
     if len(value) < MIN_MASTER_KEY:
         raise ValueError(f"The connections master key needs at least {MIN_MASTER_KEY} characters.")
     return value
+
+
+def previous_master_key(environ: dict[str, str] | None = None) -> str | None:
+    """A temporary decryption key during planned rotation; remove after all stores are rewrapped."""
+    env = os.environ if environ is None else environ
+    value = (env.get("DHRA_CONNECTIONS_KEY_PREVIOUS") or "").strip()
+    if value and len(value) < MIN_MASTER_KEY:
+        raise ValueError(f"The previous connections key needs at least {MIN_MASTER_KEY} characters.")
+    return value or None
+
+
+def check_byok_policy(kind: str, base_url: str, environ: dict[str, str] | None = None) -> None:
+    """Apply the operator's policy at creation and every use of a stored key."""
+    env = os.environ if environ is None else environ
+    policy = env.get("DHRA_BYOK_POLICY", "allow").strip().lower()
+    if policy not in ("allow", "disabled"):
+        raise OCRError("DHRA_BYOK_POLICY must be allow or disabled.")
+    if policy == "disabled":
+        raise OCRError("Personal model connections are disabled on this installation.")
+    hosts = {host.strip().lower() for host in env.get("DHRA_BYOK_ALLOWED_HOSTS", "").split(",") if host.strip()}
+    endpoint = {"anthropic": "api.anthropic.com", "gemini": urlsplit(GEMINI_BASE_URL).hostname}.get(kind,
+                                                                                                      urlsplit(base_url).hostname)
+    if hosts and endpoint not in hosts:
+        raise OCRError("This model endpoint is not allowed by the installation policy.")
 
 
 def _fernet(secret: str) -> Fernet:
@@ -154,6 +179,7 @@ class ConnectionStore:
         label, model, base_url, api_key = label.strip(), model.strip(), base_url.strip(), api_key.strip()
         if kind not in ("anthropic", "gemini", "openai"):
             raise OCRError("Unknown kind of connection.")
+        check_byok_policy(kind, base_url)
         if kind == "anthropic":
             model, base_url = model or DEFAULT_ANTHROPIC_MODEL, ""
         elif kind == "gemini":
@@ -182,6 +208,31 @@ class ConnectionStore:
         with _lock:
             self._write([r for r in self._read() if r["id"] != connection_id])
 
+    def rotate_all(self) -> int:
+        """Rewrap every stored key with the current master key, or change nothing.
+
+        Run while the web server is stopped. A failed old key never causes a
+        partial rewrite of this store. The caller can then remove the old key.
+        """
+        with _lock:
+            rows = self._read()
+            replacements: list[tuple[dict, str]] = []
+            for row in rows:
+                try:
+                    token = row["key"].encode()
+                    self._any.decrypt(token)  # validate every row before replacing the file
+                    self._fernet.decrypt(token)
+                except InvalidToken:
+                    try:
+                        replacements.append((row, self._any.rotate(token).decode()))
+                    except InvalidToken as exc:
+                        raise OCRError("A stored key cannot be decrypted; rotation stopped.") from exc
+            if replacements:
+                for row, token in replacements:
+                    row["key"] = token
+                self._write(rows)
+            return len(replacements)
+
     def _row_and_key(self, connection_id: str) -> tuple[dict, str]:
         row = next((r for r in self._read() if r["id"] == connection_id), None)
         if row is None:
@@ -204,6 +255,7 @@ class ConnectionStore:
 
     def engine(self, connection_id: str) -> Engine:
         row, key = self._row_and_key(connection_id)
+        check_byok_policy(row["kind"], row.get("base_url", ""))
         if row["kind"] == "anthropic":
             return AnthropicEngine(key, row["model"])
         if row["kind"] == "gemini":
@@ -212,6 +264,7 @@ class ConnectionStore:
 
     def llm_client(self, connection_id: str, profile_id: str) -> LLMClient:
         row, key = self._row_and_key(connection_id)
+        check_byok_policy(row["kind"], row.get("base_url", ""))
         base_url = {"anthropic": "https://api.anthropic.com", "gemini": GEMINI_BASE_URL}.get(row["kind"], row["base_url"]).rstrip("/")
         config = LLMConfig(base_url, key, row["model"], 300.0, profile=profile_id, location="external")
         if row["kind"] == "anthropic":

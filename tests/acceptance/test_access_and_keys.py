@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from dhra.accounts import AccountStore
 from dhra.connections import ConnectionStore, master_key
+from dhra.ocr import OCRError
 from dhra.institution import institutional
 from dhra.repo import DHRARepo
 from dhra.web.app import build_app
@@ -53,6 +54,46 @@ def test_keys_from_the_session_secret_move_to_the_master_key(tmp_path):
     assert client.config.api_key == "abc123" and "abc123" not in repr(client.config)
     assert ConnectionStore(tmp_path, MASTER).llm_client(cid, "own:x").config.api_key == "abc123"
     assert "abc123" not in (tmp_path / "connections.json").read_text()
+
+
+def test_connection_key_rotation_rewraps_every_key(tmp_path):
+    old = ConnectionStore(tmp_path, "o" * 40)
+    one = old.add(label="one", kind="gemini", api_key="first")
+    old.add(label="two", kind="anthropic", api_key="second")
+    current = ConnectionStore(tmp_path, "n" * 40, ("o" * 40,))
+    assert current.rotate_all() == 2
+    assert current.rotate_all() == 0
+    assert ConnectionStore(tmp_path, "n" * 40).llm_client(one, "own:one").config.api_key == "first"
+    with pytest.raises(OCRError, match="can no longer be decrypted"):
+        old.llm_client(one, "own:one")
+
+
+def test_byok_policy_applies_to_saved_keys_too(tmp_path, monkeypatch):
+    store = ConnectionStore(tmp_path, MASTER)
+    cid = store.add(label="mine", kind="gemini", api_key="abc123")
+    monkeypatch.setenv("DHRA_BYOK_POLICY", "disabled")
+    with pytest.raises(OCRError, match="disabled"):
+        store.llm_client(cid, "own:x")
+    with pytest.raises(OCRError, match="disabled"):
+        store.add(label="other", kind="gemini", api_key="abc123")
+    monkeypatch.setenv("DHRA_BYOK_POLICY", "allow")
+    monkeypatch.setenv("DHRA_BYOK_ALLOWED_HOSTS", "api.example.org")
+    with pytest.raises(OCRError, match="not allowed"):
+        store.llm_client(cid, "own:x")
+
+
+def test_operator_rotation_covers_account_stores(tmp_path, monkeypatch):
+    from scripts.rotate_connections import rotate
+
+    accounts = AccountStore(tmp_path / "accounts")
+    account = accounts.create_account("anna", "password-123")
+    root = accounts.user_store_path(account.user_id)
+    root.mkdir(parents=True, exist_ok=True)
+    cid = ConnectionStore(root, "o" * 40).add(label="mine", kind="gemini", api_key="private")
+    monkeypatch.setenv("DHRA_CONNECTIONS_KEY", "n" * 40)
+    monkeypatch.setenv("DHRA_CONNECTIONS_KEY_PREVIOUS", "o" * 40)
+    assert rotate(tmp_path / "accounts") == (1, 1)
+    assert ConnectionStore(root, "n" * 40).llm_client(cid, "own:x").config.api_key == "private"
 
 
 def _site(tmp_path, monkeypatch, key):

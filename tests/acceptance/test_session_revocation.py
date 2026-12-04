@@ -1,5 +1,7 @@
 """Sign out everywhere, operator unlink, and the cached account registry."""
 
+import time
+
 from dhra.accounts import AccountStore
 from tests.acceptance.test_access_hardening import _member, _site
 from tests.acceptance.test_sign_in_and_erasure import browser, external
@@ -33,3 +35,14 @@ def test_registry_is_not_reread_while_unchanged(tmp_path, monkeypatch):
     store.accounts()
     monkeypatch.setattr(store.events, "read_all", lambda: (_ for _ in ()).throw(AssertionError("reread")))
     assert store.get_by_username("ada")
+
+
+def test_switch_linked_session_requires_fresh_affiliation_check(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHRA_MEMBER_SESSION_MAX_AGE", "1")
+    app, _, idp = _site(tmp_path)
+    _member(idp)
+    client, _, _ = external(app, idp, "switch")
+    assert client.get("/account").status_code == 200
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 2)
+    assert client.get("/account").status_code != 200

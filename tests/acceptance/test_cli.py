@@ -37,6 +37,24 @@ def test_search_absence_note_when_nothing_found(store, capsys):
     assert "not evidence of non-occurrence" in out.lower()
 
 
+def test_operator_account_deletion_removes_shared_membership(tmp_path, capsys):
+    from dhra.accounts import AccountStore
+    from dhra.projects import ProjectStore
+
+    root = tmp_path / "accounts"
+    accounts = AccountStore(root)
+    anna = accounts.create_account("anna", "password-123")
+    ben = accounts.create_account("ben", "password-123")
+    projects = ProjectStore(root)
+    pid = projects.create("Shared", anna.user_id)
+    projects.set_member(pid, ben.user_id, "editor")
+    main(["user-delete", "anna", "--accounts-dir", str(root), "--yes"])
+    assert accounts.get_by_id(anna.user_id) is None
+    assert projects.role(pid, anna.user_id) is None
+    assert projects.role(pid, ben.user_id) == "owner"
+    assert "Shared-project contributions may remain" in capsys.readouterr().out
+
+
 def test_claims_assess_and_show(store, capsys):
     main(["--store", store, "ingest", "--source-id", "s", "--text", "a claim source sentence"])
     item_id = capsys.readouterr().out.splitlines()[0].split()[1]

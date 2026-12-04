@@ -1,3 +1,4 @@
+{%- from "macros/wordmark.html" import letters as wordmark_letters -%}
 <!doctype html>
 <html lang="{{ lang if lang is defined else 'en' }}">
 <head>
@@ -47,7 +48,7 @@
 <body>
 {% from "macros/nav.html" import nav_section with context %}
 <aside>
-  <div class="wordmark"><img src="/static/logo.svg?v={{ logo_version }}" alt="" width="40" height="40"> <span class="wordmark-plate"><span>DHRA</span></span></div>
+  <div class="wordmark"><img src="/static/logo.svg?v={{ logo_version }}" alt="" width="40" height="40"> {{ wordmark_letters() }}</div>
   <div class="lang-switch">
     {% for code in languages %}<a href="{{ lang_urls[code] if lang_urls is defined else '/lang/' ~ code }}" class="{{ 'active' if code == lang }}" title="{{ language_names[code] }}" aria-label="{{ language_names[code] }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ language_labels[code] }}</a>{% endfor %}
   </div>
@@ -169,7 +170,7 @@
 <footer class="site-footer">
   <div class="footer-inner">
     <div class="footer-brand">
-      <span class="wordmark footer-wordmark"><img src="/static/logo.svg?v={{ logo_version }}" alt="" width="24" height="24"> <span class="wordmark-plate"><span>DHRA</span></span></span>
+      <span class="wordmark footer-wordmark"><img src="/static/logo.svg?v={{ logo_version }}" alt="" width="24" height="24"> {{ wordmark_letters() }}</span>
       <p class="footer-operator">{{ t('footer.operator') }}</p>
     </div>
     <nav class="footer-links" aria-label="Footer">

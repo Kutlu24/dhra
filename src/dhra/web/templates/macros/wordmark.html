@@ -1,0 +1,8 @@
+{# "DHRA" as four illuminated tiles: parchment, gold frame and corner lozenges, red capital #}
+{% macro letters() -%}
+<span class="wordmark-tiles" role="img" aria-label="DHRA">
+{%- for letter in "DHRA" -%}
+<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="tile-leaf" x="2" y="2" width="96" height="96" rx="10"/><rect class="tile-frame" x="9" y="9" width="82" height="82"/><path class="tile-lozenge" d="M17 12l5 5-5 5-5-5zM83 12l5 5-5 5-5-5zM17 78l5 5-5 5-5-5zM83 78l5 5-5 5-5-5z"/><text x="50" y="74" text-anchor="middle">{{ letter }}</text></svg>
+{%- endfor -%}
+</span>
+{%- endmacro %}

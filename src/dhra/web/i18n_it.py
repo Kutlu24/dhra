@@ -21,7 +21,7 @@ IT: dict[str, str] = {
     'events.no_date': 'data non indicata',
     'events.none': 'Ancora nulla &mdash; fai clic su Controlla ora.',
     'app.tagline_eyebrow': 'Digital Humanities Research Assistant',
-    'app.tagline': 'La storia comincia dalle prove.',
+    'app.tagline': 'Le prove prima del racconto, sempre.',
     'app.tagline_subtitle': 'Riconduci ogni intuizione alla sua fonte.',
     'nav.search': 'Cerca',
     'nav.chat': 'Chat',

@@ -8,6 +8,9 @@ services:
       # The app also switches this on by itself on Render without login.
       - key: DHRA_READ_ONLY
         value: "1"
+      # Public launch of the guided demonstration, methodology and evaluation pages (owner, 2026-12-04).
+      - key: DHRA_PUBLIC_PAGES
+        value: "1"
       # Back to a real demo banner (2026-09-18, reversing the earlier
       # "permanent product" framing): this deployment's store still resets
       # on restart and there's still no auth, so it stays labeled as a demo

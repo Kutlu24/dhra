@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-04: journal-style masthead: the name large between heavy and thin rules, the motto in italics beneath it.
 - 2026-12-04: larger accent-coloured sidebar group headings; the stylesheet address now changes with its content, so browsers do not keep an old look.
 - 2026-12-04: the header slogan is again "Evidence before narrative, always." in all four interface languages.
 - 2026-12-04: Italian as fourth interface language (including methodology page, chat answers, presentations, debate coverage); each language button shows its own name on hover. The Italian texts were drafted with an AI assistant and await review by a native speaker.

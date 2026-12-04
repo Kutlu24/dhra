@@ -85,6 +85,8 @@ from dhra.presentation import LANGUAGES as PRESENTATION_LANGUAGES, PresentationE
 from dhra.importers import ingest_xml
 from dhra.connections import ConnectionStore, local_secret, master_key
 from dhra.institution import institutional
+from dhra import capabilities
+from dhra.rerank import RerankConfig
 from dhra.semantic import EmbedConfig
 from dhra.llm import LLMClient, LLMConfig, LLMError, LLMProfile, load_profiles
 from dhra.models import ExclusionReason, Locator
@@ -784,7 +786,7 @@ def build_app(
 
     @app.post("/evidence/variants", response_class=HTMLResponse)
     def evidence_variants(request: Request, q: str = Form("")) -> HTMLResponse:
-        client = _require_llm(request)
+        client = _require_llm(request, "routine")
         if not q.strip():
             return _evidence_page(request, q, None, error="Enter a search term first.", status=400)
         try:
@@ -878,24 +880,27 @@ def build_app(
         return [LLMProfile(f"own:{c.id}", f"{c.label} ({c.model}, own key)",
                            LLMConfig(c.base_url, "", c.model, profile=f"own:{c.id}", location="external")) for c in connections]
 
-    def _selected_profile(request: Request) -> LLMProfile | None:
+    def _route(request: Request, task: str) -> tuple[LLMProfile | None, str]:
         """The cookie only carries an id, matched against what this person may
-        use. Without a choice it is the first such model. A choice that is not
-        (or no longer) available selects nothing: another model, possibly at
-        another provider, must never stand in silently. Backend addresses and
-        keys never leave the server."""
-        profiles = _allowed_profiles(request)
-        wanted = request.cookies.get(LLM_COOKIE)
-        if not wanted:
-            # a personal key is never spent unless its owner picked it
-            return next((p for p in profiles if not p.id.startswith("own:")), None)
-        return next((p for p in profiles if p.id == wanted), None)
+        use. A choice that is not (or no longer) available selects nothing:
+        another model, possibly at another provider, must never stand in
+        silently. Which model a task goes to is the operator's assignment
+        (dhra.capabilities). Backend addresses and keys never leave the server."""
+        profile, why = capabilities.route(task, _allowed_profiles(request), _llm_profiles(), request.cookies.get(LLM_COOKIE) or "")
+        return profile, why
 
-    def _choice_unavailable(request: Request) -> bool:
-        return bool(request.cookies.get(LLM_COOKIE)) and _selected_profile(request) is None and bool(_allowed_profiles(request))
+    def _selected_profile(request: Request, task: str = "reasoning") -> LLMProfile | None:
+        return _route(request, task)[0]
 
-    def _llm_client_or_none(request: Request) -> LLMClient | None:
-        profile = _selected_profile(request)
+    def _choice_unavailable(request: Request, task: str = "reasoning") -> str:
+        """The translation key saying why the chosen model cannot serve, or ""."""
+        profile, why = _route(request, task)
+        if profile is not None or not _allowed_profiles(request):
+            return ""
+        return why if why != "models.llm_gone" or request.cookies.get(LLM_COOKIE) else ""
+
+    def _llm_client_or_none(request: Request, task: str = "reasoning") -> LLMClient | None:
+        profile = _selected_profile(request, task)
         if profile is None:
             return None
         if profile.id.startswith("own:"):  # the person's own account pays; the server's budget is not touched
@@ -945,8 +950,8 @@ def build_app(
         history = _clean_history(history_json)
         client = _llm_client_or_none(request)
         model_error = None
-        if _choice_unavailable(request):
-            model_error = str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "models.llm_gone"))
+        if why := _choice_unavailable(request):
+            model_error = str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), why))
         if llm_model_id:
             # A registry model was chosen: never answer with a different
             # model than the one asked for -- degrade to evidence-only and
@@ -1579,10 +1584,10 @@ def build_app(
             ),
         )
 
-    def _require_llm(request: Request) -> LLMClient:
-        if _choice_unavailable(request):
-            raise HTTPException(status_code=409, detail=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "models.llm_gone")))
-        client = _llm_client_or_none(request)
+    def _require_llm(request: Request, task: str = "reasoning") -> LLMClient:
+        if why := _choice_unavailable(request, task):
+            raise HTTPException(status_code=409, detail=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), why)))
+        client = _llm_client_or_none(request, task)
         if client is None:
             raise HTTPException(status_code=503, detail="No LLM backend configured -- set DHRA_GLM_BASE_URL and DHRA_GLM_API_KEY (or DHRA_LLM_MODELS).")
         if usage is not None and (refusal := usage.llm(*_who(request), count=False)) is not None:
@@ -1616,7 +1621,7 @@ def build_app(
     @app.post("/assistant/peer-review")
     def assistant_peer_review(request: Request, paper_text: str = Form(...), actor: str = Form(...)) -> RedirectResponse:
         repo = _current_repo(request)
-        client = _require_llm(request)
+        client = _require_llm(request, "long_document")
         try:
             review_paper(repo, client, paper_text=paper_text, actor=_actor(request, actor))
         except ValueError as exc:
@@ -1638,7 +1643,7 @@ def build_app(
     @app.post("/teaching/rubric")
     def teaching_rubric(request: Request, paper_text: str = Form(...), rubric_text: str = Form(...), actor: str = Form(...)) -> RedirectResponse:
         repo = _current_repo(request)
-        client = _require_llm(request)
+        client = _require_llm(request, "long_document")
         try:
             assess_paper_against_rubric(repo, client, paper_text=paper_text, rubric_text=rubric_text, actor=_actor(request, actor))
         except LLMError as exc:
@@ -1696,7 +1701,7 @@ def build_app(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who,
         account_store=account_store, projects=projects, project_repo=_project_repo,
         forget_project=lambda pid: _project_repos.pop(pid, None), usage=usage, writing=_writing, refusal_text=_refusal_text,
-        actor=_actor, llm=_require_llm, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)), mailer=mailer,
+        actor=_actor, llm=lambda r: _require_llm(r, "routine"), lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)), mailer=mailer,
         cookie_secure=_cookie_secure,
     ))
     register_compliance_routes(app, ComplianceContext(
@@ -1712,12 +1717,29 @@ def build_app(
             return None
         return config
 
+    def _rerank_config(request: Request) -> RerankConfig | None:
+        config = RerankConfig.from_env()
+        if config is None or not _may_use_model(_current_user(request), "reranker", config.base_url):
+            return None
+        return config
+
+    @app.get("/models", response_class=HTMLResponse)
+    def models_page(request: Request) -> HTMLResponse:
+        try:
+            assigned, problem = capabilities.assignments(), ""
+            models = [capabilities.describe(p) for p in _allowed_profiles(request)]
+        except (ValueError, OSError):
+            assigned, models, problem = {}, [], str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "models.routing_broken"))
+        routed = [(task, assigned.get(task, []), _selected_profile(request, task)) for task in capabilities.TASKS]
+        return templates.TemplateResponse(request, "models.html", _ctx("models", request, models=models, routed=routed, problem=problem))
+
     if demo:
         app.add_middleware(ReadOnlyMiddleware)
 
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,
         account_store=account_store, usage=usage, writing=_writing, refusal_text=_refusal_text, embedding=_embedding_config,
+        reranking=_rerank_config,
     ))
     register_work_routes(app, WorkContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
@@ -1731,7 +1753,7 @@ def build_app(
     ))
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
-        who=lambda r: str(_who(r)[0]) if usage is not None else _client_ip(r), llm=_require_llm,
+        who=lambda r: str(_who(r)[0]) if usage is not None else _client_ip(r), llm=lambda r: _require_llm(r, "routine"),
         readable_upload=_readable_upload, max_upload=security.max_upload_bytes,
     ))
 

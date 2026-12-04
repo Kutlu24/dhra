@@ -457,6 +457,31 @@ def cmd_discover(args: argparse.Namespace) -> None:
             print(f"{r.year or '----'}  {r.title}  {r.doi or r.url}")
 
 
+def cmd_models_check(args: argparse.Namespace) -> int:
+    from dhra.llm import LLMClient, LLMError, load_profiles
+    from dhra.rerank import RerankConfig, RerankError, Reranker
+    from dhra.semantic import EmbedConfig, Embedder, SemanticError
+
+    def report(name: str, call) -> bool:
+        try:
+            call()
+        except (LLMError, SemanticError, RerankError) as exc:
+            print(f"{name}: FAILED ({exc})")
+            return False
+        print(f"{name}: answers")
+        return True
+
+    results = [report(f"model {p.id} ({p.config.model})", lambda p=p: LLMClient(p.config).complete(
+        [{"role": "user", "content": "Reply with the word: ready"}], max_tokens=200)) for p in load_profiles()]
+    if (embed := EmbedConfig.from_env()) is not None:
+        results.append(report(f"embedding {embed.model}", lambda: Embedder(embed).embed(["a made-up test sentence"])))
+    if (rerank := RerankConfig.from_env()) is not None:
+        results.append(report(f"reranker {rerank.model}", lambda: Reranker(rerank).scores("test", ["a made-up test sentence", "another"])))
+    if not results:
+        print("no model endpoint is configured")
+    return 0 if all(results) else 1
+
+
 def cmd_citations_check(args: argparse.Namespace) -> None:
     from dhra.discovery import enabled_providers
     from dhra.discovery.citation_explorer import check_new_citations
@@ -670,6 +695,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("query")
     p.add_argument("--export", choices=["bib", "ris", "json", "csv"])
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("models-check", help="ask each configured model endpoint whether it answers (sends a made-up test text only)")
+    p.set_defaults(func=cmd_models_check)
 
     p = sub.add_parser("citations-check", help="look for new publications citing the included ones (for cron)")
     p.set_defaults(func=cmd_citations_check)

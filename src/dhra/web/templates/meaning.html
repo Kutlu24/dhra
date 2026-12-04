@@ -9,12 +9,14 @@
 <form method="post" action="/meaning" class="search-box">
   <label for="meaning-q" class="visually-hidden">{{ t('meaning.title') }}</label>
   <input type="text" id="meaning-q" name="q" value="{{ q }}" maxlength="500" required>
+  {% if sources | length > 1 %}<label>{{ t('meaning.source') }} <select name="source_id"><option value="">{{ t('meaning.all_sources') }}</option>{% for s in sources %}<option value="{{ s }}"{% if s == source_id %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>{% endif %}
   <button type="submit">{{ t('search.button') }}</button>
 </form>{% endif %}
 {% if error %}<div class="warning">{{ error }}</div>{% endif %}
 {% if result %}
   <h2>{{ t('meaning.candidates', n=result.passages | length) }}</h2>
   <p class="absence-note">{{ t('meaning.warning') }} {{ t('meaning.index', n=result.indexed) }}{% if result.pending %} {{ t('meaning.pending', n=result.pending) }}{% endif %}</p>
+  {% for note in result.notes %}<p class="warning">{{ t('meaning.note_' ~ note) }}</p>{% endfor %}
   {% for p in result.passages %}
     {{ evidence_card(p.locator, p.text, rationale=p.rationale, open_source_url='/locator/' ~ p.locator.item_id ~ '/' ~ p.locator.rep_id ~ '/' ~ p.locator.start ~ '/' ~ p.locator.end) }}
   {% endfor %}

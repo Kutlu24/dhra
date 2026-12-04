@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('models.page_title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('models.page_title'), t('models.page_lede')) }}
+{% if problem %}<div class="warning">{{ problem }}</div>{% endif %}
+<table>
+  <tr><th>{{ t('models.col_model') }}</th><th>{{ t('models.col_place') }}</th><th>{{ t('models.col_kind') }}</th><th>{{ t('models.col_context') }}</th><th>{{ t('models.col_basis') }}</th></tr>
+  {% for m in models %}<tr><td>{{ m.label }}<br><span class="muted">{{ m.model }}</span></td><td>{{ m.location }}</td>
+    <td>{{ m.record.kind if m.record else '?' }}</td><td>{{ m.record.context if m.record and m.record.context else '?' }}</td>
+    <td>{{ m.record.basis if m.record else t('models.no_record') }}</td></tr>{% endfor %}
+</table>
+{% if not models %}<p>{{ t('models.none') }}</p>{% endif %}
+<h2>{{ t('models.tasks_title') }}</h2>
+<table>
+  <tr><th>{{ t('models.col_task') }}</th><th>{{ t('models.col_assigned') }}</th><th>{{ t('models.col_now') }}</th></tr>
+  {% for task, wanted, profile in routed %}<tr><td>{{ t('models.task_' ~ task) }}</td><td>{{ wanted | join(', ') or t('models.your_choice') }}</td><td>{{ profile.label if profile else '&ndash;' | safe }}</td></tr>{% endfor %}
+</table>
+{% endblock %}

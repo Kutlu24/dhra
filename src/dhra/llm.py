@@ -27,6 +27,8 @@ import json
 import logging
 import os
 import re
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import requests
@@ -62,6 +64,7 @@ class LLMConfig:
     extra: dict = field(default_factory=dict)
     profile: str = ""  # the selectable profile's id, recorded with every call
     location: str = ""  # "institutional" or "external", as the operator declares it; never guessed
+    context: int = 0  # tokens the model takes, if declared; 0 = unknown
 
     @classmethod
     def from_env(cls) -> "LLMConfig":
@@ -156,9 +159,47 @@ def load_profiles(environ: dict[str, str] | None = None) -> list[LLMProfile]:
             raise ValueError(f"DHRA_LLM_MODELS[{i}] ({pid}): extra must be an object without {sorted(_RESERVED_BODY_KEYS)}")
         seen.add(pid)
         location = _location(item.get("location"), f"DHRA_LLM_MODELS[{i}] ({pid}): location")
+        context = item.get("context") or _reported_context(str(model), env)
+        if not isinstance(context, int) or context < 0:
+            raise ValueError(f"DHRA_LLM_MODELS[{i}] ({pid}): context must be a number of tokens")
         profiles.append(LLMProfile(pid, str(item.get("label") or model),
-                                   LLMConfig(str(url).rstrip("/"), key, str(model), timeout, extra, profile=pid, location=location)))
+                                   LLMConfig(str(url).rstrip("/"), key, str(model), timeout, extra, profile=pid, location=location, context=context)))
     return profiles
+
+
+def _reported_context(model: str, env) -> int:
+    from dhra.capabilities import registry
+
+    try:
+        record = registry(dict(env)).get(model)
+    except (ValueError, OSError):
+        return 0
+    return record.context if record else 0
+
+
+def estimated_tokens(text: str) -> int:
+    """An estimate that errs upwards for Latin script and is about right for
+    others: three bytes of UTF-8 per token."""
+    return len(text.encode("utf-8")) // 3 + 1
+
+
+_slots: dict[str, threading.BoundedSemaphore] = {}
+_slots_lock = threading.Lock()
+
+
+@contextmanager
+def _slot(base_url: str, wait: float):
+    """At most DHRA_LLM_CONCURRENCY requests at a time to one server."""
+    with _slots_lock:
+        if base_url not in _slots:
+            _slots[base_url] = threading.BoundedSemaphore(max(1, int(os.environ.get("DHRA_LLM_CONCURRENCY") or 4)))
+        semaphore = _slots[base_url]
+    if not semaphore.acquire(timeout=wait):
+        raise LLMError("the model is busy; try again in a moment")
+    try:
+        yield
+    finally:
+        semaphore.release()
 
 
 class LLMClient:
@@ -177,6 +218,15 @@ class LLMClient:
         exception. Every caller in this repo (dhra.chat, dhra.research_assistant,
         dhra.teaching, dhra.peer_review) is expected to catch LLMError and
         degrade, never to crash the request -- see their web routes."""
+        if self.config.context:
+            asked = sum(estimated_tokens(str(m.get("content", ""))) for m in messages)
+            if asked + max_tokens > self.config.context:
+                raise LLMError(f"the material is too long for this model (about {asked} tokens of {self.config.context}); "
+                               "nothing was cut off, choose less material or another model")
+        with _slot(self.config.base_url, self.config.timeout):
+            return self._request(messages, temperature=temperature, max_tokens=max_tokens)
+
+    def _request(self, messages: list[dict], *, temperature: float, max_tokens: int) -> str:
         resp = None
         try:
             resp = self.session.post(

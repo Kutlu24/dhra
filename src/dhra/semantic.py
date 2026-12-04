@@ -28,6 +28,7 @@ from dhra.repo import DHRARepo
 log = logging.getLogger(__name__)
 
 CHUNK_CHARS = 900
+CHUNKER_VERSION = 2  # raise when chunks() changes: the index is then built anew
 OVERLAP = 150
 BATCH = 32
 MAX_NEW_PER_RUN = 2000  # passages embedded in one search; the rest waits for the next
@@ -74,20 +75,49 @@ class Embedder:
 
 
 def chunks(text: str) -> list[tuple[int, int]]:
-    """(start, end) windows over the text, cut at white space where possible."""
+    """(start, end) windows over the text that respect its structure: a window
+    never crosses a page break (form feed), and is cut at a blank line if
+    there is one, else at a line end (so a timestamped line stays whole), else
+    at white space."""
+    spans: list[tuple[int, int]] = []
+    offset = 0
+    for page in text.split("\f"):
+        spans += [(offset + s, offset + e) for s, e in _windows(page)]
+        offset += len(page) + 1
+    return spans
+
+
+def _windows(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     start, n = 0, len(text)
     while start < n:
         end = min(start + CHUNK_CHARS, n)
+        cut = -1
         if end < n:
-            cut = max(text.rfind("\n", start + CHUNK_CHARS // 2, end), text.rfind(" ", start + CHUNK_CHARS // 2, end))
-            end = cut if cut > start else end
+            for separator in ("\n\n", "\n", " "):
+                cut = text.rfind(separator, start + CHUNK_CHARS // 2, end)
+                if cut > start:
+                    end = cut
+                    break
         if text[start:end].strip():
             spans.append((start, end))
         if end >= n:
             break
-        start = max(end - OVERLAP, start + 1)
+        if cut > start and text.startswith("\n\n", cut):
+            start = end + 2  # a new paragraph needs no overlap
+        else:
+            start = max(end - OVERLAP, start + 1)
     return spans
+
+
+def page_of(text: str, start: int) -> int | None:
+    """The page a position is on, where the text marks its pages."""
+    return text.count("\f", 0, start) + 1 if "\f" in text else None
+
+
+def index_key(model: str) -> str:
+    """Vectors of another model, or cut another way, are never compared."""
+    return f"{model}#chunks{CHUNKER_VERSION}"
 
 
 def _current_texts(repo: DHRARepo) -> dict[str, tuple[str, str]]:
@@ -113,6 +143,7 @@ class Candidates:
 
 def search_by_meaning(repo: DHRARepo, embedder: Embedder, query: str, *, limit: int = 15) -> Candidates:
     model = embedder.config.model
+    key_of_index = index_key(model)
     texts = _current_texts(repo)
     wanted = {(rep_id, s, e): hashlib.sha256(text[s:e].encode()).hexdigest()
               for rep_id, (_item, text) in texts.items() for s, e in chunks(text)}
@@ -122,22 +153,24 @@ def search_by_meaning(repo: DHRARepo, embedder: Embedder, query: str, *, limit: 
     with closing(sqlite3.connect(path, timeout=30)) as db:
         db.execute("CREATE TABLE IF NOT EXISTS v (model TEXT, rep_id TEXT, start INT, stop INT, sha TEXT, vec BLOB,"
                    " PRIMARY KEY (model, rep_id, start, stop))")
+        db.execute("DELETE FROM v WHERE model = ? OR (model LIKE ? ESCAPE '!' AND model != ?)",
+                   (model, model.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "#chunks%", key_of_index))
         have = {(r, s, e): (sha, vec) for r, s, e, sha, vec in
-                db.execute("SELECT rep_id, start, stop, sha, vec FROM v WHERE model = ?", (model,))}
+                db.execute("SELECT rep_id, start, stop, sha, vec FROM v WHERE model = ?", (key_of_index,))}
         # vectors of anything no longer searched (excluded, erased, superseded) do not linger
         db.executemany("DELETE FROM v WHERE model = ? AND rep_id = ? AND start = ? AND stop = ?",
-                       [(model, *key) for key in have if key not in wanted])
+                       [(key_of_index, *key) for key in have if key not in wanted])
         missing = [key for key, sha in wanted.items() if key not in have or have[key][0] != sha]
         todo = missing[:MAX_NEW_PER_RUN]
         repo.log_model_invocation(model=model, purpose="semantic_search",
                                   prompt_sha256=hashlib.sha256(query.encode()).hexdigest(),
-                                  parameters={"passages_embedded": len(todo)})
+                                  parameters={"passages_embedded": len(todo), "index": key_of_index})
         for i in range(0, len(todo), BATCH):
             batch = todo[i:i + BATCH]
             vectors = embedder.embed([texts[r][1][s:e] for r, s, e in batch])
             for key, vector in zip(batch, vectors):
                 have[key] = (wanted[key], vector.tobytes())
-                db.execute("INSERT OR REPLACE INTO v VALUES (?,?,?,?,?,?)", (model, *key, wanted[key], vector.tobytes()))
+                db.execute("INSERT OR REPLACE INTO v VALUES (?,?,?,?,?,?)", (key_of_index, *key, wanted[key], vector.tobytes()))
             db.commit()
         db.commit()
     keys = [k for k, sha in wanted.items() if k in have and have[k][0] == sha]

@@ -14,7 +14,9 @@ from fastapi.responses import HTMLResponse
 from dhra.importers import MAX_CANVASES_PER_RUN, ImportRefused, import_iiif, import_zip
 from dhra.ocr import OCRError, page_numbers
 from dhra.repo import DHRARepo
-from dhra.semantic import EmbedConfig, Embedder, SemanticError, search_by_meaning
+from dhra import hybrid
+from dhra.rerank import RerankConfig, Reranker
+from dhra.semantic import EmbedConfig, Embedder, SemanticError
 
 ACCESS_BASES = ("public_domain", "licensed", "tdm_exception", "permission", "unknown")
 
@@ -32,6 +34,7 @@ class ImportContext:
     writing: Callable[[DHRARepo], Any]
     refusal_text: Callable[..., str]
     embedding: Callable[[Request], EmbedConfig | None] = None  # type: ignore[assignment]
+    reranking: Callable[[Request], RerankConfig | None] = None  # type: ignore[assignment]
 
 
 def is_admin(account: Any, environ: dict[str, str] | None = None) -> bool:
@@ -51,7 +54,9 @@ def register_import_routes(app: FastAPI, c: ImportContext) -> None:
     # --- search by meaning --------------------------------------------------
 
     def meaning(request: Request, q: str = "", status: int = 200, error: str = "", result: Any = None) -> HTMLResponse:
-        return page(request, "evidence", "meaning.html", status, q=q, error=error, result=result,
+        sources = sorted({i.acquisition.source_id for i in c.current_repo(request).projection().items.values()})
+        return page(request, "evidence", "meaning.html", status, q=q, error=error, result=result, sources=sources,
+                    source_id=request.state.source_id if hasattr(request.state, "source_id") else "",
                     configured=_embedding_for(request) is not None)
 
     @app.get("/meaning", response_class=HTMLResponse)
@@ -59,11 +64,12 @@ def register_import_routes(app: FastAPI, c: ImportContext) -> None:
         return meaning(request)
 
     @app.post("/meaning", response_class=HTMLResponse)
-    def meaning_search(request: Request, q: str = Form("")) -> HTMLResponse:
+    def meaning_search(request: Request, q: str = Form(""), source_id: str = Form("")) -> HTMLResponse:
         config = _embedding_for(request)
         if config is None:
             raise HTTPException(status_code=404, detail="Search by meaning is not set up on this server.")
         q = q.strip()[:500]
+        request.state.source_id = source_id[:500]
         if not q:
             return meaning(request, q, 400, "Enter a question or a phrase.")
         repo = c.current_repo(request)
@@ -71,7 +77,9 @@ def register_import_routes(app: FastAPI, c: ImportContext) -> None:
             return meaning(request, q, 429, c.refusal_text(request, refusal))
         try:
             with c.writing(repo):  # one index run per store at a time
-                result = search_by_meaning(repo, Embedder(config), q)
+                rerank = c.reranking(request) if c.reranking else None
+                result = hybrid.search(repo, q, embedder=Embedder(config), reranker=Reranker(rerank) if rerank else None,
+                                       source_id=request.state.source_id)
         except SemanticError as exc:
             return meaning(request, q, 502, str(exc))
         return meaning(request, q, result=result)

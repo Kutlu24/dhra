@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('crit.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('crit.title'), t('crit.lede')) }}
+<p><a href="/item/{{ item.item_id }}"><code>{{ item.item_id }}</code></a> &middot; {{ item.acquisition.source_id }}{% if label %} &middot; {{ label }}{% endif %} &middot; <a href="/criticism">{{ t('crit.all') }}</a></p>
+{% if saved >= 0 %}<p class="alert" role="status">{{ t('crit.result', saved=saved, dropped=dropped) }}</p>{% endif %}
+
+<h2>{{ t('crit.metadata') }}</h2>
+<p class="muted">{{ t('crit.metadata_help') }}</p>
+{% if assertions %}
+<div class="table-wrap" tabindex="0"><table>
+  {% for a in assertions %}<tr><th>{{ a.predicate }}</th><td dir="auto">{{ a.original_expression }}</td><td>{{ a.asserted_by }} &middot; {{ a.confidence }}</td></tr>{% endfor %}
+</table></div>
+{% else %}<p>{{ t('crit.none') }}</p>{% endif %}
+
+<h2>{{ t('crit.entries') }}</h2>
+{% for e in found.entries %}
+<div class="card">
+  <p><strong>{{ t('crit.field_' ~ e.field) }}</strong>{% if e.source_class %}: {{ t('crit.class_' ~ e.source_class) }}{% endif %}</p>
+  <p dir="auto">{{ e.text }}</p>
+  {% if e.grounds %}<p class="muted">{{ t('crit.grounds') }}: {{ e.grounds }}</p>{% endif %}
+  {% if e.quote %}<blockquote dir="auto">&ldquo;{{ e.quote }}&rdquo;</blockquote>{% endif %}
+  <p class="muted">{{ e.actor }} &middot; {{ e.ts[:10] }}{% if e.model %} &middot; <strong>{{ t('crit.accepted_from', model=e.model) }}</strong>{% endif %}
+    {% if e.evidence %}&middot; <a class="locator" href="/locator/{{ e.evidence.item_id }}/{{ e.evidence.rep_id }}/{{ e.evidence.start }}/{{ e.evidence.end }}">{{ t('crit.passage') }}</a>{% endif %}</p>
+  <details><summary>{{ t('crit.withdraw') }}</summary>
+    <form method="post" action="/criticism/withdraw">
+      <input type="hidden" name="item_id" value="{{ item.item_id }}"><input type="hidden" name="criticism_id" value="{{ e.criticism_id }}">
+      <p><label>{{ t('claim_detail.withdraw_reason') }}<br><input type="text" name="reason" maxlength="4000" required></label></p>
+      <button type="submit" class="secondary">{{ t('crit.withdraw') }}</button>
+    </form>
+  </details>
+</div>
+{% else %}<p>{{ t('crit.none') }}</p>{% endfor %}
+{% if found.withdrawn or found.rejected %}<p class="muted">{{ t('crit.history', withdrawn=found.withdrawn, rejected=found.rejected) }}</p>{% endif %}
+{% if found.missing() %}<p class="muted">{{ t('crit.missing') }}: {% for f in found.missing() %}{{ t('crit.field_' ~ f) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+
+<h2>{{ t('crit.contradictions') }}</h2>
+{% for node, others in disagreements %}
+<p><a href="/claim-graph?claim={{ node.assessment.claim_id | urlencode }}"><code>{{ node.assessment.claim_id }}</code></a> {{ node.assessment.claim_text }}<br><span class="muted">{% for o in others %}<code>{{ o }}</code> {% endfor %}</span></p>
+{% else %}<p>{{ t('crit.no_contradictions') }}</p>{% endfor %}
+
+<h2>{{ t('crit.record') }}</h2>
+<form method="post" action="/criticism/record" class="form-section">
+  <input type="hidden" name="item_id" value="{{ item.item_id }}">
+  <p><label>{{ t('crit.field') }}<br><select name="field">{% for f in fields %}<option value="{{ f }}">{{ t('crit.field_' ~ f) }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('crit.class') }}<br><select name="source_class"><option value="">&mdash;</option>{% for k in classes %}<option value="{{ k }}">{{ t('crit.class_' ~ k) }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('crit.text') }}<br><textarea name="text" rows="3" maxlength="4000" required></textarea></label></p>
+  <p><label>{{ t('crit.grounds') }}<br><textarea name="grounds" rows="2" maxlength="4000"></textarea></label></p>
+  <p><label>{{ t('crit.passage_input') }}<br><input type="text" name="passage" placeholder="item,transcription,start,end"></label></p>
+  <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
+  <button type="submit">{{ t('integrity.save') }}</button>
+</form>
+
+<h2>{{ t('crit.ai') }}</h2>
+<p class="muted">{{ t('crit.ai_help') }}</p>
+{% for s in found.open_suggestions %}
+<div class="card">
+  <p><span class="stance">{{ t('crit.ai_label') }}</span> <strong>{{ t('crit.field_' ~ s.field) }}</strong>{% if s.source_class %}: {{ t('crit.class_' ~ s.source_class) }}{% endif %}</p>
+  <p dir="auto">{{ s.text }}</p>
+  <blockquote dir="auto">&ldquo;{{ s.quote }}&rdquo;</blockquote>
+  {% if s.instruction_like %}<p class="alert">{{ t('crit.instruction_warning') }}</p>{% endif %}
+  <p class="muted">{{ s.model }} &middot; {{ s.ts[:10] }} &middot; <a class="locator" href="/locator/{{ s.evidence.item_id }}/{{ s.evidence.rep_id }}/{{ s.evidence.start }}/{{ s.evidence.end }}">{{ t('crit.passage') }}</a></p>
+  <form method="post" action="/criticism/decide">
+    <input type="hidden" name="item_id" value="{{ item.item_id }}"><input type="hidden" name="criticism_id" value="{{ s.criticism_id }}">
+    <p><label>{{ t('graph.note') }}<br><input type="text" name="note" maxlength="4000"></label></p>
+    <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
+    <button type="submit" name="decision" value="accept">{{ t('crit.accept') }}</button>
+    <button type="submit" name="decision" value="reject" class="secondary">{{ t('crit.reject') }}</button>
+  </form>
+</div>
+{% endfor %}
+{% if may_ask %}
+<form method="post" action="/criticism/suggest"><input type="hidden" name="item_id" value="{{ item.item_id }}"><button type="submit" class="secondary">{{ t('crit.ask') }}</button></form>
+{% else %}<p class="muted">{{ t('crit.no_model') }}</p>{% endif %}
+{% endblock %}

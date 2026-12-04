@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head, empty_state, status_badge with context %}
+{% block title %}{{ t('graph.title') }} -- DHRA{% endblock %}
+{% block content %}
+{% set head_actions %}<a class="btn btn-secondary" href="/claim-graph.json{{ query }}">{{ t('graph.download') }}</a>{% if only %} <a class="btn btn-secondary" href="/claim-graph">{{ t('graph.whole') }}</a>{% endif %}{% endset %}
+{{ page_head(t('graph.title'), t('graph.lede'), actions=head_actions if graph.claims else '') }}
+
+{% if not graph.claims %}
+{{ empty_state('&#128376;', t('graph.empty'), t('graph.empty_body')) }}
+{% else %}
+{% if drawing %}
+<div class="table-wrap claim-graph-wrap" tabindex="0">
+<svg class="claim-graph" viewBox="0 0 980 {{ drawing.height }}" width="980" height="{{ drawing.height }}" role="group" aria-label="{{ t('graph.drawing_label') }}">
+  {% for l in drawing.lines %}<line class="edge edge--{{ l.kind }}" x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}"/>{% endfor %}
+  {% for a in drawing.arcs %}<path class="edge edge--{{ a.kind }}" d="M{{ a.x }} {{ a.y1 }}C{{ a.bend }} {{ a.y1 }} {{ a.bend }} {{ a.y2 }} {{ a.x }} {{ a.y2 }}"/>{% endfor %}
+  {% for n in drawing['items'] %}<a href="/criticism?item={{ n.item_id | urlencode }}"><rect class="node node--source" x="30" y="{{ n.y - 20 }}" width="160" height="40" rx="6"/><text x="40" y="{{ n.y + 4 }}">{{ n.name }}</text></a>{% endfor %}
+  {% for n in drawing.passages %}<a href="/locator/{{ n.p.locator.item_id }}/{{ n.p.locator.rep_id }}/{{ n.p.locator.start }}/{{ n.p.locator.end }}"><title>{{ n.p.text }}</title><rect class="node node--passage{% if n.p.excluded %} node--excluded{% endif %}" x="300" y="{{ n.y - 20 }}" width="260" height="40" rx="6"/><text x="310" y="{{ n.y + 4 }}">{{ n.text }}</text></a>{% endfor %}
+  {% for n in drawing.claims %}<a href="/claim-graph?claim={{ n.claim_id | urlencode }}"><rect class="node node--claim" x="680" y="{{ n.y - 20 }}" width="260" height="40" rx="6"/><text x="690" y="{{ n.y + 4 }}">{{ n.status.value }} {{ n.text }}</text></a>{% endfor %}
+</svg>
+</div>
+<p class="muted graph-legend"><span class="key key--supports"></span>{{ t('graph.rel_supports') }} <span class="key key--contradicts"></span>{{ t('graph.rel_contradicts') }} <span class="key key--negates"></span>{{ t('graph.rel_negates') }} <span class="key key--premise"></span>{{ t('graph.rel_premise') }} <span class="key key--shared_descent"></span>{{ t('graph.shared_descent') }} <span class="key key--judged_independent"></span>{{ t('graph.judged_independent') }} <span class="key key--disputed"></span>{{ t('graph.disputed') }}</p>
+{% else %}
+<p class="muted">{{ t('graph.too_large') }}</p>
+{% endif %}
+
+{% for id, node in graph.claims.items() %}
+<section class="graph-claim">
+  <h2><a href="/claims/{{ id }}"><code>{{ id }}</code></a></h2>
+  <p class="graph-claim-text">{{ node.assessment.claim_text }}</p>
+  <p>{{ status_badge(node.assessment.status, lang) }} &middot; {{ t('graph.type_' ~ node.statement_type) }}</p>
+  <p class="muted">{{ t('graph.audit', edges=node.edges, unreviewed=node.unreviewed, disputed=node.disputed) }}
+    {% if node.witnesses %}&middot; {{ t('graph.witnesses', n=node.witnesses | length) }}
+    {% for group in node.witnesses if group | length > 1 %}({% for i in group %}<code>{{ i }}</code>{% if not loop.last %} + {% endif %}{% endfor %}){% endfor %}{% endif %}</p>
+  {% if node.review_reasons %}<div class="alert"><strong>{{ t('integrity.review') }}</strong><ul>{% for r in node.review_reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if node.removed_evidence %}<div class="alert"><strong>{{ t('graph.removed') }}</strong><ul>{% for r in node.removed_evidence %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
+  {% for p in graph.premises if p.claim_id == id %}{% if loop.first %}<h3>{{ t('integrity.premises_head') }}</h3><ul>{% endif %}
+    <li>{% if p.premise.startswith('claim:') %}<a href="/claim-graph?claim={{ p.premise[6:] | urlencode }}"><code>{{ p.premise[6:] }}</code></a>{% else %}<code>{{ p.premise }}</code>{% endif %}</li>
+  {% if loop.last %}</ul>{% endif %}{% endfor %}
+
+  {% for e in graph.edges if e.claim_id == id %}
+  {% set p = graph.passages[e.passage] %}
+  <div class="card evidence-card{% if e.relation != 'supports' %} evidence-card--against{% endif %}">
+    <span class="stance">{{ t('graph.rel_' ~ e.relation) }}</span>
+    {% if p.text %}<blockquote dir="auto">&ldquo;{{ p.text }}&rdquo;</blockquote>{% else %}<p class="alert">{{ t('graph.broken') }}</p>{% endif %}
+    <div class="meta">
+      <a class="locator" href="/locator/{{ p.locator.item_id }}/{{ p.locator.rep_id }}/{{ p.locator.start }}/{{ p.locator.end }}">{{ p.locator.item_id }} / {{ p.locator.rep_id }} [{{ p.locator.start }}:{{ p.locator.end }}]</a>
+      <span>{{ p.source_id }} &middot; {{ p.kind }}</span>
+      {% if p.excluded %}<span class="stance">{{ t('graph.excluded') }}: {{ p.excluded }}</span>{% endif %}
+      {% if p.label %}<span>{{ p.label }}</span>{% endif %}
+      <a href="/criticism?item={{ p.locator.item_id | urlencode }}">{{ t('crit.open') }}</a>
+    </div>
+    {% for r in e.reviews %}
+    <p><strong>{{ t('graph.verdict_' ~ r.verdict) }}</strong> &middot; {{ r.actor }} &middot; {{ r.ts[:10] }}{% if r.earlier_wording %} &middot; <em>{{ t('graph.earlier_wording') }}</em>{% endif %}{% if r.note %}<br>{{ r.note }}{% endif %}</p>
+    {% endfor %}
+    <details>
+      <summary>{{ t('graph.review') }}</summary>
+      <form method="post" action="/claim-graph/review" class="form-section">
+        <input type="hidden" name="claim_id" value="{{ id }}"><input type="hidden" name="relation" value="{{ e.relation }}">
+        <input type="hidden" name="passage" value="{{ e.passage }}"><input type="hidden" name="only" value="{{ only }}">
+        <p><label>{{ t('graph.verdict') }}<br><select name="verdict"><option value="holds">{{ t('graph.verdict_holds') }}</option><option value="disputed">{{ t('graph.verdict_disputed') }}</option></select></label></p>
+        <p><label>{{ t('graph.note') }}<br><textarea name="note" rows="2" maxlength="4000"></textarea></label></p>
+        <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
+        <button type="submit">{{ t('graph.save_review') }}</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  {% if not node.assessment.premises %}<p>{{ node.assessment.note }}</p>{% endif %}
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% if graph.source_links %}
+<h2>{{ t('graph.source_links') }}</h2>
+<ul>{% for l in graph.source_links %}<li><strong>{{ t('graph.' ~ l.kind) }}</strong>: {% for i in l['items'] %}<code>{{ i }}</code> {% endfor %}<br><span class="muted">{{ l.detail }}</span></li>{% endfor %}</ul>
+{% endif %}
+<p class="muted">{{ t('footer.corpus') }} <code>{{ graph.corpus_version[:12] }}</code></p>
+{% endif %}
+{% endblock %}

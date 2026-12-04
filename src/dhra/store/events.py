@@ -28,7 +28,13 @@ EVENT_TYPES = frozenset(
         "claim.assessed",
         "descent.proposed",
         "independence.asserted", "independence.withdrawn", "bibliography.saved", "bibliography.removed", "review.criteria_set", "review.screened", "review.noted", "bibliography.linked", "debate.opened", "debate.position", "consent.declared", "run.planned", "run.approved", "run.step", "run.cancel_requested", "run.finished", "person.identified",
-        "review.resolved", "classification.set", "restriction.unlocked", "restriction.locked", "model.completed", "proposal.checked",
+        "review.resolved",
+        "edge.reviewed",  # a person's check of one passage-claim link (Master 4)
+        "criticism.recorded",  # source criticism (Master 5): a researcher's own assessment
+        "criticism.withdrawn",
+        "criticism.proposed",  # a model's suggestion; counts for nothing until decided
+        "criticism.decided",
+        "criticism.checked", "classification.set", "restriction.unlocked", "restriction.locked", "model.completed", "proposal.checked",
         "access.failed",
         "approval.granted",
         "approval.denied",

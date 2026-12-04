@@ -1309,3 +1309,30 @@ aside .nav-section + .nav-section { border-top: 1px solid var(--ink-border); pad
 .footer-wordmark .wordmark-tiles svg { width: 24px; height: 24px; }
 aside .wordmark { gap: .5rem; }
 @media (max-width: 720px) { .wordmark-tiles svg { width: 32px; height: 32px; } }
+
+/* Evidence and claim graph (Master 4). Colour is never the only sign: line styles differ too. */
+.claim-graph { display: block; font-family: var(--font-ui); font-size: 12px; }
+.claim-graph .node { fill: var(--surface); stroke: var(--border); }
+.claim-graph .node--claim { fill: var(--accent-soft); stroke: var(--accent); }
+.claim-graph .node--excluded { stroke-dasharray: 3 3; opacity: .6; }
+.claim-graph text { fill: var(--text); }
+.claim-graph a:hover .node, .claim-graph a:focus-visible .node { stroke: var(--accent); stroke-width: 2; }
+.claim-graph .edge { fill: none; stroke: var(--text-muted); stroke-width: 1.5; }
+.claim-graph .edge--from { stroke: var(--border); }
+.claim-graph .edge--supports { stroke: var(--accent); }
+.claim-graph .edge--contradicts { stroke: var(--red); stroke-dasharray: 7 4; }
+.claim-graph .edge--negates { stroke: var(--red); stroke-dasharray: 2 3; stroke-width: 2.5; }
+.claim-graph .edge--premise { stroke-dasharray: 10 3 2 3; }
+.claim-graph .edge--shared_descent { stroke: var(--amber); stroke-width: 3; }
+.claim-graph .edge--judged_independent { stroke: var(--accent); stroke-dasharray: 2 4; }
+.claim-graph .edge--disputed { stroke: var(--amber); stroke-width: 3; stroke-dasharray: 7 4; }
+.graph-legend .key { display: inline-block; width: 28px; margin: 0 .35rem 0 .8rem; vertical-align: middle; border-top: 2px solid var(--text-muted); }
+.graph-legend .key--supports { border-color: var(--accent); }
+.graph-legend .key--contradicts { border-color: var(--red); border-top-style: dashed; }
+.graph-legend .key--negates { border-color: var(--red); border-top-style: dotted; border-top-width: 3px; }
+.graph-legend .key--premise { border-top-style: dashed; }
+.graph-legend .key--shared_descent { border-color: var(--amber); border-top-width: 3px; }
+.graph-legend .key--judged_independent { border-color: var(--accent); border-top-style: dotted; }
+.graph-legend .key--disputed { border-color: var(--amber); border-top-width: 3px; border-top-style: dashed; }
+.graph-claim { margin: 1.6rem 0; }
+.graph-claim-text { font-family: var(--font-serif); font-size: 1.1rem; }

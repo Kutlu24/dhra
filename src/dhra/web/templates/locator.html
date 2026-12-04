@@ -65,6 +65,8 @@
 </div>
 {% endif %}
 
+<p><a class="btn btn-secondary" href="/criticism?item={{ locator.item_id | urlencode }}">{{ t('crit.open') }}</a></p>
+
 <h2>{{ t('locator.annotations') }}</h2>
 {% for a in thread %}
   <p><strong>{{ a.actor }}</strong> ({{ a.ts }}){% if a.resolved %} <span class="muted">{{ t('locator.resolved') }}</span>{% endif %}<br>{{ a.text }}</p>

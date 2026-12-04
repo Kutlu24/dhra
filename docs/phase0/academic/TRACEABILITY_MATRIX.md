@@ -11,8 +11,8 @@ Status: existing / partial / missing / blocked. "Tests" names existing files in 
 | Master | Requirement | Status | Files | Tests | Gap → acceptance criterion |
 |---|---|---|---|---|---|
 | 3 | identity, four modules | partial | `web/templates/`, `i18n.py`, `i18n_it.py` | test_web, test_i18n | EN/DE/FR/IT; homepage message and navigation not reviewed against §0 |
-| 4 | evidence pipeline, claim graph | partial | `evidence.py`, `status.py`, `independence.py` | test_phase1, test_claim_independence | no inspectable claim graph; statement types not shown everywhere |
-| 5 | source criticism | partial | `models.py` assertions, `agent.describe_sources`, `bias.py` | test_phase0, test_agent_and_standards | no structured criticism fields; no labelled AI assessments |
+| 4 | evidence pipeline, claim graph | partial | `evidence.py`, `status.py`, `independence.py`, `claim_graph.py`, `web/scholarship_routes.py` | test_phase1, test_claim_independence, test_claim_graph_criticism | inspectable graph with counter-evidence, witness grouping, link review and JSON download; not looked at in a real browser; statement type shown on the graph, not on every page |
+| 5 | source criticism | partial | `source_criticism.py`, `web/scholarship_routes.py`, `models.py` assertions | test_claim_graph_criticism | structured fields, separate labelled AI suggestions with verbatim quote, no scores; suggestions not tried with a real model; no CLI; not reviewed by a historian |
 | 6 | bounded agentic workflow | existing | `agent.py`, `web/agent_routes.py` | test_agent_and_standards | cancellation acts between steps; not evaluated |
 | 7 | teaching | partial | `teaching.py`, `claim_teaching.py` | test_phase4, test_addendum | claim statements keep their status (A2-9); no objectives, levels or structured seminar plan |
 | 8 | presentation | partial | `presentation.py`, `claim_teaching.py` | test_presentation, test_addendum | PPTX and Markdown; no PDF or HTML export |

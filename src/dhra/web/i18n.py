@@ -26,6 +26,7 @@ from __future__ import annotations
 from markupsafe import Markup
 
 from dhra.web.i18n_it import IT
+from dhra.web.i18n_scholarship import SCHOLARSHIP
 
 LANGUAGES = ("en", "de", "fr", "it")
 DEFAULT_LANGUAGE = "en"
@@ -3265,6 +3266,10 @@ for _index, _code in enumerate(("en", "de", "fr")):
 
 # Italian is complete in its own file rather than a fourth column in the tables above.
 TRANSLATIONS["it"] = IT
+
+
+for _language, _texts in SCHOLARSHIP.items():
+    TRANSLATIONS[_language].update(_texts)
 
 
 def translate(lang: str, key: str, **kwargs: object) -> Markup:

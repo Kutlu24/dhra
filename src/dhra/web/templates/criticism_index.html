@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head, empty_state with context %}
+{% block title %}{{ t('crit.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('crit.title'), t('crit.lede')) }}
+{% if sources %}
+<div class="table-wrap" tabindex="0"><table>
+  <tr><th>{{ t('integrity.source') }}</th><th>{{ t('locator.source') }}</th><th>{{ t('crit.entries') }}</th><th>{{ t('crit.suggestions') }}</th></tr>
+  {% for item_id, source_id, entries, waiting in sources %}
+  <tr><td><a href="/criticism?item={{ item_id | urlencode }}"><code>{{ item_id }}</code></a></td><td>{{ source_id }}</td><td>{{ entries }}</td><td>{{ waiting }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+{% set empty_actions %}<a href="/ingest" class="btn">{{ t('nav.add_sources') }}</a>{% endset %}
+{{ empty_state('&#128270;', t('sources.none'), t('sources.empty_body'), actions=empty_actions) }}
+{% endif %}
+{% endblock %}

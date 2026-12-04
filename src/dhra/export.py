@@ -77,7 +77,7 @@ and none is promised to be reproducible even if it existed.
 # else (text, quotations, values, notes, claim wording, parameters, and any field added later) is blanked.
 _SHARED_FIELDS = frozenset({
     "seq", "type", "ts", "event_id", "task", "actor",
-    "item_id", "rep_id", "parent_rep_id", "judgement_id", "assertion_id", "annotation_id", "claim_id", "subject_item_id", "target_id",
+    "item_id", "rep_id", "parent_rep_id", "judgement_id", "assertion_id", "annotation_id", "criticism_id", "claim_id", "subject_item_id", "target_id",
     "target_type", "supporting", "contradicting", "negating", "evidence_locator",
     "blob_sha256", "media_type", "byte_length", "source_id", "retrieved_at", "method", "access_basis", "licence_id",
     "redistributable", "original_reference", "kind", "producer", "producer_version", "created_at", "asserted_at",

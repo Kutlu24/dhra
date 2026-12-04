@@ -115,6 +115,7 @@ from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGE_NAMES, LANGUAGES, resolve_la
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
+from dhra.web.scholarship_routes import ScholarshipContext, register_scholarship_routes
 from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
 from dhra.web.agent_routes import AgentContext, register_agent_routes
@@ -1859,6 +1860,10 @@ def build_app(
     register_integrity_routes(app, IntegrityContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
         may_declassify=_owns_workspace,
+    ))
+    register_scholarship_routes(app, ScholarshipContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+        llm=_require_llm, llm_available=lambda r: _llm_client_or_none(r) is not None,
     ))
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

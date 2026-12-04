@@ -21,6 +21,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
+from dhra import source_criticism
 from dhra.citations import check_answer
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
@@ -265,6 +266,8 @@ def describe_sources(repo: DHRARepo, item_ids: list[str]) -> list[dict]:
             gaps.append("text is machine-made or unchecked")
         if item.acquisition.access_basis == "unknown":
             gaps.append("legal access basis unknown")
+        if not source_criticism.of_item(repo, item_id).entries:
+            gaps.append("no source criticism recorded")
         out.append({"item_id": item_id, "source_id": item.acquisition.source_id, "gaps": gaps})
     return out
 

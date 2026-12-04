@@ -91,6 +91,8 @@ class MethodsStatement:
     external_searches: tuple[ExternalSearchRecord, ...] = ()
     corroborations: tuple[dict, ...] = ()  # the grounds of every E2
     erasures: tuple[dict, ...] = ()  # content-free: that the record is incomplete, and since when
+    source_criticism: tuple[dict, ...] = ()
+    edge_reviews: tuple[dict, ...] = ()
     model_responses: tuple[dict, ...] = ()
     lexicon: dict = field(default_factory=dict)
 
@@ -121,6 +123,8 @@ class MethodsStatement:
                                    "parameters": m.parameters} for m in self.model_invocations],
             "corroborations": list(self.corroborations),
             "erasures": list(self.erasures),
+            "source_criticism": list(self.source_criticism),
+            "edge_reviews": list(self.edge_reviews),
             "model_responses": list(self.model_responses),
             "lexicon": self.lexicon,
             "external_searches": [{"tool": s.tool, "query": s.query, "ts": s.ts} for s in self.external_searches],
@@ -152,6 +156,31 @@ def _corroborations(events: list[dict], projection, withheld: set[str]) -> tuple
                            for j in basis.get("judgements", []) if j in judgements],
         })
     return tuple(found)
+
+
+def _criticism(events: list[dict], withheld: set[str]) -> tuple[dict, ...]:
+    """Standing source criticism: who stands for it, and whether a model suggested it."""
+    standing: dict[str, dict] = {}
+    proposed = {e["criticism_id"]: e for e in events if e["type"] == "criticism.proposed"}
+    for e in events:
+        if e["type"] == "criticism.recorded":
+            standing[e["criticism_id"]] = {**e, "model": ""}
+        elif e["type"] == "criticism.decided" and e["decision"] == "accept" and e["criticism_id"] in proposed:
+            standing[e["criticism_id"]] = {**proposed[e["criticism_id"]], "actor": e["actor"], "ts": e["ts"]}
+        elif e["type"] == "criticism.withdrawn":
+            standing.pop(e["criticism_id"], None)
+    return tuple({"item_id": e["item_id"], "field": e["field"],
+                  "text": "" if withheld & {e["item_id"], (e.get("evidence") or {}).get("item_id")} else e["text"],
+                  "source_class": e.get("source_class", ""), "actor": e["actor"], "ts": e["ts"], "suggested_by_model": e.get("model", "")}
+                 for e in standing.values())
+
+
+def _edge_reviews(events: list[dict], withheld: set[str]) -> tuple[dict, ...]:
+    """The latest check each person made of each passage-claim link."""
+    latest = {(e["claim_id"], e["relation"], e["passage"], e["actor"]): e for e in events if e["type"] == "edge.reviewed"}
+    return tuple({"claim_id": e["claim_id"], "relation": e["relation"], "passage": e["passage"], "verdict": e["verdict"],
+                  "note": "" if e["item_id"] in withheld else e["note"], "actor": e["actor"], "ts": e["ts"]}
+                 for e in latest.values())
 
 
 def _responses(events: list[dict]) -> tuple[dict, ...]:
@@ -247,6 +276,8 @@ def build_methods_statement(event_log: EventLog, *, expected_languages: set[str]
         corroborations=_corroborations(events, projection, withheld or set()),
         erasures=tuple({"date": e["ts"][:10], "affected_claims": e.get("affected_claims")} for e in events if e["type"] == "item.erased"),
         model_responses=_responses(events),
+        source_criticism=_criticism(events, withheld or set()),
+        edge_reviews=_edge_reviews(events, withheld or set()),
         lexicon={"version": LEXICON_VERSION, "source": LEXICON_SOURCE},
         limitations=bias_report.warnings,
         bias_report=bias_report,

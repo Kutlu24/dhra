@@ -635,3 +635,7 @@ answered is recorded in the audit trail. A malformed value stops the app at
 startup instead of silently dropping a model. Small local models (2-4B) are
 noticeably weaker at research questions, rubrics and peer review than GLM;
 the evidence search and status codes do not depend on any model.
+
+## Licence
+
+No open licence is granted at present: the source is visible, all rights are reserved. This may change later.

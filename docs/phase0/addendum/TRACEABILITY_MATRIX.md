@@ -26,14 +26,14 @@ The Phase 0 audit of `ca77485` follows below.
 | A2-19 | toolkit, switched off | `study.py` | neutral renderer and log need a pilot; ethics determination; no D1 switch in the web UI |
 | A2-20 | partial | randomised histories over three mocked destinations; rejection counts for chat citations and variants | no run against real models |
 | A2-21 | done | `anti_metrics.py` | |
-| A2-22 | proposed | `docs/adr/0001` | owner to accept |
-| A2-23 | proposed | `docs/adr/0002` | owner to accept |
+| A2-22 | done | `docs/adr/0001`, accepted by the owner 2026-12-04 | |
+| A2-23 | done | `docs/adr/0002`, accepted by the owner 2026-12-04 | |
 | A2-24 | partial | `docs/design/MODULE_CORE_CONNECTION.md` | provenance test only for discovery and the new modules |
 | A2-25 | done | `bibliographic_record`, `about_literature` | |
 | A2-26 | done for current statements | `CLAIMS_MATRIX.md`, checker in the suite | other manuscripts; release tag |
 | A2-27 | recorded | `AI_ASSISTANCE.md` | human review column |
-| A2-28 | partial | `CITATION.cff`, `codemeta.json` | licence not chosen (no LICENSE file); DOI deposit |
-| A2-29 | open | | deployed demo answered `Disallow: /` on 2026-12-04, code allows; cause not found, owner picks policy |
+| A2-28 | partial | `CITATION.cff`, `codemeta.json` | owner 2026-12-04: no open licence for now (may change later); DOI deposit |
+| A2-29 | done while the demo runs | owner 2026-12-04: open to search engines; the app answers `Allow: /` | an earlier `Disallow: /` came without the app's headers, most likely Render's own answer while the free instance slept (inferred) |
 
 ---
 

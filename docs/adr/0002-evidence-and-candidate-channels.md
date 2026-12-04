@@ -1,6 +1,6 @@
 # ADR 0002: Evidence channel and candidate channel (addendum A2-23, Master section 74)
 
-Status: proposed, 2026-12-04 (owner to accept).
+Status: accepted by the owner, 2026-12-04.
 
 1. Semantic retrieval, hybrid fusion, reranking and descent proposals (`dhra.semantic`, `dhra.hybrid`,
    `dhra.rerank`, `dhra.descent_candidates`) only order and propose candidates.

@@ -1,6 +1,6 @@
 # ADR 0001: One epistemic vocabulary (addendum A2-22)
 
-Status: proposed, 2026-12-04 (owner to accept). Decision: the distinctions of Master section 4 are expressed with the
+Status: accepted by the owner, 2026-12-04. Decision: the distinctions of Master section 4 are expressed with the
 existing E1-E8 scale and statement types. No second scale is introduced.
 
 | Master section 4 category | Existing E-code or statement type |

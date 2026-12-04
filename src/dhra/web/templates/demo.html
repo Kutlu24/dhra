@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('demo.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('demo.title'), t('demo.lede')) }}
+<p class="warning">{{ t('demo.notice') }}</p>
+{% macro stage(n, key, how) %}<h2>{{ n }}. {{ t('demo.s_' ~ key) }} <span class="muted">({{ t('demo.' ~ how) }})</span></h2>{% endmacro %}
+{% macro quote(p) %}<blockquote dir="auto">{{ p.text }}<br><span class="muted">{{ names[p.locator.item_id] }} &middot; {{ p.locator.start }}-{{ p.locator.end }}</span></blockquote>{% endmacro %}
+{{ stage(1, 'question', 'prepared') }}<p>{{ question }}</p>
+{{ stage(2, 'selection', 'prepared') }}<p>{{ t('demo.selection') }}</p>
+{{ stage(3, 'ingest', 'computed') }}
+{% for s in d.sources %}<details><summary>{{ s.title }} &ndash; {{ s.creator }}, {{ s.date }}</summary><p class="muted"><a href="{{ s.url }}" rel="noopener noreferrer">Wikisource</a>, revision {{ s.revision }} &middot; {{ s.rights }} &middot; SHA-256 {{ s.sha256 }}</p><pre dir="auto" class="cite-text">{{ s.text }}</pre></details>{% endfor %}
+{{ stage(4, 'criticism', 'computed') }}
+<ul>{% for c in d.criticism %}<li>{{ c.source_id }}: {{ c.gaps | join(', ') or t('demo.no_gaps') }}</li>{% endfor %}</ul>
+<p><em>{{ t('demo.prepared') }}:</em> {{ t('demo.criticism') }}</p>
+{{ stage(5, 'retrieval', 'computed') }}<p><code>first</code>: {{ d.search_hits | length }}</p>{% for p in d.search_hits %}{{ quote(p) }}{% endfor %}
+{{ stage(6, 'claim', 'computed') }}<p><strong>{{ d.claim.claim_text }}</strong> &rarr; {{ d.claim.status.value }} ({{ d.claim.status.name | lower }})</p>
+<ul>{% for e in d.evidence %}<li>{{ t('demo.' ~ e.role) }}: &ldquo;{{ e.words }}&rdquo; <span class="muted">{{ e.source.title }}</span></li>{% endfor %}</ul>
+{{ stage(7, 'counter', 'computed') }}
+{% for query, hits in d.counter %}<p><code>{{ query }}</code>: {{ hits | length }}</p>{% for p in hits %}{{ quote(p) }}{% endfor %}{% endfor %}
+{{ stage(8, 'citations', 'computed') }}<ul>{% for v in d.verified %}<li>{{ v.locator.start }}-{{ v.locator.end }}: {{ t('demo.matches') if v.matches else t('demo.differs') }}</li>{% endfor %}</ul>
+{{ stage(9, 'audit', 'computed') }}<ul>{% for a in d.audit %}<li>{{ a.text }}</li>{% endfor %}</ul>
+{{ stage(10, 'synthesis', 'prepared') }}<p>{{ d.synthesis }}</p>
+<p class="muted">{{ t('demo.check', cited=d.check.cited | length, unknown=d.check.unknown | length, uncited=d.check.uncited | length) }}</p>
+{% for s in d.check.uncited %}<p class="muted">&rarr; {{ s }}</p>{% endfor %}
+{{ stage(11, 'teaching', 'prepared') }}<ol>{% for s in seminar %}<li>{{ s }}</li>{% endfor %}</ol>
+{{ stage(12, 'presentation', 'computed') }}<p><a href="/demo/presentation.pptx">PowerPoint</a> &ndash; {{ t('demo.deck') }}</p>
+<h2>{{ t('demo.live') }}</h2>
+<form method="get" action="/demo" class="search-box"><label class="visually-hidden" for="demo-q">{{ t('search.button') }}</label><input type="text" id="demo-q" name="q" value="{{ q }}" maxlength="100"><button type="submit">{{ t('search.button') }}</button></form>
+{% if live is not none %}<p>{{ live | length }}</p>{% for p in live %}{{ quote(p) }}{% endfor %}{% endif %}
+{% endblock %}

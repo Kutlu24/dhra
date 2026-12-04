@@ -71,7 +71,7 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
     def page(request: Request, status: int = 200, error: str = "") -> Response:
         if not a.may_record(request):
             return a.templates.TemplateResponse(request, "audio.html", a.ctx(
-                "audio", request, recordings=[], languages=audio.LANGUAGES, error="", may_record=False, may_erase=False), status_code=status)
+                "audio", request, recordings=[], speech_languages=audio.LANGUAGES, error="", may_record=False, may_erase=False), status_code=status)
         repo = a.current_repo(request)
         projection = repo.projection()
         recordings = []
@@ -85,7 +85,7 @@ def register_audio_routes(app: FastAPI, a: AudioContext) -> None:
                                "text": reps[-1].text if reps else "", "rep_id": reps[-1].rep_id if reps else "",
                                "state": states.get(item_id, "")})
         return a.templates.TemplateResponse(request, "audio.html", a.ctx(
-            "audio", request, recordings=recordings, languages=audio.LANGUAGES, error=error, may_record=True,
+            "audio", request, recordings=recordings, speech_languages=audio.LANGUAGES, error=error, may_record=True,
             may_erase=a.may_erase(request)),
             status_code=status)
 

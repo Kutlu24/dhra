@@ -115,6 +115,7 @@ from dhra.web.work_routes import WorkContext, register_work_routes
 from dhra.web.agent_routes import AgentContext, register_agent_routes
 from dhra.web.audio_routes import AudioContext, register_audio_routes
 from dhra.web.model_access import may_use
+from dhra.web.public_routes import register_public_routes
 from dhra.web.read_only import NOTICE, ReadOnlyMiddleware, read_only
 from dhra.web.oidc import OIDCClient, Provider, membership_gate, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
@@ -1750,6 +1751,9 @@ def build_app(
     def _may_continue(request: Request, store: DHRARepo) -> Callable[[], bool]:
         account = _current_user(request)
         return (lambda: True) if account is None else (lambda: _may_write(account.user_id, store))
+
+    register_public_routes(app, templates=templates, ctx=_ctx, lang=lambda r: resolve_language(r.cookies.get(LANGUAGE_COOKIE)),
+                           open_to_all=not demo)
 
     register_agent_routes(app, AgentContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

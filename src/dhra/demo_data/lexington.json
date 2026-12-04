@@ -1,0 +1,32 @@
+{
+ "retrieved": "2026-12-04",
+ "transcription": "English Wikisource, plain text of the cited paragraphs; line breaks normalised. Not collated with a page image.",
+ "sources": [
+  {
+   "key": "register",
+   "source_id": "annual-register-1775",
+   "title": "The Annual Register for the year 1775, History of Europe, chapter 8",
+   "creator": "The Annual Register (London)",
+   "date": "1775",
+   "place": "London",
+   "language": "en",
+   "url": "https://en.wikisource.org/wiki/The_Annual_Register/1775/History_of_Europe/Chapter_8",
+   "revision": 16280878,
+   "rights": "public domain (published in the eighteenth century)",
+   "text": "Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.\n\nThus was the first blood drawn in this unhappy civil contest. Great pains were taken on each side to shew the other to have been the aggressor upon this occasion. A matter of little consequence, in a political view, as things were now too far advanced to leave room for a probable hope of any other than such a final issue. It was said in the Gazette, that the troops were first fired upon from some neighbouring houses. There is some obscurity in this business; for it appears, from the general tenor of the evidence, as well of some of our own people who were taken prisoners, as of a great number of the provincials, all whose depositions were regularly taken and attested by proper magistrates, that the firing both at Lexington and Concord was commenced by the troops. Indeed it seems evident, that a single company of militia, standing, as it may be said, under the muzzles of our soldiers guns, would have been sufficient pledges to prevent any outrage from their friends and neighbours in the adjoining houses."
+  },
+  {
+   "key": "warren",
+   "source_id": "warren-history-1805",
+   "title": "History of the Rise, Progress, and Termination of the American Revolution, chapter VI",
+   "creator": "Mercy Otis Warren",
+   "date": "1805",
+   "place": "Boston",
+   "language": "en",
+   "url": "https://en.wikisource.org/wiki/History_of_the_Rise,_Progress,_and_Termination_of_the_American_Revolution/Chapter_VI",
+   "revision": 11722882,
+   "rights": "public domain (published 1805)",
+   "text": "On the evening of April 18, the grenadiers and light infantry of the army stationed at Boston embarked under the command of Lieutenant Colonel Smith and were ordered to land at Cambridge before the dawn of the ensuing day. This order was executed with such secrecy and dispatch that the troops reached Lexington, a small village nine miles beyond Cambridge, and began the tragedy of the day just as the sun rose.\n\nAn advanced guard of officers had been sent out by land to seize and secure all travelers who might be suspected as going forward with intelligence of the hostile aspect of the King's troops. But notwithstanding this vigilance to prevent notice, a report reached the neighboring towns very early that a large body of troops, accompanied by some of the most virulent individuals among the Tories, who had taken refuge in Boston, were moving with design to destroy the provincial magazine at Concord, and take into custody the principal persons belonging to the committee of safety. Few suspected there was a real intention to attack the defenseless peasants of Lexington, or to try the bravery of the surrounding villages. But it being reduced to a certainty that a number of persons had the evening before in the environs of Cambridge been insulted, abused, and stripped by officers in British uniform, and that a considerable armament might be immediately expected in the vicinity, Captain Parker, who commanded a company of militia, ordered them to appear at beat of drum on the parade at Lexington on the 19th. They accordingly obeyed and were embodied before sunrise.\n\nColonel Smith, who commanded about 800 men, came suddenly upon them within a few minutes after and, accosting them in language very unbecoming an officer of his rank, he ordered them to lay down their arms and disperse immediately. He illiberally branded them with the epithets of rebel and traitor; and before the little party had time either to resist or to obey, he, with wanton precipitation, ordered his troops to fire. Eight men were killed on the spot; and, without any concern for his rashness, or little molestation from the inhabitants, Smith proceeded on his rout."
+  }
+ ]
+}

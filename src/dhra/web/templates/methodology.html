@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}Methodology -- DHRA{% endblock %}
+{% block content %}
+{{ page_head("Methodology", "What DHRA rests on, and which of it the software actually does. Evidence before narrative, always.") }}
+<h2>Evidence first</h2>
+<p class="muted">Status: implemented</p>
+<p>Search returns passages bound to an exact place in a stored text. Where nothing is found, the answer says what was searched. A model writes nothing that DHRA treats as evidence.</p>
+<h2>Historical epistemology</h2>
+<p class="muted">Status: principle</p>
+<p>A statement about the past rests on traces that need interpretation. DHRA records what is claimed, on which passages, and by whom; it does not settle what happened.</p>
+<h2>Source criticism (Quellenkritik)</h2>
+<p class="muted">Status: partly implemented</p>
+<p>Provenance, access basis, catalogue statements with their asserter, and the quality of a transcription are recorded; gaps are listed. External and internal criticism in the sense of historical method (Howell and Prevenier 2001; Wineburg 1991 on how historians read) remain the researcher’s work.</p>
+<h2>Hermeneutics and context</h2>
+<p class="muted">Status: principle</p>
+<p>Meaning in context is interpreted by people. Passages can always be opened in their surroundings; DHRA offers no interpretation of its own.</p>
+<h2>Evidence and claims</h2>
+<p class="muted">Status: implemented</p>
+<p>A claim has a status computed from the passages marked as supporting, contradicting or negating it: attested, corroborated, inferred, contested, single witness, unsupported, negative or out of scope. Corroboration requires recorded grounds for the independence of sources.</p>
+<h2>Counter-evidence</h2>
+<p class="muted">Status: implemented</p>
+<p>Counter phrases can be searched for deliberately; removing counter-evidence needs a recorded reason. A search that finds nothing against a claim does not show that nothing exists.</p>
+<h2>Provenance</h2>
+<p class="muted">Status: implemented</p>
+<p>Every state change is an entry in an append-only log; derived texts point to what they were made from. The chain can be exported as PROV-O (W3C 2013). Erasure for legal reasons rewrites the log and is itself recorded.</p>
+<h2>Dependence between sources</h2>
+<p class="muted">Status: partly implemented</p>
+<p>Shared wording and shared errors are detected with word shingles, a technique of document resemblance (Broder 1997). Little similarity is not independence: that must be argued by a person.</p>
+<h2>Human in the loop</h2>
+<p class="muted">Status: implemented</p>
+<p>Drafts wait for approval; research runs start only after the researcher has read the plan; nothing is sent or published by DHRA.</p>
+<h2>Agentic workflows</h2>
+<p class="muted">Status: implemented, deliberately narrow</p>
+<p>A research run is a fixed sequence with limits and cancellation. A model proposes search wording and a summary. Retrieved text is marked as material, but this does not make prompt injection impossible (Greshake et al. 2023); the model therefore has no tools.</p>
+<h2>Retrieval and generation</h2>
+<p class="muted">Status: partly implemented</p>
+<p>Candidates can be found by words (BM25, Robertson and Zaragoza 2009) and by embeddings, fused by reciprocal ranks (Cormack et al. 2009), optionally reranked. Retrieval-augmented generation (Lewis et al. 2020) reduces but does not remove unsupported statements (Ji et al. 2023). Citations are checked for existence, not for support.</p>
+<h2>Transparency and reproducibility</h2>
+<p class="muted">Status: implemented, with limits</p>
+<p>Corpus versions, queries, exclusions and model calls are recorded and exported. Processes can be reconstructed; generated prose cannot be reproduced.</p>
+<h2>Responsible AI in the humanities</h2>
+<p class="muted">Status: principle</p>
+<p>Abundant digital material and automated reading change what historians must be critical of (Fickers 2012). Model output is labelled as proposal.</p>
+<h2>FAIR</h2>
+<p class="muted">Status: partly implemented</p>
+<p>Common bibliographic, TEI, IIIF, Dublin Core and PROV-O formats support interoperability and reuse (Wilkinson et al. 2016). FAIR does not mean that confidential material is open.</p>
+<h2>Limitations and uncertainty</h2>
+<p>No benchmark with expert-labelled data has been run. Handwriting and speech recognition accuracy are not measured for this system. Literal search misses other wording and languages.</p>
+<h2>Data protection and research ethics</h2>
+<p class="muted">Status: partly implemented</p>
+<p>Recordings need a consent declaration and can be erased. Institutional models are restricted to the institution. No institutional ethics or data protection approval is claimed here.</p>
+<h2>Planned</h2>
+<p class="muted">Status: planned</p>
+<p>Evaluation with expert-labelled data, case studies reviewed by historians, and measured model assignments.</p>
+<h2>References</h2>
+<ul>
+<li>Broder, A. Z. (1997). On the resemblance and containment of documents. <em>Proceedings, Compression and Complexity of Sequences 1997</em>, 21&ndash;29. <a href="https://doi.org/10.1109/SEQUEN.1997.666900">doi:10.1109/SEQUEN.1997.666900</a></li>
+<li>Cormack, G. V., Clarke, C. L. A., &amp; Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. <em>SIGIR &rsquo;09</em>, 758&ndash;759. <a href="https://doi.org/10.1145/1571941.1572114">doi:10.1145/1571941.1572114</a></li>
+<li>Fickers, A. (2012). Towards a new digital historicism? <em>VIEW Journal of European Television History and Culture, 1</em>(1), 19. <a href="https://doi.org/10.18146/2213-0969.2012.jethc004">doi:10.18146/2213-0969.2012.jethc004</a></li>
+<li>Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., &amp; Fritz, M. (2023). Not what you&rsquo;ve signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. <em>AISec &rsquo;23</em>, 79&ndash;90. <a href="https://doi.org/10.1145/3605764.3623985">doi:10.1145/3605764.3623985</a></li>
+<li>Howell, M., &amp; Prevenier, W. (2001). <em>From reliable sources: An introduction to historical methods</em>. Cornell University Press.</li>
+<li>Ji, Z. et al. (2023). Survey of hallucination in natural language generation. <em>ACM Computing Surveys, 55</em>(12), 1&ndash;38. <a href="https://doi.org/10.1145/3571730">doi:10.1145/3571730</a></li>
+<li>Lewis, P. et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. arXiv. <a href="https://doi.org/10.48550/arXiv.2005.11401">doi:10.48550/arXiv.2005.11401</a></li>
+<li>Robertson, S., &amp; Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. <em>Foundations and Trends in Information Retrieval, 4</em>(1&ndash;2), 1&ndash;174. <a href="https://doi.org/10.1561/1500000019">doi:10.1561/1500000019</a></li>
+<li>W3C (2013). <em>PROV-O: The PROV ontology</em>. W3C Recommendation. <a href="https://www.w3.org/TR/prov-o/">w3.org/TR/prov-o</a></li>
+<li>Wilkinson, M. D. et al. (2016). The FAIR guiding principles for scientific data management and stewardship. <em>Scientific Data, 3</em>, 160018. <a href="https://doi.org/10.1038/sdata.2016.18">doi:10.1038/sdata.2016.18</a></li>
+<li>Wineburg, S. S. (1991). Historical problem solving: A study of the cognitive processes used in the evaluation of documentary and pictorial evidence. <em>Journal of Educational Psychology, 83</em>(1), 73&ndash;87. <a href="https://doi.org/10.1037/0022-0663.83.1.73">doi:10.1037/0022-0663.83.1.73</a></li>
+</ul>
+{% endblock %}

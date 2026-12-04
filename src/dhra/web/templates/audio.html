@@ -7,7 +7,7 @@
 {% if not may_record %}<div class="warning">{{ t('audio.sign_in') }}</div>{% else %}
 <form method="post" action="/audio" enctype="multipart/form-data" class="form-section">
   <p><label>{{ t('audio.file') }} <input type="file" name="file" accept=".wav,.mp3,.ogg,.flac,.m4a,.webm,audio/*" required></label>
-     <label>{{ t('audio.language') }} <select name="language">{% for l in languages %}<option value="{{ l }}">{{ l or t('audio.detect') }}</option>{% endfor %}</select></label></p>
+     <label>{{ t('audio.language') }} <select name="language">{% for l in speech_languages %}<option value="{{ l }}">{{ l or t('audio.detect') }}</option>{% endfor %}</select></label></p>
   <p><label>{{ t('audio.reference') }}<br><input type="text" name="reference" maxlength="500"></label></p>
   <p><label><input type="checkbox" name="consent" value="yes" required> {{ t('audio.consent') }}</label></p>
   <p><label>{{ t('audio.detail') }}<br><textarea name="consent_detail" rows="2" maxlength="2000"></textarea></label></p>

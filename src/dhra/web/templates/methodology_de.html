@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}Methodik -- DHRA{% endblock %}
+{% block content %}
+{{ page_head("Methodik", "Worauf DHRA beruht und was davon die Software tatsächlich tut. Evidenz vor Erzählung, immer.") }}
+<h2>Evidenz zuerst</h2>
+<p class="muted">Stand: umgesetzt</p>
+<p>Die Suche liefert Passagen, die an eine genaue Stelle eines gespeicherten Textes gebunden sind. Wird nichts gefunden, sagt die Antwort, was durchsucht wurde. Was ein Modell schreibt, gilt in DHRA nie als Beleg.</p>
+<h2>Historische Erkenntnistheorie</h2>
+<p class="muted">Stand: Grundsatz</p>
+<p>Aussagen über die Vergangenheit stützen sich auf Spuren, die gedeutet werden müssen. DHRA hält fest, was behauptet wird, auf welche Stellen es sich stützt und wer es behauptet; es entscheidet nicht, was geschah.</p>
+<h2>Quellenkritik</h2>
+<p class="muted">Stand: teilweise umgesetzt</p>
+<p>Herkunft, Zugangsgrundlage, Katalogaussagen mit ihrem Urheber und die Qualität einer Transkription werden erfasst, Lücken werden benannt. Äußere und innere Quellenkritik im Sinn der historischen Methode (Howell und Prevenier 2001; zum Lesen von Historikerinnen und Historikern Wineburg 1991) bleibt Aufgabe der Forschenden.</p>
+<h2>Hermeneutik und Kontext</h2>
+<p class="muted">Stand: Grundsatz</p>
+<p>Bedeutung im Zusammenhang deuten Menschen. Passagen lassen sich stets in ihrer Umgebung öffnen; DHRA bietet keine eigene Deutung.</p>
+<h2>Belege und Behauptungen</h2>
+<p class="muted">Stand: umgesetzt</p>
+<p>Eine Behauptung erhält ihren Status aus den Stellen, die als stützend, widersprechend oder verneinend markiert sind: belegt, bestätigt, erschlossen, umstritten, einzelner Zeuge, ungestützt, negativ oder außerhalb der Reichweite. Bestätigung verlangt eine festgehaltene Begründung der Unabhängigkeit der Quellen.</p>
+<h2>Gegenbelege</h2>
+<p class="muted">Stand: umgesetzt</p>
+<p>Gegenbegriffe können gezielt gesucht werden; das Entfernen von Gegenbelegen verlangt eine Begründung. Dass eine Suche nichts dagegen findet, zeigt nicht, dass es nichts gibt.</p>
+<h2>Provenienz</h2>
+<p class="muted">Stand: umgesetzt</p>
+<p>Jede Änderung ist ein Eintrag in einem fortlaufenden Protokoll; abgeleitete Texte verweisen auf ihre Grundlage. Die Kette lässt sich als PROV-O exportieren (W3C 2013). Eine rechtlich gebotene Löschung schreibt das Protokoll um und wird selbst vermerkt.</p>
+<h2>Abhängigkeit zwischen Quellen</h2>
+<p class="muted">Stand: teilweise umgesetzt</p>
+<p>Gemeinsamer Wortlaut und gemeinsame Fehler werden mit Wortfolgen erkannt, einem Verfahren der Dokumentähnlichkeit (Broder 1997). Geringe Ähnlichkeit ist keine Unabhängigkeit; diese muss ein Mensch begründen.</p>
+<h2>Mensch in der Verantwortung</h2>
+<p class="muted">Stand: umgesetzt</p>
+<p>Entwürfe warten auf Freigabe; Forschungsläufe beginnen erst, nachdem der Plan gelesen wurde; DHRA versendet und veröffentlicht nichts.</p>
+<h2>Agentische Abläufe</h2>
+<p class="muted">Stand: umgesetzt, bewusst eng</p>
+<p>Ein Forschungslauf ist ein fester Ablauf mit Grenzen und Abbruch. Ein Modell schlägt Suchbegriffe und eine Zusammenfassung vor. Gefundener Text wird als Material gekennzeichnet, was eingeschleuste Anweisungen aber nicht unmöglich macht (Greshake u. a. 2023); das Modell hat deshalb keine Werkzeuge.</p>
+<h2>Retrieval und Generierung</h2>
+<p class="muted">Stand: teilweise umgesetzt</p>
+<p>Kandidaten werden über Wörter (BM25, Robertson und Zaragoza 2009) und Einbettungen gefunden, über Rangfusion vereint (Cormack u. a. 2009) und wahlweise neu geordnet. Retrieval-gestützte Generierung (Lewis u. a. 2020) verringert unbelegte Aussagen, beseitigt sie aber nicht (Ji u. a. 2023). Geprüft wird, ob Zitate existieren, nicht ob sie tragen.</p>
+<h2>Transparenz und Reproduzierbarkeit</h2>
+<p class="muted">Stand: umgesetzt, mit Grenzen</p>
+<p>Korpusstände, Anfragen, Ausschlüsse und Modellaufrufe werden festgehalten und exportiert. Abläufe sind rekonstruierbar, generierte Texte nicht reproduzierbar.</p>
+<h2>Verantwortliche KI in den Geisteswissenschaften</h2>
+<p class="muted">Stand: Grundsatz</p>
+<p>Die Fülle digitalen Materials und automatisches Lesen verändern, wogegen sich historische Kritik richten muss (Fickers 2012). Modellausgaben sind als Vorschläge gekennzeichnet.</p>
+<h2>FAIR</h2>
+<p class="muted">Stand: teilweise umgesetzt</p>
+<p>Gängige bibliografische Formate, TEI, IIIF, Dublin Core und PROV-O dienen Interoperabilität und Nachnutzung (Wilkinson u. a. 2016). FAIR heißt nicht, dass vertrauliches Material offen ist.</p>
+<h2>Grenzen und Unsicherheit</h2>
+<p>Eine Evaluation mit fachlich annotierten Daten wurde nicht durchgeführt. Die Genauigkeit der Handschrift- und Spracherkennung ist für dieses System nicht gemessen. Die wörtliche Suche verfehlt andere Formulierungen und Sprachen.</p>
+<h2>Datenschutz und Forschungsethik</h2>
+<p class="muted">Stand: teilweise umgesetzt</p>
+<p>Tonaufnahmen verlangen eine Einwilligungserklärung und sind löschbar. Institutionelle Modelle sind der Institution vorbehalten. Eine institutionelle Ethik- oder Datenschutzfreigabe wird hier nicht behauptet.</p>
+<h2>Geplant</h2>
+<p class="muted">Stand: geplant</p>
+<p>Evaluation mit fachlich annotierten Daten, von Historikerinnen und Historikern geprüfte Fallstudien, gemessene Modellzuordnungen.</p>
+<h2>Literatur</h2>
+<ul>
+<li>Broder, A. Z. (1997). On the resemblance and containment of documents. <em>Proceedings, Compression and Complexity of Sequences 1997</em>, 21&ndash;29. <a href="https://doi.org/10.1109/SEQUEN.1997.666900">doi:10.1109/SEQUEN.1997.666900</a></li>
+<li>Cormack, G. V., Clarke, C. L. A., &amp; Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. <em>SIGIR &rsquo;09</em>, 758&ndash;759. <a href="https://doi.org/10.1145/1571941.1572114">doi:10.1145/1571941.1572114</a></li>
+<li>Fickers, A. (2012). Towards a new digital historicism? <em>VIEW Journal of European Television History and Culture, 1</em>(1), 19. <a href="https://doi.org/10.18146/2213-0969.2012.jethc004">doi:10.18146/2213-0969.2012.jethc004</a></li>
+<li>Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., &amp; Fritz, M. (2023). Not what you&rsquo;ve signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. <em>AISec &rsquo;23</em>, 79&ndash;90. <a href="https://doi.org/10.1145/3605764.3623985">doi:10.1145/3605764.3623985</a></li>
+<li>Howell, M., &amp; Prevenier, W. (2001). <em>From reliable sources: An introduction to historical methods</em>. Cornell University Press.</li>
+<li>Ji, Z. et al. (2023). Survey of hallucination in natural language generation. <em>ACM Computing Surveys, 55</em>(12), 1&ndash;38. <a href="https://doi.org/10.1145/3571730">doi:10.1145/3571730</a></li>
+<li>Lewis, P. et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. arXiv. <a href="https://doi.org/10.48550/arXiv.2005.11401">doi:10.48550/arXiv.2005.11401</a></li>
+<li>Robertson, S., &amp; Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. <em>Foundations and Trends in Information Retrieval, 4</em>(1&ndash;2), 1&ndash;174. <a href="https://doi.org/10.1561/1500000019">doi:10.1561/1500000019</a></li>
+<li>W3C (2013). <em>PROV-O: The PROV ontology</em>. W3C Recommendation. <a href="https://www.w3.org/TR/prov-o/">w3.org/TR/prov-o</a></li>
+<li>Wilkinson, M. D. et al. (2016). The FAIR guiding principles for scientific data management and stewardship. <em>Scientific Data, 3</em>, 160018. <a href="https://doi.org/10.1038/sdata.2016.18">doi:10.1038/sdata.2016.18</a></li>
+<li>Wineburg, S. S. (1991). Historical problem solving: A study of the cognitive processes used in the evaluation of documentary and pictorial evidence. <em>Journal of Educational Psychology, 83</em>(1), 73&ndash;87. <a href="https://doi.org/10.1037/0022-0663.83.1.73">doi:10.1037/0022-0663.83.1.73</a></li>
+</ul>
+{% endblock %}

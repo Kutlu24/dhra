@@ -95,6 +95,11 @@
       ('/presentation', '&#128250;', t('presentation.title'), 'presentation'),
       ('/interpreter', '&#127908;', t('nav.interpreter'), 'interpreter'),
     ], active) }}
+    {% if public_pages is defined and public_pages() %}{{ nav_section(t('nav.section_about_method'), [
+      ('/demo', '&#9654;', t('nav.demo'), 'demo'),
+      ('/methodology', '&#128214;', t('nav.methodology'), 'methodology'),
+      ('/benchmark', '&#128207;', t('nav.benchmark'), 'benchmark'),
+    ], active) }}{% endif %}
     {# Genuinely external, separately-deployed service (its own domain, no
        code shared with DHRA) - unlike the interpreter above, kept as an
        outbound link rather than mounted in-process. #}

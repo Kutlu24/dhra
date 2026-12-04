@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('bench.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('bench.title'), t('bench.lede')) }}
+<p class="warning">{{ t('bench.none') }}</p>
+<h2>{{ t('bench.method') }}</h2>
+<p>{{ t('bench.method_body') }}</p>
+<p><a href="https://github.com/Kutlu24/dhra/tree/master/docs/evaluation" rel="noopener noreferrer">{{ t('bench.protocol') }}</a></p>
+{% endblock %}

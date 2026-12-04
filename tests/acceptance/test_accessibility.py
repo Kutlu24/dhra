@@ -36,6 +36,16 @@ PAGES = [
     "/assistant",
     "/login",
     "/signup",
+    "/demo",
+    "/methodology",
+    "/benchmark",
+    "/runs",
+    "/standards",
+    "/models",
+    "/audio",
+    "/discovery",
+    "/review",
+    "/debates",
 ]
 
 # axe rule IDs known-bad and intentionally deferred, keyed by reason.
@@ -114,7 +124,7 @@ def test_page_has_no_serious_axe_violations(live_server, page, path):
 def test_sidebar_groups_expand_and_keep_current_page_visible(live_server, page):
     page.goto(f"{live_server}/evidence")
     groups = page.locator("aside nav details.nav-section")
-    assert groups.count() == 5
+    assert groups.count() == 6  # research, sources, audit, teaching, method (public pages), ecosystem
     assert groups.nth(0).get_attribute("open") is not None
     assert groups.nth(1).get_attribute("open") is None
     assert groups.nth(0).locator('a[aria-current="page"]').is_visible()

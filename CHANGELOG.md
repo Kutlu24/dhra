@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-04: guided demonstration, methodology and evaluation pages (behind DHRA_PUBLIC_PAGES on the open demo), `dhra benchmark`, evaluation and publication drafts.
+- 2026-12-04: bounded research runs, PROV-O, Dublin Core, ORCID; model records, task routing, hybrid candidates.
+
 ## Unreleased — security completion branch
 
 - Added a minimal liveness endpoint and a Compose health check.

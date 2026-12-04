@@ -457,6 +457,26 @@ def cmd_discover(args: argparse.Namespace) -> None:
             print(f"{r.year or '----'}  {r.title}  {r.doi or r.url}")
 
 
+def cmd_benchmark(args: argparse.Namespace) -> int:
+    import json
+
+    from dhra import benchmark
+
+    out = Path(args.out)
+    if out.exists():
+        print(f"{out} exists; results are not overwritten", file=sys.stderr)
+        return 2
+    try:
+        result = benchmark.run(args.gold, meaning=args.meaning, rerank=args.rerank)
+    except (benchmark.BenchmarkError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    for name, data in result["results"].items():
+        print(name, data["mean"])
+    return 0
+
+
 def cmd_models_check(args: argparse.Namespace) -> int:
     from dhra.llm import LLMClient, LLMError, load_profiles
     from dhra.rerank import RerankConfig, RerankError, Reranker
@@ -695,6 +715,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("query")
     p.add_argument("--export", choices=["bib", "ris", "json", "csv"])
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("benchmark", help="measure retrieval on a labelled set; see docs/evaluation/BENCHMARK_PROTOCOL.md")
+    p.add_argument("gold")
+    p.add_argument("--out", required=True)
+    p.add_argument("--meaning", action="store_true", help="also hybrid search with the configured embedding model")
+    p.add_argument("--rerank", action="store_true")
+    p.set_defaults(func=cmd_benchmark)
 
     p = sub.add_parser("models-check", help="ask each configured model endpoint whether it answers (sends a made-up test text only)")
     p.set_defaults(func=cmd_models_check)

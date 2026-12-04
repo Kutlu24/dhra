@@ -670,3 +670,18 @@ def test_welcome_page_shows_try_cta_always_and_signup_cta_only_with_accounts(rep
     resp = with_accounts_client.get("/welcome")
     assert "Try the demo" in resp.text
     assert "Sign up for your own workspace" in resp.text
+
+
+def test_the_stylesheet_address_follows_its_content(tmp_path):
+    import hashlib
+    from pathlib import Path
+
+    import dhra.web
+    from fastapi.testclient import TestClient
+
+    from dhra.repo import DHRARepo
+    from dhra.web.app import build_app
+
+    css = Path(dhra.web.__file__).with_name("static") / "css" / "dhra.css"
+    page = TestClient(build_app(DHRARepo(tmp_path))).get("/").text
+    assert f"dhra.css?v={hashlib.sha256(css.read_bytes()).hexdigest()[:12]}" in page

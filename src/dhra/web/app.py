@@ -39,6 +39,7 @@ corpus, unchanged); a valid session -> that account's own, isolated
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -374,6 +375,9 @@ def build_app(
     templates.env.globals["status_meaning"] = lambda s, lang: translate(lang, STATUS_MEANING_KEYS.get(Status(s), ""))
     templates.env.globals["status_tone"] = lambda s: "warn" if Status(s) in (Status.CONTESTED, Status.UNSUPPORTED, Status.NEGATIVE) else "ok"
     templates.env.globals["status_label"] = lambda s, lang: translate(lang, STATUS_LABEL_KEYS.get(Status(s), ""))
+    # the address of the stylesheet changes with its content, so no browser keeps an old look after an update
+    stylesheet = Path(__file__).with_name("static") / "css" / "dhra.css"
+    templates.env.globals["css_version"] = hashlib.sha256(stylesheet.read_bytes()).hexdigest()[:12]
     templates.env.globals["languages"] = LANGUAGES
     templates.env.globals["language_labels"] = LANGUAGE_LABELS
     templates.env.globals["language_names"] = LANGUAGE_NAMES

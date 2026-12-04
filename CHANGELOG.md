@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-04: larger accent-coloured sidebar group headings; the stylesheet address now changes with its content, so browsers do not keep an old look.
 - 2026-12-04: the header slogan is again "Evidence before narrative, always." in all four interface languages.
 - 2026-12-04: Italian as fourth interface language (including methodology page, chat answers, presentations, debate coverage); each language button shows its own name on hover. The Italian texts were drafted with an AI assistant and await review by a native speaker.
 - 2026-12-04: interface refresh: Instrument Sans and Newsreader (self-hosted, OFL) replace IBM Plex Sans and Serif; light paper frame, one cobalt accent, matching dark theme; claim page with the claim as headline, a status strip and passages marked as supporting or contradicting; line icons in the navigation.

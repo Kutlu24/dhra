@@ -41,9 +41,9 @@ Status: existing / partial / missing / blocked. "Tests" names existing files in 
 | 59, 60 | tests, documents | missing | — | — | per Master |
 | 61, 63, 64 | GPU and GLM integration | partial | `llm.py`, `institution.py` | test_llm_profiles | live capability checks and provider terms not verified |
 | 65, 68 | model-independent workflows, provenance | partial | `llm.py`, `repo.py` | test_llm_features | template versions not recorded |
-| 71, 72 | inventory, capability registry | partial | `capabilities.py`, `/models` | test_models_and_hybrid | records are reported, not verified; health only by `dhra models-check` |
+| 71, 72 | inventory, capability registry | partial | `capabilities.py`, `/models` | test_models_and_hybrid | context limits reported, not verified; models probed once (2026-12-04); health only by `dhra models-check` |
 | 73 | task-aware orchestration | existing | `capabilities.py` | test_models_and_hybrid | assignments unmeasured; OCR and speech not routed by it |
-| 74 | institutional RAG | partial | `semantic.py`, `hybrid.py`, `rerank.py` | test_models_and_hybrid | reranker never tried live; TEI structure only via blank lines; no query expansion in hybrid |
+| 74 | institutional RAG | partial | `semantic.py`, `hybrid.py`, `rerank.py` | test_models_and_hybrid | reranker probed once (2026-12-04), effect unmeasured; TEI structure only via blank lines; no query expansion in hybrid |
 | 75 | literature intelligence | partial | `discovery/` | test_discovery | no embedding or rerank screening of publications |
 | 76 | historical documents | partial | `ocr.py`, `ocr_jobs.py` | test_ocr | handwriting accuracy not measured |
 | 77 | oral history | partial | `audio.py`, `web/audio_routes.py` | test_audio | no speaker separation; no correction editor |

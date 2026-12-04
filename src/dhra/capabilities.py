@@ -49,6 +49,13 @@ _REPORTED = [
 ]
 
 
+# Single observations on the university's GPUStack with harmless inputs, 2026-12-04 (docs/MODELS.tr.md). Not an evaluation.
+_DIMENSIONS = {"qwen3-embedding-4b": 2560, "granite-embedding-107m-multilingual": 384}
+_OBSERVED = {m: "answered a probe on 2026-12-04" for m, _kind, _context in _REPORTED}
+_OBSERVED["lfm2.5-24b-a2b"] = ("probe 2026-12-04: reasons before answering; with 1024 output tokens nothing came back, "
+                              "with 4000 it did (about 2200 used)")
+
+
 def _json_setting(name: str, environ: dict[str, str]) -> object:
     raw = (environ.get(name) or "").strip()
     if not raw:
@@ -61,7 +68,8 @@ def _json_setting(name: str, environ: dict[str, str]) -> object:
 def registry(environ: dict[str, str] | None = None) -> dict[str, Capability]:
     """Raises ValueError for a setting that cannot be understood."""
     env = os.environ if environ is None else environ
-    records = {m: Capability(m, kind, context) for m, kind, context in _REPORTED}
+    records = {m: Capability(m, kind, context, dimensions=_DIMENSIONS.get(m, 0), note=_OBSERVED.get(m, ""))
+               for m, kind, context in _REPORTED}
     extra = _json_setting("DHRA_MODEL_CAPABILITIES", env)
     if extra is None:
         return records

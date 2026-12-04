@@ -8,7 +8,7 @@
   <tr><th>{{ t('models.col_model') }}</th><th>{{ t('models.col_place') }}</th><th>{{ t('models.col_kind') }}</th><th>{{ t('models.col_context') }}</th><th>{{ t('models.col_basis') }}</th></tr>
   {% for m in models %}<tr><td>{{ m.label }}<br><span class="muted">{{ m.model }}</span></td><td>{{ m.location }}</td>
     <td>{{ m.record.kind if m.record else '?' }}</td><td>{{ m.record.context if m.record and m.record.context else '?' }}</td>
-    <td>{{ m.record.basis if m.record else t('models.no_record') }}</td></tr>{% endfor %}
+    <td>{{ m.record.basis if m.record else t('models.no_record') }}{% if m.record and m.record.note %}<br><span class="muted">{{ m.record.note }}</span>{% endif %}</td></tr>{% endfor %}
 </table>
 {% if not models %}<p>{{ t('models.none') }}</p>{% endif %}
 <h2>{{ t('models.tasks_title') }}</h2>

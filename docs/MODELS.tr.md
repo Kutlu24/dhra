@@ -15,4 +15,20 @@ sonunu aşmaz. Sonuçlar adaydır, kanıt değildir. Parçalama değişince vekt
 
 **Denetim.** `dhra models-check` her uca yalnız yapay bir deneme metni gönderir ve yanıt verip vermediğini yazar.
 
-**Doğrulanmadı:** yeniden sıralama ucu üniversite sunucusunda denenmedi; görev atamaları ölçülmedi (bkz. BENCHMARK).
+## Üniversite GPUStack denemesi, 2026-12-04
+
+Ev sunucusundan, uydurma cümleler, üretilmiş bir yazı görseli, sistem ses örneği ve demodaki kamuya açık metinlerle.
+Her model bir kez denendi; bu bir ölçüm ya da kıyaslama değildir.
+
+| Model | Gözlem |
+|---|---|
+| qwen3.8-27b | yanıt verdi; araştırma koşusu tamamlandı (13 sn) |
+| gpt-oss-120b | yanıt verdi; koşu tamamlandı (2 sn); özette, ateş edeni adlandırmayan bir cümleyi askerlere yordu |
+| lfm2.5-24b-a2b | 1024 çıktı belirteciyle boş yanıt (düşünme metni bütçeyi bitiriyor); 4000 ile yanıt verdi (~2200) |
+| qwen3-embedding-4b | 2560 boyut; Almanca soruya doğru İngilizce cümle ilk sırada |
+| granite-embedding-107m-multilingual | 384 boyut; doğru cümle ilk sırada, ayrım daha zayıf |
+| jina-reranker-v2-base-multilingual | `/rerank` ucu çalışıyor; doğru cümle ilk sırada |
+| qwen3-vl-30b-a3b-instruct, internvl3-8b-instruct | basılı yapay satırı harfi harfine okudu (el yazısı denenmedi) |
+| faster-whisper-large-v3, moss-transcribe-diarize | "Front, center." doğru; moss konuşmacı ve zaman etiketi verdi |
+
+**Doğrulanmadı:** görev atamaları ölçülmedi (bkz. BENCHMARK); el yazısı, uzun ses ve çok konuşmacı denenmedi.

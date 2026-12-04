@@ -81,20 +81,31 @@ def _transcribe_gpustack(audio_bytes: bytes, filename: str, language_hint: str) 
     return (result.text or "").strip()
 
 
+class Transcript(str):
+    """The recognised text, which also says who recognised it."""
+
+    provider: str = ""
+
+    def __new__(cls, text: str, provider: str = "") -> "Transcript":
+        made = super().__new__(cls, text)
+        made.provider = provider
+        return made
+
+
 def transcribe(audio_bytes: bytes, filename: str, language_hint: str = "") -> str:
     if settings.stt_provider in ("auto", "gpustack") and gpustack.available():
         try:
-            return _transcribe_gpustack(audio_bytes, filename, language_hint)
+            return Transcript(_transcribe_gpustack(audio_bytes, filename, language_hint), "gpustack")
         except Exception as exc:  # noqa: BLE001 - same degradation as below
             logging.warning(f"GPUSTACK transcription failed ({type(exc).__name__}, status={getattr(exc, 'status_code', None)}), trying the next backend")
     # with a university gateway configured, audio goes to another company only if the operator allows it
     guarded = settings.stt_provider == "auto" and gpustack.configured() and not settings.interpreter_external_fallback
     if settings.stt_provider in ("auto", "groq") and settings.groq_api_key and not guarded:
         try:
-            return _transcribe_groq(audio_bytes, filename, language_hint)
+            return Transcript(_transcribe_groq(audio_bytes, filename, language_hint), "groq")
         except Exception as exc:  # noqa: BLE001 - degrade to the local model, same as translate's fallback chain
             logging.warning(f"GROQ transcription failed ({type(exc).__name__}, status={getattr(exc, 'status_code', None)}), using local Whisper")
-    return _transcribe_local(audio_bytes, filename, language_hint)
+    return Transcript(_transcribe_local(audio_bytes, filename, language_hint), "local")
 
 
 def _transcribe_local(audio_bytes: bytes, filename: str, language_hint: str = "") -> str:

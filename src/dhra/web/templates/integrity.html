@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('integrity.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('integrity.title'), t('integrity.lede')) }}
+
+<h2>{{ t('integrity.review') }}</h2>
+{% if not flags.claims and not flags.drafts %}<p>{{ t('integrity.none') }}</p>{% endif %}
+{% for kind, group in [('claim', flags.claims), ('draft', flags.drafts)] %}
+{% for id, reasons in group.items() %}
+<form method="post" action="/integrity/resolve" class="form-section">
+  <p>{% if kind == 'claim' %}<a href="/claims/{{ id }}"><code>{{ id }}</code></a>{% else %}<code>{{ id }}</code>{% endif %}</p>
+  <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  <input type="hidden" name="target_type" value="{{ kind }}"><input type="hidden" name="target_id" value="{{ id }}">
+  <p><label>{{ t('integrity.checked') }}<br><input type="text" name="note" maxlength="4000" required></label></p>
+  <p><label>{{ t('claim_new.actor_label') }}<br><input type="text" name="actor" value="researcher" required></label></p>
+  <button type="submit">{{ t('integrity.resolve') }}</button>
+</form>
+{% endfor %}
+{% endfor %}
+
+<h2>{{ t('integrity.labels') }}</h2>
+<p>{{ t('integrity.labels_help') }}</p>
+<form method="post" action="/integrity/classify" class="form-section">
+  <p><label>{{ t('integrity.source') }}<br><input type="text" name="target_id" list="dhra-items" required></label></p>
+  <datalist id="dhra-items">{% for i in items %}<option value="{{ i }}">{% endfor %}</datalist>
+  <p><label>{{ t('integrity.label') }}<br><select name="label">{% for l in label_names %}<option>{{ l }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('integrity.justification') }}<br><input type="text" name="justification" maxlength="4000"></label></p>
+  <button type="submit">{{ t('integrity.save') }}</button>
+</form>
+{% if by_item %}
+<div class="table-wrap"><table>
+{% for id, l in by_item.items() %}
+<tr><td><code>{{ id }}</code></td><td>{{ l }}</td><td>
+{% if l in ('restricted', 'community-protocol') %}
+<form method="post" action="/integrity/unlock">
+  <input type="hidden" name="item_id" value="{{ id }}">
+  {% if id in locked %}<input type="text" name="justification" aria-label="{{ t('integrity.justification') }}" required> <button type="submit">{{ t('integrity.unlock') }}</button>
+  {% else %}<input type="hidden" name="action" value="lock"><button type="submit">{{ t('integrity.lock') }}</button>{% endif %}
+</form>
+{% endif %}</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+
+<h2>{{ t('integrity.infer') }}</h2>
+<p>{{ t('integrity.infer_help') }}</p>
+<form method="post" action="/integrity/infer" class="form-section">
+  <p><label>{{ t('integrity.claim_id') }}<br><input type="text" name="claim_id" required></label></p>
+  <p><label>{{ t('integrity.claim_text') }}<br><textarea name="claim_text" rows="2" required></textarea></label></p>
+  <p><label>{{ t('integrity.premises') }}<br><textarea name="premises" rows="3" required></textarea></label></p>
+  <button type="submit">{{ t('integrity.save') }}</button>
+</form>
+
+<h2>{{ t('integrity.teach') }}</h2>
+<p>{{ t('integrity.teach_help') }}</p>
+{% if claims %}<ul>{% for c in claims %}<li><code>{{ c.claim_id }}</code> {{ c.status.value }} &middot; {{ c.claim_text }}</li>{% endfor %}</ul>{% endif %}
+<form method="post" action="/integrity/teach" class="form-section">
+  <p><label>{{ t('integrity.deck_title') }}<br><input type="text" name="title" value="Seminar" required></label></p>
+  <p><label>{{ t('integrity.statements') }}<br><textarea name="statements" rows="5" required></textarea></label></p>
+  <p><label>{{ t('integrity.format') }}<br><select name="output"><option value="pptx">.pptx</option><option value="md">Markdown</option></select></label></p>
+  <button type="submit">{{ t('integrity.build') }}</button>
+</form>
+
+<h2>{{ t('integrity.metrics') }}</h2>
+<p>{{ t('integrity.metrics_help') }}</p>
+{% if metrics.warning %}<p class="alert"><strong>{{ t('integrity.metrics_warning') }}</strong></p>{% endif %}
+{% if metrics.sessions %}
+<div class="table-wrap"><table>
+<tr><th>{{ t('integrity.m_began') }}</th><th>{{ t('integrity.m_length') }}</th><th>{{ t('integrity.m_first') }}</th><th>{{ t('integrity.m_docs') }}</th><th>{{ t('integrity.m_complications') }}</th></tr>
+{% for s in metrics.sessions[-10:] %}
+<tr><td>{{ s.began[:16] }}</td><td>{{ s.length_s }}</td><td>{{ s.time_to_first_answer_s if s.time_to_first_answer_s is not none else '-' }}</td><td>{{ s.documents_processed }}</td><td>{{ s.complications }}</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

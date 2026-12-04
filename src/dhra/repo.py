@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dhra.corpus import CorpusVersion, corpus_version_at
-from dhra.independence import DescentCluster, IndependenceVerdict, PairVerdict, cluster_by_descent, dedupe_by_descent
+from dhra.independence import DescentCluster, DescentSignal, IndependenceVerdict, PairVerdict, cluster_by_descent, dedupe_by_descent, rule
 from dhra.models import ExclusionReason, Locator, Quality, ResolvedPassage
 from dhra.status import ClaimAssessment, Status, assess_claim, check_monotonicity
 from dhra.store.blobs import BlobStore
@@ -30,6 +30,33 @@ from dhra.ulid import new_ulid
 
 
 MAX_GROUNDS_CHARS = 4000
+
+
+def _earliest_date(projection: Projection, item_id: str) -> str:
+    dates = [projection.assertions[a].value for a in projection.assertions_by_item.get(item_id, [])
+             if projection.assertions[a].predicate == "date"]
+    return min((d for d in dates if d[:4].isdigit()), default="")
+
+
+def _metadata_descent(projection: Projection, item_ids: list[str]) -> dict:
+    """Signal 5: one item's provenance names the other, or both come from one record or file."""
+    found = {}
+    for n, a in enumerate(item_ids):
+        for b in item_ids[n + 1:]:
+            x, y = projection.items[a], projection.items[b]
+            ref_x, ref_y = x.acquisition.original_reference or "", y.acquisition.original_reference or ""
+            detail = ""
+            if x.blob_sha256 == y.blob_sha256:
+                detail = "both were acquired from the identical file"
+            elif ref_x and ref_x == ref_y:
+                detail = f"both derive from one record: {ref_x[:120]!r}"
+            elif b in ref_x or a in ref_y or any(
+                    other in projection.assertions[i].value
+                    for own, other in ((a, b), (b, a)) for i in projection.assertions_by_item.get(own, [])):
+                detail = "the provenance of one source names the other"
+            if detail:
+                found[frozenset((a, b))] = (DescentSignal(kind="metadata_descent", detail=detail, strength=1),)
+    return found
 
 
 class DHRARepo:
@@ -358,6 +385,7 @@ class DHRARepo:
         basis: dict | None = None,
         before_write: Callable[[], None] | None = None,
         removal_reason: str = "",
+        about_literature: bool = False,
         task: str | None = None,
     ) -> ClaimAssessment:
         """Status is assigned per claim, never per document (rule 1), by
@@ -370,6 +398,8 @@ class DHRARepo:
         actually run the descent-clustering pipeline over `supporting`
         (see `assess_claim_with_independence` below) -- passing it
         without doing that check is how I6 gets violated."""
+        if not about_literature:
+            self._refuse_bibliographic([*(supporting or []), *(contradicting or []), *(negating or [])])
         version = self.corpus_version()
         previous = self.get_claim_assessment(claim_id)
         new = assess_claim(
@@ -385,6 +415,8 @@ class DHRARepo:
             independence_note=independence_note,
             independence_undetermined=independence_undetermined,
         )
+        if about_literature:
+            new = replace(new, about_literature=True, note=f"A claim about the scholarly literature, not about the past. {new.note}".strip())
         check_monotonicity(previous, new, new_grounds=new_grounds and new.status == Status.CORROBORATED)
         removal_reason = removal_reason.strip()
         removed = previous is not None and not (
@@ -397,6 +429,10 @@ class DHRARepo:
             before_write()
             new = replace(new, corpus_version=self.corpus_version().manifest_hash)
 
+        self._append_assessment(new, actor=actor, basis=basis, removal_reason=removal_reason if removed else None, task=task)
+        return new
+
+    def _append_assessment(self, new: ClaimAssessment, *, actor, basis=None, removal_reason=None, task=None) -> None:
         def _loc_dicts(locs: tuple[Locator, ...]) -> list[dict]:
             return [
                 {
@@ -410,6 +446,11 @@ class DHRARepo:
                 for loc in locs
             ]
 
+        extra = {}
+        if new.premises:
+            extra["premises"] = list(new.premises)
+        if new.about_literature:
+            extra["about_literature"] = True
         self.events.append(
             "claim.assessed",
             claim_id=new.claim_id,
@@ -422,9 +463,67 @@ class DHRARepo:
             corpus_version=new.corpus_version,
             actor=actor,
             basis=basis,
-            removal_reason=removal_reason if removed else None,
+            removal_reason=removal_reason,
             task=task,
+            **extra,
         )
+
+    def _refuse_bibliographic(self, locators: list[Locator]) -> None:
+        """A catalogue record or an abstract is no witness of the past (addendum A2-25)."""
+        if not locators:
+            return
+        projection = self.projection()
+        for loc in locators:
+            rep = projection.representations.get(loc.rep_id)
+            item = projection.items.get(loc.item_id)
+            if (rep is not None and rep.kind == "bibliographic_record") or (
+                    item is not None and item.acquisition.source_id == "zotero" and rep is not None and rep.kind == "transcription"):
+                raise ValueError("This passage is from a bibliographic record or abstract. It can only support a claim about the scholarly literature.")
+
+    # --- inferences (section 7.2 rule 5, addendum A2-7) ----------------------
+
+    MAX_CHAIN = 3
+
+    def _chain_depth(self, claim_id: str, claims: dict, seen: frozenset = frozenset()) -> int:
+        if claim_id in seen:
+            raise ValueError("The premises form a circle.")
+        claim = claims.get(claim_id)
+        if claim is None or not claim.premises:
+            return 0
+        below = [self._chain_depth(p[6:], claims, seen | {claim_id}) for p in claim.premises if p.startswith("claim:")]
+        return 1 + max(below, default=0)
+
+    def assess_inference(self, *, claim_id: str, claim_text: str, premise_claims: list[str] | None = None,
+                         premise_locators: list[Locator] | None = None, actor: str, task: str | None = None) -> ClaimAssessment:
+        """E3 with an explicit premise list; never stronger than its weakest premise."""
+        premise_claims = list(dict.fromkeys(premise_claims or []))
+        locators = list(premise_locators or [])
+        if not claim_text.strip() or not (premise_claims or locators):
+            raise ValueError("An inference needs its wording and at least one premise.")
+        self._refuse_bibliographic(locators)
+        for loc in locators:
+            self.resolve(loc)
+        claims = dict(self.projection().claims)
+        status = Status.INFERRED
+        for premise in premise_claims:
+            found = claims.get(premise)
+            if premise == claim_id or found is None:
+                raise ValueError(f"Premise {premise!r} is not another assessed claim.")
+            if found.status in (Status.UNSUPPORTED, Status.NEGATIVE, Status.OUT_OF_SCOPE):
+                raise ValueError(f"Premise {premise!r} has status {found.status.value}; nothing can be inferred from it here.")
+            if found.status in (Status.CONTESTED, Status.SINGLE_WITNESS):
+                status = Status.CONTESTED if Status.CONTESTED in (status, found.status) else Status.SINGLE_WITNESS
+        premises = tuple([f"claim:{c}" for c in premise_claims] + [f"{l.item_id},{l.rep_id},{l.start},{l.end}" for l in locators])
+        new = ClaimAssessment(claim_id=claim_id, claim_text=claim_text, status=status, supporting=tuple(locators), contradicting=(),
+                              negating=(), corpus_version=self.corpus_version().manifest_hash, premises=premises,
+                              note=f"Inferred from {len(premises)} stated premise(s); no stronger than the weakest of them.")
+        claims[claim_id] = new
+        if self._chain_depth(claim_id, claims) > self.MAX_CHAIN:
+            raise ValueError(f"This chain would be longer than {self.MAX_CHAIN} steps. Break it into separately assessed claims.")
+        previous = self.get_claim_assessment(claim_id)
+        if previous is not None and not previous.premises:
+            raise ValueError("That claim id already holds a claim assessed from sources; give the inference its own id.")
+        self._append_assessment(new, actor=actor, task=task)
         return new
 
     def get_claim_assessment(self, claim_id: str) -> ClaimAssessment | None:
@@ -462,12 +561,23 @@ class DHRARepo:
         texts: dict[str, str] = {}
         for loc in supporting:
             texts[loc.item_id] = projection.representations[loc.rep_id].text
-        clusters, verdicts = cluster_by_descent(sorted(texts.items()))
+        others = [projection.representations[r].text for item, reps in projection.reps_by_item.items() if item not in texts for r in reps]
+        independence_rule = rule()
+        clusters, verdicts = cluster_by_descent(sorted(texts.items()), reference_texts=others,
+                                                known=_metadata_descent(projection, sorted(texts)), independence_rule=independence_rule)
         wanted = preferred or set()
+        dates = {item: _earliest_date(projection, item) for item in texts}
         clusters = [
-            replace(c, representative=min(c.members, key=lambda m: (m not in wanted, m in projection.active_exclusions, m)))
+            replace(c, representative=min(c.members, key=lambda m: (
+                m not in wanted, m in projection.active_exclusions, dates[m] or "\uffff", -len(texts[m]), m)))
             for c in clusters
         ]
+        rationales = {
+            c.representative: ("chosen by the researcher" if c.representative in wanted else
+                               f"proposed as the earliest dated member ({dates[c.representative]})" if dates[c.representative] else
+                               "proposed as the longest transcription; no member is dated")
+            for c in clusters
+        }
         # locators of the representative first, so dedupe keeps one of its passages
         representatives = {c.representative for c in clusters}
         deduped = dedupe_by_descent(sorted(supporting, key=lambda l: l.item_id not in representatives), clusters)
@@ -497,8 +607,14 @@ class DHRARepo:
                         for v in verdicts
                     ]
         several = len(distinct_items) > 1
+        by_legacy = independence_rule == "legacy" and several and all(
+            v.verdict == IndependenceVerdict.INDEPENDENT for v in verdicts if {v.a, v.b} <= set(distinct_items))
+        if by_legacy:
+            unresolved = False
         # the note points to the judgements; their wording stays in one place, which erasure and export can reach
         note = " ".join(f"Independence judged by {e['actor']} (judgement {j[:8]})." for j, (_, e) in sorted(used.items()))
+        if by_legacy:
+            note = "LEGACY BASELINE RULE (evaluation only): independence assumed from little shared wording."
 
         previous = self.get_claim_assessment(claim_id)
         same_evidence_or_more = previous is None or (
@@ -519,7 +635,9 @@ class DHRARepo:
             independence_undetermined=several and unresolved,
             new_grounds=same_evidence_or_more and never_contested and any(i > previous_at for i, _ in used.values()),
             actor=actor,
-            basis={"items": sorted(rests_on), "judgements": sorted(used)},
+            basis={"items": sorted(rests_on), "judgements": sorted(used), "rule": independence_rule,
+                   "pairs": [{"a": v.a, "b": v.b, "verdict": v.verdict.value, "similarity": round(v.similarity, 3),
+                              "signals": [s.kind for s in v.signals]} for v in verdicts]},
             before_write=before_write,
             removal_reason=removal_reason,
             task=task,
@@ -527,7 +645,7 @@ class DHRARepo:
         if clusters:  # after the assessment, so that a refused run leaves nothing behind
             self.events.append(
                 "descent.proposed", claim_id=claim_id, task=task, actor=actor,
-                clusters=[{"members": list(c.members), "representative": c.representative,
+                clusters=[{"members": list(c.members), "representative": c.representative, "rationale": rationales[c.representative],
                            "signals": [s.detail for s in c.signals]} for c in clusters],
                 supporting=[{"item_id": l.item_id, "rep_id": l.rep_id, "start": l.start, "end": l.end,
                              "page": l.page, "iiif_region": l.iiif_region} for l in supporting],
@@ -639,10 +757,13 @@ class DHRARepo:
         current = self.get_claim_assessment(claim_id)
         if cluster is None or current is None:
             raise ValueError("No current proposal of this claim contains that source; run independence again.")
-        if representative in self.projection().active_exclusions:
+        excluded = self.projection().active_exclusions.get(representative)
+        if excluded is not None and excluded.reason != ExclusionReason.DESCENT_CLUSTER_MEMBER:
             raise ValueError("That source is excluded; restore it before choosing it.")
 
         def exclude_others() -> None:
+            if excluded is not None:  # changing the representative is one action
+                self.restore_item(item_id=representative, actor=actor, task=task)
             for member in cluster["members"]:
                 if member != representative and member not in self.projection().active_exclusions:
                     self.exclude_item(item_id=member, reason=ExclusionReason.DESCENT_CLUSTER_MEMBER, actor=actor, task=task)

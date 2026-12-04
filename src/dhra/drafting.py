@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from dhra import injection
+from dhra.llm import instruction_warning
 from dhra.repo import DHRARepo
 from dhra.ulid import new_ulid
 
@@ -36,9 +38,15 @@ class Draft:
     ts: str
 
 
-def create_draft(repo: DHRARepo, *, kind: str, text: str, actor: str, task: str | None = None) -> str:
+def create_draft(repo: DHRARepo, *, kind: str, text: str, actor: str, task: str | None = None,
+                 depends_on: list[str] | None = None) -> str:
+    """`depends_on`: claim ids the draft states; a change to one of them flags it."""
     draft_id = new_ulid()
-    repo.events.append("draft.created", draft_id=draft_id, kind=kind, text=text, actor=actor, task=task)
+    if instruction_warning.get():
+        text = f"{injection.WARNING}\n\n{text}"
+        instruction_warning.set(False)
+    extra = {"depends_on": sorted(set(depends_on))} if depends_on else {}
+    repo.events.append("draft.created", draft_id=draft_id, kind=kind, text=text, actor=actor, task=task, **extra)
     return draft_id
 
 

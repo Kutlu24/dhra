@@ -13,6 +13,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, replace
 
+from dhra import labels
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 from dhra.rerank import RerankError, Reranker
@@ -94,15 +95,16 @@ def search(repo: DHRARepo, query: str, *, embedder: Embedder | None = None, rera
                                 score=sum(1 / (RRF + r) for r in ranks[(rep_id, start, end)].values()),
                                 rationale=f"candidate ({how})" + (f", page {page}" if page else "")))
     if reranker and passages:
-        fitting = [p for p in passages if reranker.fits(query, p.text)]
-        others = [p for p in passages if not reranker.fits(query, p.text)]
+        where, by_item = labels.destination(getattr(reranker.config, "base_url", "")), labels.item_labels(repo)
+        fitting = [p for p in passages if reranker.fits(query, p.text) and labels.allowed(by_item.get(p.locator.item_id, ""), where)]
+        others = [p for p in passages if p not in fitting]
         try:
             scores = reranker.scores(query, [p.text for p in fitting]) if fitting else []
             repo.log_model_invocation(model=reranker.config.model, purpose="rerank", prompt_sha256=_sha(query),
                                       parameters={"passages": len(fitting), "too_long": len(others)})
             ordered = sorted(zip(scores, fitting), key=lambda x: -x[0])
             passages = [replace(p, score=s, rationale=f"{p.rationale}; reranked ({reranker.config.model}, {s:.2f})") for s, p in ordered]
-            passages += [replace(p, rationale=f"{p.rationale}; too long to rerank") for p in others]
+            passages += [replace(p, rationale=f"{p.rationale}; not sent to the reranker (too long or classified)") for p in others]
             if others:
                 notes.append("too_long")
         except RerankError:

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import platform
 import tempfile
 import time
@@ -64,6 +65,13 @@ def score(found: list[tuple[str, int, int]], relevant: list[tuple[str, int, int]
         top = found[:k]
         out[f"precision@{k}"] = sum(1 for f in top if hits(f)) / k
         out[f"recall@{k}"] = len({i for f in top for i in hits(f)}) / len(relevant)
+    gains, seen = [], set()
+    for f in found[:10]:
+        new = [i for i in hits(f) if i not in seen]
+        seen.update(new)
+        gains.append(1 if new else 0)
+    ideal = sum(1 / math.log2(n + 2) for n in range(min(len(relevant), 10)))
+    out["ndcg@10"] = sum(g / math.log2(n + 2) for n, g in enumerate(gains)) / ideal if ideal else 0.0
     out["reciprocal_rank"] = next((1 / n for n, f in enumerate(found, 1) if hits(f)), 0.0)
     return out
 
@@ -86,7 +94,9 @@ def run(gold_path: str | Path, *, meaning: bool = False, rerank: bool = False) -
             item_id, _rep = repo.ingest_text(d["text"], source_id=d["id"], redistributable=False)
             ids[item_id] = d["id"]
         texts = {d["id"]: d["text"] for d in gold["documents"]}
+        variants = {q["query"]: [str(v) for v in q.get("variants", [])] for q in gold["questions"]}
         systems = {"literal_phrase": lambda q: literal_search(repo, q, limit=max(KS)).evidence,
+                   "literal_with_variants": lambda q: literal_search(repo, q, limit=max(KS), variants=variants[q]).evidence,
                    "words_bm25": lambda q: hybrid.search(repo, q, limit=max(KS)).passages}
         if embedder:
             systems["hybrid"] = lambda q: hybrid.search(repo, q, embedder=embedder, limit=max(KS)).passages

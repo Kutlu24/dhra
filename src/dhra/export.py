@@ -18,6 +18,8 @@ from dhra.corpus import corpus_version_at
 from dhra.methods_export import build_methods_statement
 from dhra.store.blobs import BlobStore
 from dhra.erasure import claims_citing
+from dhra.labels import locked_items
+from dhra.repo import DHRARepo
 from dhra.store.events import EventLog
 from dhra.store.projection import fold
 
@@ -124,20 +126,24 @@ def export_corpus(store_root: str | Path, out_dir: str | Path, seq: int | None =
     events = list(event_log.read_up_to(seq) if seq is not None else event_log.read_all())
     projection = fold(events)
     withheld = {i for i, item in projection.items.items() if item.acquisition.redistributable is not True} if shareable else set()
+    withheld |= locked_items(DHRARepo(store_root))  # restricted zones stay behind unless unlocked (build spec 9.3)
+    # feedback on student work never leaves the store
+    student = {e["draft_id"] for e in events if e["type"] == "draft.created" and e["kind"] == "rubric_assessment"}
+    events = [e for e in events if e.get("draft_id") not in student]
 
     (out_dir / "manifest.json").write_text(
         json.dumps({**version.to_manifest_dict(), "manifest_hash": version.manifest_hash}, indent=2, sort_keys=True),
         encoding="utf-8",
     )
 
-    methods_statement = build_methods_statement(event_log, expected_languages=expected_languages, seq=seq)
+    methods_statement = build_methods_statement(event_log, expected_languages=expected_languages, seq=seq, withheld=withheld)
     (out_dir / "methods_statement.json").write_text(
         json.dumps(methods_statement.to_dict(), indent=2, sort_keys=True, ensure_ascii=False),
         encoding="utf-8",
     )
 
     with (out_dir / "events.jsonl").open("w", encoding="utf-8") as f:
-        for e in _for_sharing(events, withheld) if shareable else events:
+        for e in _for_sharing(events, withheld) if shareable or withheld else events:
             f.write(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n")
 
     with (out_dir / "items.jsonl").open("w", encoding="utf-8") as f:

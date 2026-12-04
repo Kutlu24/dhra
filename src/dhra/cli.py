@@ -10,6 +10,7 @@ want to work (terminal, browser, or an MCP-connected agent).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -541,6 +542,74 @@ def cmd_user_delete(args: argparse.Namespace) -> None:
           "Shared-project contributions may remain; earlier backups still contain data until expiry.")
 
 
+def _refusing(action):
+    try:
+        return action()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+
+def cmd_review(args: argparse.Namespace) -> None:
+    from dhra.needs_review import needs_review, resolve
+
+    repo = _repo(args)
+    if args.resolve:
+        _refusing(lambda: resolve(repo, target_type=args.resolve[0], target_id=args.resolve[1], note=args.note or "", actor=args.actor))
+    flags = needs_review(repo)
+    for kind, group in flags.items():
+        for key, reasons in group.items():
+            print(f"{kind[:-1]} {key}: {'; '.join(reasons)}")
+    if not any(flags.values()):
+        print("nothing needs review")
+
+
+def cmd_label(args: argparse.Namespace) -> None:
+    from dhra import labels
+
+    repo = _repo(args)
+    if args.label_command == "set":
+        _refusing(lambda: labels.set_label(repo, target_id=args.target_id, label=args.label, justification=args.reason or "", actor=args.actor))
+    elif args.label_command == "unlock":
+        _refusing(lambda: labels.unlock(repo, item_id=args.target_id, justification=args.reason or "", actor=args.actor))
+    elif args.label_command == "lock":
+        labels.lock(repo, item_id=args.target_id, actor=args.actor)
+    locked = labels.locked_items(repo)
+    for item_id, label in sorted(labels.item_labels(repo).items()):
+        print(f"{item_id}  {label}{'  (locked)' if item_id in locked else ''}")
+
+
+def cmd_claims_infer(args: argparse.Namespace) -> None:
+    result = _refusing(lambda: _repo(args).assess_inference(claim_id=args.claim_id, claim_text=args.text,
+                                                            premise_claims=args.premise, actor=args.actor))
+    print(f"{result.status.value}  {result.claim_id}: {result.note}")
+
+
+def cmd_teach(args: argparse.Namespace) -> None:
+    from dhra import claim_teaching
+
+    repo = _repo(args)
+    chosen = [claim_teaching.Statement(*[p.strip() for p in line.split("|", 2)]) for line in args.statement]
+    _, slides = _refusing(lambda: claim_teaching.make(repo, title=args.title, statements=chosen, actor=args.actor))
+    version = repo.corpus_version().manifest_hash
+    out = Path(args.out)
+    if out.exists():
+        raise SystemExit(f"{out} exists; nothing was overwritten")
+    if out.suffix == ".pptx":
+        out.write_bytes(claim_teaching.as_pptx(args.title, slides, version))
+    else:
+        out.write_text(claim_teaching.as_markdown(args.title, slides, version), encoding="utf-8")
+    print(f"written: {out}")
+
+
+def cmd_metrics(args: argparse.Namespace) -> None:
+    from dhra import anti_metrics
+
+    from dhra.proposals import rejection_report
+
+    repo = _repo(args)
+    print(json.dumps({**anti_metrics.compute(repo), "proposal_rejections": rejection_report(repo)}, indent=2))
+
+
 def cmd_web(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -585,6 +654,37 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("claims", help="epistemic status")
     claims_sub = p.add_subparsers(dest="claims_command", required=True)
+
+    cp = claims_sub.add_parser("infer", help="an E3 inference from stated premises")
+    cp.add_argument("claim_id")
+    cp.add_argument("--text", required=True)
+    cp.add_argument("--premise", action="append", required=True, help="repeatable: a claim id")
+    cp.add_argument("--actor", default="researcher")
+    cp.set_defaults(func=cmd_claims_infer)
+
+    rp = sub.add_parser("review", help="what a corpus change has put in question")
+    rp.add_argument("--resolve", nargs=2, metavar=("claim|draft", "ID"))
+    rp.add_argument("--note")
+    rp.add_argument("--actor", default="researcher")
+    rp.set_defaults(func=cmd_review)
+
+    lp = sub.add_parser("label", help="classification of sources")
+    lp.add_argument("label_command", choices=("list", "set", "unlock", "lock"))
+    lp.add_argument("target_id", nargs="?", default="")
+    lp.add_argument("label", nargs="?", default="")
+    lp.add_argument("--reason")
+    lp.add_argument("--actor", default="researcher")
+    lp.set_defaults(func=cmd_label)
+
+    tp = sub.add_parser("teach", help="slides or notes from assessed claims, status kept")
+    tp.add_argument("--title", default="Seminar")
+    tp.add_argument("--statement", action="append", required=True, help='repeatable: "claim_id | wording | what is left out"')
+    tp.add_argument("--out", required=True, help=".pptx or .md")
+    tp.add_argument("--actor", default="instructor")
+    tp.set_defaults(func=cmd_teach)
+
+    mp = sub.add_parser("metrics", help="measures that are recorded and not optimised")
+    mp.set_defaults(func=cmd_metrics)
 
     cp = claims_sub.add_parser("list")
     cp.set_defaults(func=cmd_claims_list)

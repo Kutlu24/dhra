@@ -162,6 +162,8 @@ async def speak(room_id: str, request: Request, audio: UploadFile, language: str
 
     results = await asyncio.gather(*(_translate_one(t) for t in targets))
     translations: dict[str, str] = {}
+    providers = {"speech": getattr(original_text, "provider", ""),
+                 "translation": {target: getattr(text, "provider", "") for target, text, ok in results if ok}}
     translation_failed: dict[str, bool] = {}
     for target, text, ok in results:
         translations[target] = text
@@ -175,6 +177,7 @@ async def speak(room_id: str, request: Request, audio: UploadFile, language: str
             "original_text": original_text,
             "translations": translations,
             "translation_failed": translation_failed,
+            "providers": providers,
         }
     )
     return {
@@ -182,6 +185,7 @@ async def speak(room_id: str, request: Request, audio: UploadFile, language: str
         "original_text": original_text,
         "translations": translations,
         "translation_failed": translation_failed,
+        "providers": providers,
     }
 
 

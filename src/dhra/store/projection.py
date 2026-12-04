@@ -190,6 +190,8 @@ def fold(events: Iterable[dict]) -> Projection:
                 negating=_locators(event.get("negating", [])),
                 note=event["note"],
                 corpus_version=event["corpus_version"],
+                premises=tuple(event.get("premises") or ()),
+                about_literature=bool(event.get("about_literature")),
             )
             p.claims[assessment.claim_id] = assessment
             p.claim_history.setdefault(assessment.claim_id, []).append(assessment)

@@ -86,4 +86,6 @@ def answer(
     except LLMError as exc:
         return ChatTurnResult(evidence=response.evidence, absence_note=None, answer=None, llm_error=str(exc))
     check = check_answer(repo, answer_text, [p.locator for p in response.evidence[:max_passages]])
+    repo.events.append("proposal.checked", purpose="chat_citation", profile=client.config.profile or client.config.model,
+                       proposed=len(check["cited"]) + len(check["unknown"]), rejected=len(check["unknown"]), task=task)
     return ChatTurnResult(evidence=response.evidence, absence_note=None, answer=answer_text, check=check)

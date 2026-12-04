@@ -22,28 +22,12 @@ if/when candidate-generation cost actually matters (see OPEN_QUESTIONS.md).
 from __future__ import annotations
 
 import difflib
+import os
 import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-# Minimal reference lexicon -- section 7.3 signal 1 needs "rare or absent
-# from a reference lexicon" as one condition for a shared-error signal.
-# This is a small, hand-written common-word list, not a real dictionary;
-# good enough to separate "the/was/signed" from a garbled proper noun in
-# a fixture, not production-grade. See OPEN_QUESTIONS.md.
-COMMON_WORDS = frozenset(
-    """
-    a an the this that these those of in on at to for from with by as is
-    was were are be been being it its he she they them his her their our
-    we you your i and or but not no so if then than there here when
-    where who whom which what how all any both each few more most other
-    some such only own same just also very into over under again further
-    once about above below out off down up will would can could shall
-    should may might must did do does done has have had having said says
-    say told tell reported report according account event place year
-    month day time man woman city town village district province
-    """.split()
-)
+from dhra.lexicon import COMMON_WORDS
 
 TOKEN_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
 
@@ -56,7 +40,7 @@ class IndependenceVerdict(StrEnum):
 
 @dataclass(frozen=True)
 class DescentSignal:
-    kind: str  # "shared_error" | "shared_phrasing"
+    kind: str  # "shared_error" | "shared_phrasing" | "shared_cut" | "shared_antecedent" | "metadata_descent"
     detail: str
     strength: int  # higher = stronger evidence, section 7.3's descending order
 
@@ -91,7 +75,13 @@ def jaccard(text_a: str, text_b: str) -> float:
     return len(sa & sb) / len(sa | sb)
 
 
-def _find_shared_error(text_a: str, text_b: str, outside_texts: list[str]) -> DescentSignal | None:
+def rule() -> str:
+    """"strict" (default), or "legacy": little shared wording counts as independence.
+    The legacy rule exists only as a baseline for evaluation (addendum A2-1, A2-17)."""
+    return "legacy" if os.environ.get("DHRA_INDEPENDENCE_RULE", "").strip().lower() == "legacy" else "strict"
+
+
+def _find_shared_error(text_a: str, text_b: str, outside_texts: list[str], reference_texts: list[str] | None = None) -> DescentSignal | None:
     """Signal 1 (strongest, section 7.3): tokens that are (a) rare/absent
     from the reference lexicon, (b) identical across the pair, (c) at
     positions where texts outside the group differ (or the token is
@@ -100,6 +90,9 @@ def _find_shared_error(text_a: str, text_b: str, outside_texts: list[str]) -> De
     tokens_b = set(t.lower() for t in TOKEN_RE.findall(text_b))
     outside_tokens: set[str] = set()
     for t in outside_texts:
+        outside_tokens |= set(x.lower() for x in TOKEN_RE.findall(t))
+    # a name spelled the same way elsewhere in the corpus is an ordinary spelling, not a common mistake
+    for t in reference_texts or []:
         outside_tokens |= set(x.lower() for x in TOKEN_RE.findall(t))
 
     for token in tokens_a:
@@ -127,7 +120,47 @@ def _find_shared_phrasing(text_a: str, text_b: str) -> DescentSignal | None:
     return None
 
 
-def check_pair(id_a: str, text_a: str, id_b: str, text_b: str, outside_texts: list[str], *, recall_threshold: float = 0.08) -> PairVerdict:
+_ANTECEDENT_RE = re.compile(
+    r"(?i:reprinted from|quoted from|taken from|copied from|zitiert nach|übernommen aus|nachgedruckt aus|reproduit de|repris de|(?:'|\u2019)dan alıntı)"
+    r"\s+(?i:the |der |dem |den |le |la |l['\u2019])?([A-ZÄÖÜÉÇŞİ][\w-]+(?: [A-ZÄÖÜÉÇŞİ][\w-]+){0,4})")
+
+
+def _find_shared_antecedent(text_a: str, text_b: str) -> DescentSignal | None:
+    """Signal 4: both say they took the text from the same third source."""
+    a = {m.casefold(): m for m in _ANTECEDENT_RE.findall(text_a)}
+    common = sorted(set(a) & {m.casefold() for m in _ANTECEDENT_RE.findall(text_b)})
+    if common:
+        return DescentSignal(kind="shared_antecedent", detail=f"both cite the same antecedent: {a[common[0]]!r}", strength=2)
+    return None
+
+
+MIN_CUT_WORDS = 6
+
+
+def _deletions(full: list[str], other: list[str]) -> list[tuple[int, int]]:
+    ops = difflib.SequenceMatcher(a=full, b=other, autojunk=False).get_opcodes()
+    return [(i1, i2) for tag, i1, i2, _j1, _j2 in ops if tag == "delete" and i2 - i1 >= MIN_CUT_WORDS]
+
+
+def find_shared_cut(text_a: str, text_b: str, fuller: list[str]) -> DescentSignal | None:
+    """Signal 3: both omit the same passage that a third, closely related text has."""
+    a, b = (TOKEN_RE.findall(t.lower()) for t in (text_a, text_b))
+    for text in fuller:
+        c = TOKEN_RE.findall(text.lower())
+        if any(difflib.SequenceMatcher(a=c, b=x, autojunk=False).ratio() < 0.5 for x in (a, b)):
+            continue
+        cuts_b = _deletions(c, b)
+        for i1, i2 in _deletions(c, a):
+            for k1, k2 in cuts_b:
+                if min(i2, k2) - max(i1, k1) >= MIN_CUT_WORDS:
+                    return DescentSignal(kind="shared_cut", strength=3,
+                                         detail=f"both omit the same passage: {' '.join(c[max(i1, k1):min(i2, k2)])[:120]!r}")
+    return None
+
+
+def check_pair(id_a: str, text_a: str, id_b: str, text_b: str, outside_texts: list[str], *, recall_threshold: float = 0.08,
+               reference_texts: list[str] | None = None, fuller_texts: list[str] | None = None,
+               known: tuple[DescentSignal, ...] = (), independence_rule: str = "") -> PairVerdict:
     """`outside_texts` should be every OTHER candidate group's texts --
     section 7.3 signal 1 needs the shared token absent from texts
     "outside the group", not merely outside this one pair (a token
@@ -137,25 +170,24 @@ def check_pair(id_a: str, text_a: str, id_b: str, text_b: str, outside_texts: li
     no broader group should pass `[]` and rely on shared_phrasing alone,
     or accept that shared_error can only be confirmed within a group."""
     similarity = jaccard(text_a, text_b)
-    if similarity < recall_threshold:
-        # Little shared wording proves nothing: a translation, a paraphrase or
-        # two reports from one informant look exactly like this (section 0.4).
-        return PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.UNDETERMINED, similarity=similarity, signals=())
-
-    signals = []
-    shared_error = _find_shared_error(text_a, text_b, outside_texts)
-    if shared_error:
-        signals.append(shared_error)
-    shared_phrasing = _find_shared_phrasing(text_a, text_b)
-    if shared_phrasing:
-        signals.append(shared_phrasing)
+    # explicit statements of descent hold whatever the wording shares (signals 4 and 5)
+    signals = list(known)
+    if antecedent := _find_shared_antecedent(text_a, text_b):
+        signals.append(antecedent)
+    if similarity >= recall_threshold:
+        found = (_find_shared_error(text_a, text_b, outside_texts, reference_texts), _find_shared_phrasing(text_a, text_b),
+                 find_shared_cut(text_a, text_b, fuller_texts or []))
+        signals = [s for s in found if s] + signals
 
     if signals:
-        return PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.SHARED_DESCENT, similarity=similarity, signals=tuple(signals))
-    # Passed the recall filter (plausibly related) but no descent signal
-    # confirmed it -- default conservative (section 7.3): never an
-    # optimistic verdict either way, so UNDETERMINED, not INDEPENDENT.
-    return PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.UNDETERMINED, similarity=similarity, signals=())
+        verdict = IndependenceVerdict.SHARED_DESCENT
+    elif similarity < recall_threshold and (independence_rule or rule()) == "legacy":
+        verdict = IndependenceVerdict.INDEPENDENT
+    else:
+        # Little shared wording proves nothing: a translation, a paraphrase or two
+        # reports from one informant look exactly like this (sections 0.4, 7.3).
+        verdict = IndependenceVerdict.UNDETERMINED
+    return PairVerdict(a=id_a, b=id_b, verdict=verdict, similarity=similarity, signals=tuple(signals))
 
 
 def _union_find_groups(ids: list[str], pairs_to_union: list[tuple[str, str]]) -> dict[str, list[str]]:
@@ -178,7 +210,9 @@ def _union_find_groups(ids: list[str], pairs_to_union: list[tuple[str, str]]) ->
     return groups
 
 
-def cluster_by_descent(candidates: list[tuple[str, str]], *, recall_threshold: float = 0.08) -> tuple[list[DescentCluster], list[PairVerdict]]:
+def cluster_by_descent(candidates: list[tuple[str, str]], *, recall_threshold: float = 0.08, reference_texts: list[str] | None = None,
+                       known: dict[frozenset, tuple[DescentSignal, ...]] | None = None,
+                       independence_rule: str = "") -> tuple[list[DescentCluster], list[PairVerdict]]:
     """candidates: [(id, text), ...]. Two phases per the spec's pipeline
     (section 7.3): (1) recall-oriented shingle similarity forms broad
     candidate groups -- cheap, deliberately permissive; (2) within each
@@ -196,7 +230,7 @@ def cluster_by_descent(candidates: list[tuple[str, str]], *, recall_threshold: f
         (ids[i], ids[j])
         for i in range(len(ids))
         for j in range(i + 1, len(ids))
-        if jaccard(texts[ids[i]], texts[ids[j]]) >= recall_threshold
+        if jaccard(texts[ids[i]], texts[ids[j]]) >= recall_threshold or (known or {}).get(frozenset((ids[i], ids[j])))
     ]
     candidate_groups = _union_find_groups(ids, recall_pairs)
 
@@ -212,22 +246,24 @@ def cluster_by_descent(candidates: list[tuple[str, str]], *, recall_threshold: f
         for i in range(len(group_ids)):
             for j in range(i + 1, len(group_ids)):
                 id_a, id_b = group_ids[i], group_ids[j]
-                verdict = check_pair(id_a, texts[id_a], id_b, texts[id_b], outside_texts, recall_threshold=recall_threshold)
+                verdict = check_pair(id_a, texts[id_a], id_b, texts[id_b], outside_texts, recall_threshold=recall_threshold,
+                                     reference_texts=reference_texts, independence_rule=independence_rule,
+                                     fuller_texts=[texts[x] for x in group_ids if x not in (id_a, id_b)],
+                                     known=(known or {}).get(frozenset((id_a, id_b)), ()))
                 all_verdicts.append(verdict)
                 if verdict.verdict == IndependenceVerdict.SHARED_DESCENT:
                     descent_pairs.append((id_a, id_b))
 
-    # Pairs that never even reached the recall threshold with anyone are
-    # not "checked" above; record them as UNDETERMINED so every candidate
-    # pair has a verdict. Only a researcher's recorded grounds make a pair independent.
+    # Pairs that never shared a candidate group still get a verdict.
     checked = {(v.a, v.b) for v in all_verdicts} | {(v.b, v.a) for v in all_verdicts}
     for i in range(len(ids)):
         for j in range(i + 1, len(ids)):
             id_a, id_b = ids[i], ids[j]
             if (id_a, id_b) not in checked:
-                all_verdicts.append(
-                    PairVerdict(a=id_a, b=id_b, verdict=IndependenceVerdict.UNDETERMINED, similarity=jaccard(texts[id_a], texts[id_b]), signals=())
-                )
+                verdict = check_pair(id_a, texts[id_a], id_b, texts[id_b], [], recall_threshold=2.0, independence_rule=independence_rule)
+                all_verdicts.append(verdict)
+                if verdict.verdict == IndependenceVerdict.SHARED_DESCENT:
+                    descent_pairs.append((id_a, id_b))
 
     final_groups = _union_find_groups(ids, descent_pairs)
     for root, members in final_groups.items():

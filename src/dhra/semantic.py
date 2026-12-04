@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import requests
 
+from dhra import labels
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 
@@ -144,7 +145,13 @@ class Candidates:
 def search_by_meaning(repo: DHRARepo, embedder: Embedder, query: str, *, limit: int = 15) -> Candidates:
     model = embedder.config.model
     key_of_index = index_key(model)
-    texts = _current_texts(repo)
+    where = labels.destination(getattr(embedder.config, "base_url", ""))
+    by_item = labels.item_labels(repo)
+    # material that may not go to this destination is never sent there, so it is not searched by meaning
+    texts = {r: v for r, v in _current_texts(repo).items() if labels.allowed(by_item.get(v[0], ""), where)}
+    asked = labels.label_of_text(repo, query)
+    if not labels.allowed(asked, where):
+        raise SemanticError(f"The query quotes material classified {asked!r}; it is not sent to this model.")
     wanted = {(rep_id, s, e): hashlib.sha256(text[s:e].encode()).hexdigest()
               for rep_id, (_item, text) in texts.items() for s, e in chunks(text)}
     path = repo.root / "index" / "vectors.db"

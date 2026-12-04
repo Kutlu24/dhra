@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from dhra.lexicon import LEXICON_SOURCE, LEXICON_VERSION
 from dhra.bias import BiasReport, compute_bias_report
 from dhra.corpus import CorpusVersion, corpus_version_from_projection
 from dhra.store.events import EventLog
@@ -88,6 +89,10 @@ class MethodsStatement:
     limitations: tuple[str, ...]
     bias_report: BiasReport
     external_searches: tuple[ExternalSearchRecord, ...] = ()
+    corroborations: tuple[dict, ...] = ()  # the grounds of every E2
+    erasures: tuple[dict, ...] = ()  # content-free: that the record is incomplete, and since when
+    model_responses: tuple[dict, ...] = ()
+    lexicon: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -114,6 +119,10 @@ class MethodsStatement:
             "query_set": [{"query": q.query, "variants": list(q.variants), "ts": q.ts} for q in self.query_set],
             "model_invocations": [{"model": m.model, "purpose": m.purpose, "ts": m.ts, "prompt_sha256": m.prompt_sha256,
                                    "parameters": m.parameters} for m in self.model_invocations],
+            "corroborations": list(self.corroborations),
+            "erasures": list(self.erasures),
+            "model_responses": list(self.model_responses),
+            "lexicon": self.lexicon,
             "external_searches": [{"tool": s.tool, "query": s.query, "ts": s.ts} for s in self.external_searches],
             "limitations": list(self.limitations),
             "bias_report": {
@@ -127,7 +136,35 @@ class MethodsStatement:
         }
 
 
-def build_methods_statement(event_log: EventLog, *, expected_languages: set[str] | None = None, seq: int | None = None) -> MethodsStatement:
+def _corroborations(events: list[dict], projection, withheld: set[str]) -> tuple[dict, ...]:
+    judgements = {e["judgement_id"]: e for e in events if e["type"] == "independence.asserted"}
+    latest = {e["claim_id"]: e for e in events if e["type"] == "claim.assessed"}
+    found = []
+    for claim_id, e in sorted(latest.items()):
+        if e["status"] != "E2":
+            continue
+        basis = e.get("basis") or {}
+        hidden = bool(withheld & set(basis.get("items", [])))
+        found.append({
+            "claim_id": claim_id, "rule": basis.get("rule", ""), "pairs": basis.get("pairs", []),
+            "judgements": [{"judgement_id": j, "actor": judgements[j].get("actor"), "items": judgements[j].get("item_ids"),
+                            "grounds": "" if hidden else judgements[j].get("grounds", "")}
+                           for j in basis.get("judgements", []) if j in judgements],
+        })
+    return tuple(found)
+
+
+def _responses(events: list[dict]) -> tuple[dict, ...]:
+    """Per answered call: what was asked (hashes), where it went, what came back."""
+    asked = {(e.get("prompt_sha256"), e["model"]): e.get("parameters") or {} for e in events if e["type"] == "model.invoked"}
+    return tuple(
+        {**{k: e.get(k) for k in ("model", "purpose", "ts", "prompt_sha256", "response_sha256", "latency_ms")},
+         **{k: asked.get((e.get("prompt_sha256"), e["model"]), {}).get(k, "") for k in ("destination", "label", "template_sha256")}}
+        for e in events if e["type"] == "model.completed")
+
+
+def build_methods_statement(event_log: EventLog, *, expected_languages: set[str] | None = None, seq: int | None = None,
+                            withheld: set[str] | None = None) -> MethodsStatement:
     events = list(event_log.read_up_to(seq) if seq is not None else event_log.read_all())
     projection = fold(events)
     version = corpus_version_from_projection(projection)
@@ -207,6 +244,10 @@ def build_methods_statement(event_log: EventLog, *, expected_languages: set[str]
         query_set=query_set,
         model_invocations=model_invocations,
         external_searches=external_searches,
+        corroborations=_corroborations(events, projection, withheld or set()),
+        erasures=tuple({"date": e["ts"][:10], "affected_claims": e.get("affected_claims")} for e in events if e["type"] == "item.erased"),
+        model_responses=_responses(events),
+        lexicon={"version": LEXICON_VERSION, "source": LEXICON_SOURCE},
         limitations=bias_report.warnings,
         bias_report=bias_report,
     )

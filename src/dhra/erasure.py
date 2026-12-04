@@ -54,6 +54,9 @@ def erase_item(repo: DHRARepo, *, item_id: str, actor: str) -> bool:
             if e["type"] == "annotation.added"
             and ((e["target_type"] == "claim" and e["target_id"] in claims) or e["target_id"] in ids)
         }
+        # a deck states the claim's wording: it goes with the claim
+        decks = {e["draft_id"] for e in events if e["type"] == "draft.created" and claims & set(e.get("depends_on") or [])}
+        ids |= decks
         doomed = set()
         for e in events:
             if e.get("claim_id") in claims or e.get("annotation_id") in notes:
@@ -62,7 +65,8 @@ def erase_item(repo: DHRARepo, *, item_id: str, actor: str) -> bool:
                 doomed.add(e["seq"])
         return doomed
 
-    removed = repo.events.erase(select, "item.erased", item_id=item_id, actor=actor)
+    affected = len(claims_citing(list(repo.events.read_all()), item_id))
+    removed = repo.events.erase(select, "item.erased", item_id=item_id, actor=actor, affected_claims=affected)
     still_used = {e["blob_sha256"] for e in repo.events.read_all() if e["type"] == "item.acquired"}
     for e in removed:
         if e["type"] == "item.acquired" and e["blob_sha256"] not in still_used:

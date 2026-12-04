@@ -28,6 +28,7 @@ EVENT_TYPES = frozenset(
         "claim.assessed",
         "descent.proposed",
         "independence.asserted", "independence.withdrawn", "bibliography.saved", "bibliography.removed", "review.criteria_set", "review.screened", "review.noted", "bibliography.linked", "debate.opened", "debate.position", "consent.declared", "run.planned", "run.approved", "run.step", "run.cancel_requested", "run.finished", "person.identified",
+        "review.resolved", "classification.set", "restriction.unlocked", "restriction.locked", "model.completed", "proposal.checked",
         "access.failed",
         "approval.granted",
         "approval.denied",

@@ -5,6 +5,8 @@
 {% block content %}
 {{ claim_card(assessment, lang, provenance=provenance) }}
 {% if stale %}<p class="alert"><strong>{{ t('claim_detail.old_rule') }}</strong></p>{% endif %}
+{% if review_reasons %}<div class="alert"><strong>{{ t('integrity.review') }}</strong><ul>{% for r in review_reasons %}<li>{{ r }}</li>{% endfor %}</ul><a href="/integrity">{{ t('integrity.title') }}</a></div>{% endif %}
+{% if assessment.premises %}<h2>{{ t('integrity.premises_head') }}</h2><ul>{% for p in assessment.premises %}<li><code>{{ p }}</code></li>{% endfor %}</ul>{% endif %}
 {% if judgements %}
 <h2>{{ t('claim_detail.judgements') }}</h2>
 {% for j in judgements %}
@@ -33,6 +35,7 @@
   {% for m in c.members %}
   <p><label><input type="radio" name="representative" value="{{ m }}" {% if m == c.representative %}checked{% endif %}> <code>{{ m }}</code></label></p>
   {% endfor %}
+  {% if c.rationale %}<p class="muted">{{ c.rationale }}</p>{% endif %}
   <ul>{% for s in c.signals %}<li>{{ s }}</li>{% endfor %}</ul>
   {% if c.confirmed %}<p>{{ t('claim_detail.cluster_confirmed') }}</p>{% endif %}
   <button type="submit">{{ t('claim_detail.cluster_choose') }}</button>
@@ -42,6 +45,7 @@
 
 {% if sources | length > 1 and not assessment.contradicting and not assessment.negating %}
 <h2>{{ t('claim_detail.independence') }}</h2>
+<form method="post" action="/claims/{{ assessment.claim_id }}/candidates"><button type="submit">{{ t('candidates.button') }}</button></form>
 <p>{{ t('claim_detail.independence_help') }}</p>
 <form method="post" action="/claims/{{ assessment.claim_id }}/independence" class="form-section">
   {% for s in sources %}

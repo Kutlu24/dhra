@@ -25,11 +25,13 @@
   <div class="panel__head"><p class="panel__title">{{ t('assistant.rubric_title') }}</p></div>
   <div class="panel__body">
     <p class="muted mt-0">{{ t('assistant.rubric_desc') }}</p>
+    <p class="muted">{% if student_ok %}{{ t('student.place') }} <code>{{ student_place }}</code>. {{ t('student.retention') }} {{ retention }}.{% else %}{{ t('student.not_here') }}{% endif %}
+      <a href="/teaching/student-notice.txt">{{ t('student.notice') }}</a></p>
     <form method="post" action="/teaching/rubric">
       <p><label>{{ t('assistant.rubric_label') }}<br><textarea name="rubric_text" rows="3" required></textarea></label></p>
       <p><label>{{ t('assistant.student_submission_label') }}<br><textarea name="paper_text" rows="5" required></textarea></label></p>
       <p><label>{{ t('assistant.your_name_label') }}<br><input type="text" name="actor" value="instructor" required></label></p>
-      <button type="submit" {{ 'disabled' if not llm_configured }}>{{ t('assistant.read_button') }}</button>
+      <button type="submit" {{ 'disabled' if not student_ok }}>{{ t('assistant.read_button') }}</button>
     </form>
   </div>
 </div>
@@ -47,8 +49,10 @@
   </div>
 </div>
 
+<p><a href="/integrity">{{ t('integrity.teach') }}</a></p>
 {% for d in teaching_drafts %}
 <div class="card">
+  {% if d.draft_id in flagged %}<p class="alert"><strong>{{ t('claims.reassess_flag') }}</strong></p>{% endif %}
   <p class="muted">{{ d.kind }} &middot; {{ d.ts }} &middot; {{ d.created_by }}</p>
   <pre>{{ d.text }}</pre>
 </div>

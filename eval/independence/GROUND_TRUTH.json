@@ -1,0 +1,209 @@
+{
+ "version": "1",
+ "seed": 0,
+ "kind": "synthetic",
+ "datasets": [
+  {
+   "name": "bridge",
+   "documents": [
+    {
+     "id": "bridge:original",
+     "type": "verbatim",
+     "witness": "w0",
+     "text": "Governor Ahmed Reshud of Sivas has ordered the immediate repair of the flood damaged bridge at Tokat following the storm of the twelfth. Relief supplies were sent from the provincial depot the same evening. Engineers are expected to arrive from the capital within the week."
+    },
+    {
+     "id": "bridge:reprint",
+     "type": "verbatim",
+     "witness": "w0",
+     "text": "By telegraph: Governor Ahmed Reshud of Sivas has ordered the immediate repair of the flood damaged bridge at Tokat following the storm of the twelfth. Relief supplies were sent from the provincial depot the same evening. Engineers are expected to arrive from the capital within the week."
+    },
+    {
+     "id": "bridge:cut",
+     "type": "abridged",
+     "witness": "w0",
+     "text": "Governor Ahmed Reshud of Sivas has ordered the immediate repair of the flood damaged bridge at Tokat following the storm of the twelfth. Relief supplies were sent from the provincial depot the same evening."
+    },
+    {
+     "id": "bridge:cut2",
+     "type": "abridged",
+     "witness": "w0",
+     "text": "We hear: Governor Ahmed Reshud of Sivas has ordered the immediate repair of the flood damaged bridge at Tokat following the storm of the twelfth. Relief supplies were sent from the provincial depot the same evening."
+    },
+    {
+     "id": "bridge:para3",
+     "type": "paraphrase",
+     "witness": "w0",
+     "text": "Governor Ahmed Reshud of Sivas has ordered the immediate repair of the flood injured bridge at Tokat following the storm of the twelfth. Relief supplies were sent from the provincial depot the same evening. Engineers are expected to arrive from the capital within the week."
+    },
+    {
+     "id": "bridge:para6",
+     "type": "paraphrase",
+     "witness": "w0",
+     "text": "Governor Ahmed Reshud of Sivas has directed the immediate repair of the flood injured bridge at Tokat following the storm of the twelfth. Relief supplies were sent from the provincial depot the same evening. Engineers are expected to arrive from the capital within the week."
+    },
+    {
+     "id": "bridge:para9",
+     "type": "paraphrase",
+     "witness": "w0",
+     "text": "the flood injured bridge at Tokat after the storm of the twelfth Governor Ahmed Reshud of Sivas has directed the urgent restoration of. the provincial depot the same evening Relief supplies were sent from. from the capital within the week Engineers are expected to arrive."
+    },
+    {
+     "id": "bridge:ocr2",
+     "type": "ocr",
+     "witness": "w0",
+     "text": "Governor Ahmed Reshud of Sivas has ordered the immediate repair of the flood dimaged bridge at Tokat following the storm of the twelfth. Relief supplies were cent from the provigcial depot the same evebing. Engineers are exuected to arrive from the capital within the week."
+    },
+    {
+     "id": "bridge:ocr8",
+     "type": "ocr",
+     "witness": "w0",
+     "text": "Goverior Ahmed Rfshud of Sivas has mrdered tce immediate repair of tue floog damaged bridge at Tokat moelowing the searm of the twclfth. Relief supplief were sent from the provincisl teeot the same evening. Engineers are expbcied to arrive from the capisal within the week."
+    },
+    {
+     "id": "bridge:ocr20",
+     "type": "ocr",
+     "witness": "w0",
+     "text": "aoveanor Asned geshud oc levas has oederld tre immedimte rfpair of the flosd gamagel bttdge at bokat iollciing thr sturm of the twedftl. Relief sltgties weob aent from she proeifcial degoo che same uveniug. Engineerb arc expectec to arbcve grom the capitar wichig tre week."
+    },
+    {
+     "id": "bridge:tr_de",
+     "type": "translation",
+     "witness": "w0",
+     "text": "Der Gouverneur von Sivas Ahmed Reshud hat nach dem Sturm vom Zwölften die sofortige Ausbesserung der beschädigten Brücke von Tokat angeordnet. Hilfsgüter gingen noch am selben Abend aus dem Provinzlager ab."
+    },
+    {
+     "id": "bridge:tr_fr",
+     "type": "translation",
+     "witness": "w0",
+     "text": "Le gouverneur de Sivas Ahmed Reshud a ordonné la réparation immédiate du pont de Tokat endommagé par la crue après la tempête du douze. Des secours sont partis le soir même du dépôt provincial."
+    },
+    {
+     "id": "bridge:tr_tr",
+     "type": "translation",
+     "witness": "w0",
+     "text": "Sivas valisi Ahmed Reshud on ikisindeki fırtınanın ardından Tokat'ta selden zarar gören köprünün derhal onarılmasını emretti. Yardım malzemesi aynı akşam vilayet deposundan gönderildi."
+    },
+    {
+     "id": "bridge:own0",
+     "type": "independent",
+     "witness": "w1",
+     "text": "My uncle wrote that the river rose without warning and the stone crossing did not survive it; Ahmed Reshud came two days later."
+    },
+    {
+     "id": "bridge:own1",
+     "type": "independent",
+     "witness": "w2",
+     "text": "A grain merchant noted in his diary that carts could not pass at Tokat for a month and prices climbed; Ahmed Reshud was blamed."
+    },
+    {
+     "id": "bridge:own2",
+     "type": "independent",
+     "witness": "w3",
+     "text": "The mission letter describes local notables organising boats for the stranded long before Ahmed Reshud or any office acted."
+    }
+   ]
+  },
+  {
+   "name": "fire",
+   "documents": [
+    {
+     "id": "fire:original",
+     "type": "verbatim",
+     "witness": "w0",
+     "text": "A great fire broke out in the cloth market of Aleppo on Friday night and consumed forty shops before the garrison under Colonel Wexford could contain it. No lives are reported lost. The merchants have petitioned for a remission of taxes."
+    },
+    {
+     "id": "fire:reprint",
+     "type": "verbatim",
+     "witness": "w0",
+     "text": "By telegraph: A great fire broke out in the cloth market of Aleppo on Friday night and consumed forty shops before the garrison under Colonel Wexford could contain it. No lives are reported lost. The merchants have petitioned for a remission of taxes."
+    },
+    {
+     "id": "fire:cut",
+     "type": "abridged",
+     "witness": "w0",
+     "text": "A great fire broke out in the cloth market of Aleppo on Friday night and consumed forty shops before the garrison under Colonel Wexford could contain it. No lives are reported lost."
+    },
+    {
+     "id": "fire:cut2",
+     "type": "abridged",
+     "witness": "w0",
+     "text": "We hear: A great fire broke out in the cloth market of Aleppo on Friday night and consumed forty shops before the garrison under Colonel Wexford could contain it. No lives are reported lost."
+    },
+    {
+     "id": "fire:para3",
+     "type": "paraphrase",
+     "witness": "w0",
+     "text": "A serious fire broke out in the cloth market of Aleppo on Friday night and consumed forty shops before the garrison under Colonel Wexford could contain it. No lives are reported lost. The merchants have petitioned for a remission of taxes."
+    },
+    {
+     "id": "fire:para6",
+     "type": "paraphrase",
+     "witness": "w0",
+     "text": "A great fire began in the cloth market of Aleppo on Friday night and destroyed forty shops before the garrison under Colonel Wexford could contain it. No lives are reported lost. The merchants have applied for a remission of taxes."
+    },
+    {
+     "id": "fire:para9",
+     "type": "paraphrase",
+     "witness": "w0",
+     "text": "and destroyed forty shops before the garrison under Colonel Wexford could contain it A serious fire began in the cloth market of Aleppo on Friday night. said to be lost No lives are. for a remission of taxes The merchants have applied."
+    },
+    {
+     "id": "fire:ocr2",
+     "type": "ocr",
+     "witness": "w0",
+     "text": "A great fire broke out in the cloth markeh of Aleppo on Friday night and bonsumed forty shops before the garrieon under Colonel Wexford could contain it. No uives are reported lost. The merchants have pebitioned fer a rtmission of taxes."
+    },
+    {
+     "id": "fire:ocr8",
+     "type": "ocr",
+     "witness": "w0",
+     "text": "A greai fire broke out in the clouh markht of Aleppo on Friray night and consumed forty shops defore ohe garrisen under Colonel Wexford could contain it. No lives ace rerorted lost. The mbrchants have petitioned for a rsmission of uaxes."
+    },
+    {
+     "id": "fire:ocr20",
+     "type": "ocr",
+     "witness": "w0",
+     "text": "A ureot fife broke ouh in thr claah memkdt ef Areppo on Fniday night and ctnsumed foory shspm blfnre the imrrison unnrr Colrneg aexford crulu cootain it. No livea are rgportec lnst. she merchanfs have petstiooed fou a renession tf eabeg."
+    },
+    {
+     "id": "fire:tr_de",
+     "type": "translation",
+     "witness": "w0",
+     "text": "Am Freitagabend brach im Tuchmarkt von Aleppo ein grosser Brand aus, der vierzig Läden verzehrte, ehe die Garnison unter Oberst Wexford ihn eindämmen konnte. Die Kaufleute bitten um Steuernachlass."
+    },
+    {
+     "id": "fire:tr_fr",
+     "type": "translation",
+     "witness": "w0",
+     "text": "Un grand incendie a éclaté vendredi soir au marché des draps d'Alep et a détruit quarante boutiques avant que la garnison du colonel Wexford ne puisse le contenir. Les marchands demandent une remise d'impôts."
+    },
+    {
+     "id": "fire:tr_tr",
+     "type": "translation",
+     "witness": "w0",
+     "text": "Cuma gecesi Halep bez çarşısında büyük bir yangın çıktı ve Albay Wexford komutasındaki garnizon söndüremeden kırk dükkân yandı. Tüccarlar vergi affı için dilekçe verdi."
+    },
+    {
+     "id": "fire:own0",
+     "type": "independent",
+     "witness": "w1",
+     "text": "I smelled smoke from our roof and saw the sky red over the bazaar; Wexford's soldiers arrived with buckets only after midnight."
+    },
+    {
+     "id": "fire:own1",
+     "type": "independent",
+     "witness": "w2",
+     "text": "The consul's ledger records losses of silk belonging to two foreign houses and mentions that Wexford refused to demolish adjoining stalls."
+    },
+    {
+     "id": "fire:own2",
+     "type": "independent",
+     "witness": "w3",
+     "text": "A widow's petition states her husband's stall burned together with all his accounts and asks the council for bread."
+    }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-04: addendum v2: review flags, E3 premises, DE/FR/TR denial and certainty linting, remaining descent signals, representative rationale, source classification, student-work boundary, teaching from assessed claims, model-call provenance, candidates by meaning, independence benchmark (synthetic), study toolkit (off), ADRs, claims matrix, citation metadata. New event types: review.resolved, classification.set, restriction.unlocked, restriction.locked, model.completed, proposal.checked; claim.assessed may carry premises and about_literature. A store containing the new event types cannot be written by older code with them.
 - 2026-12-04: guided demonstration, methodology and evaluation pages (behind DHRA_PUBLIC_PAGES on the open demo), `dhra benchmark`, evaluation and publication drafts.
 - 2026-12-04: bounded research runs, PROV-O, Dublin Core, ORCID; model records, task routing, hybrid candidates.
 

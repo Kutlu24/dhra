@@ -98,6 +98,17 @@ _TRANSLATORS = {
 }
 
 
+class Translation(str):
+    """The translated text, which also says who translated it."""
+
+    provider: str = ""
+
+    def __new__(cls, text: str, provider: str = "") -> "Translation":
+        made = super().__new__(cls, text)
+        made.provider = provider
+        return made
+
+
 def _translate_with_fallback(text: str, target_language: str) -> tuple[str, str]:
     """Order set by settings.translate_provider (default 'auto': GPUStack if
     configured, then Groq if keyed, then GLM → Gemini → Claude API). Moving on
@@ -148,7 +159,7 @@ def translate(text: str, target_language_code: str) -> str:
     target_language = LANGUAGES.get(target_language_code, target_language_code)
     try:
         translation, provider_used = _translate_with_fallback(text, target_language)
-        return translation
+        return Translation(translation, provider_used)
     except TranslationError as exc:
         raise exc from None
     except Exception as exc:  # noqa: BLE001 - any provider failure degrades the same way

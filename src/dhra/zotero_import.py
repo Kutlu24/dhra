@@ -53,7 +53,9 @@ def import_items(repo: DHRARepo, items: list[dict], *, library: str, room=lambda
             continue
         if room(len(text.encode())) is not None:
             break
-        item_id, _ = repo.ingest_text(text, source_id="zotero", access_basis="unknown", original_reference=reference)
+        item_id = repo.acquire_item(text.encode("utf-8"), source_id="zotero", method="zotero_import", access_basis="unknown",
+                                    media_type="text/plain", original_reference=reference)
+        repo.create_representation(item_id=item_id, kind="bibliographic_record", producer="zotero", producer_version="api-v3", text=text)
         for assertion in from_zotero_item(data, asserted_by=f"zotero:{library}"):
             repo.add_assertion(subject_item_id=item_id, **{**assertion, "value": str(assertion["value"])[:500],
                                                            "original_expression": str(assertion["original_expression"])[:500]})

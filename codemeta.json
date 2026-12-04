@@ -1,0 +1,10 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "DHRA: Digital Humanities Research Assistant",
+  "description": "Local-first, provenance-first corpus and evidence system for historical research.",
+  "codeRepository": "https://github.com/Kutlu24/dhra",
+  "version": "0.0.1",
+  "programmingLanguage": "Python",
+  "author": [{"@type": "Person", "givenName": "Kutlu", "familyName": "Yilmaz"}]
+}

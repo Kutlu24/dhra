@@ -72,8 +72,50 @@ _DENIAL_PATTERNS = [
         r"\bnever occurred\b",
         r"\bdoes not exist\b",
         r"\bdid not happen\b",
+        # German
+        r"\bes gab (?:kein|keine|keinen|nie)\b",
+        r"\bes gibt (?:kein|keine|keinen)\b",
+        r"\b(?:hat|haben) (?:nie|niemals) (?:statt ?gefunden|existiert)\b",
+        r"\b(?:fand|fanden) (?:nie|niemals|nicht) statt\b",
+        r"\bexistiert(?:e|en|)? (?:nicht|nie|niemals)\b",
+        r"\b(?:ist|sind) (?:nie|niemals|nicht) (?:geschehen|passiert|vorgekommen)\b",
+        # French
+        r"\bil n['\u2019]y a (?:pas|jamais|aucun)",
+        r"\bil n['\u2019]y (?:eut|avait) (?:pas|jamais|aucun)",
+        r"\bn['\u2019]a (?:pas|jamais) (?:eu lieu|exist\u00e9)",
+        r"\bn['\u2019]existe (?:pas|aucun)",
+        r"\bne s['\u2019]est (?:pas|jamais) (?:produit|pass\u00e9)",
+        # Turkish (Latin script, including transliterated Ottoman research notes)
+        r"\bhi\u00e7 ?(?:olmad\u0131|ya\u015fanmad\u0131|ger\u00e7ekle\u015fmedi)\b",
+        r"\bger\u00e7ekle\u015fmemi\u015ftir\b",
+        r"\bger\u00e7ekle\u015fmedi\b",
+        r"\bvar olmam\u0131\u015ft\u0131r\b",
+        r"\bmevcut de\u011fil(?:dir|di)?\b",
     )
 ]
+
+# --- certainty language over claims that cannot carry it (build spec 12) ------
+
+_CERTAINTY_PATTERNS = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\b(?:confirm(?:s|ed)?|prove[sdn]?|proof|establish(?:es|ed)?|demonstrat(?:es|ed)|undoubtedly|certainly|definitely|beyond doubt|it is a fact)\b",
+        r"\b(?:best\u00e4tigt\w*|beweist|bewiesen\w*|belegt eindeutig|nachgewiesen\w*|zweifellos|eindeutig|steht fest|erwiesen\w*)\b",
+        r"\b(?:confirm\u00e9e?s?|prouv(?:e|ent|\u00e9e?s?)|\u00e9tabli(?:t|e|es|s)?|d\u00e9montr(?:e|ent|\u00e9e?s?)|sans aucun doute|incontestablement|certainement)",
+        r"(?:\bkan\u0131tl(?:an\w+|\u0131yor|ar)\b|\bdo\u011frulan\w+|\bkesin(?:dir|likle)\b|\bispatlan\w+|\b\u015f\u00fcphesiz\b)",
+    )
+]
+
+UNCERTAIN_STATUSES = frozenset({Status.CONTESTED, Status.SINGLE_WITNESS, Status.UNSUPPORTED, Status.OUT_OF_SCOPE})
+
+
+def lint_certainty(text: str, status: "Status") -> None:
+    """Rejects wording that implies certainty about an E4, E5, E6 or E8 claim. Raises, does not warn."""
+    if status not in UNCERTAIN_STATUSES:
+        return
+    for pattern in _CERTAINTY_PATTERNS:
+        if found := pattern.search(text):
+            raise ValueError(f"A claim with status {status.value} may not be worded as certain ({found.group(0)!r}): {text!r}")
 
 
 def render_e6(*, corpus_version: str, scope: str) -> str:
@@ -100,6 +142,8 @@ class ClaimAssessment:
     negating: tuple[Locator, ...]
     note: str
     corpus_version: str
+    premises: tuple[str, ...] = ()  # E3 and weaker inferences: "claim:<id>" or "item,rep,start,end"
+    about_literature: bool = False  # a claim about what scholarship says, not about the past
 
 
 def assess_claim(

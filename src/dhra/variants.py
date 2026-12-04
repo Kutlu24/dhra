@@ -29,4 +29,9 @@ def parse_variants(raw: str, *, exclude: str = "") -> list[str]:
 def suggest_variants(repo: DHRARepo, client: LLMClient, query: str) -> list[str]:
     reply = log_and_complete(client, repo, purpose="spelling_variants", max_tokens=600,
                              messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": query[:200]}])
-    return parse_variants(reply or "", exclude=query)
+    proposed = parse_variants(reply or "", exclude=query)
+    texts = [r.text.casefold() for r in repo.projection().representations.values()]
+    # a variant that matches nothing is still shown to the researcher; it is only counted
+    repo.events.append("proposal.checked", purpose="spelling_variant", profile=client.config.profile or client.config.model,
+                       proposed=len(proposed), rejected=sum(not any(v.casefold() in t for t in texts) for v in proposed))
+    return proposed

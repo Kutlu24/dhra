@@ -572,6 +572,14 @@ function addUtterance(msg) {
   langLabel.className = 'bubble-lang';
   langLabel.textContent = isOwn ? (LANGUAGES[myLanguage] || myLanguage) : (LANGUAGES[myLanguage] || myLanguage);
   meta.appendChild(langLabel);
+  const used = msg.providers || {};
+  const route = [used.speech, !isOwn && (used.translation || {})[myLanguage]].filter(Boolean).join(' → ');
+  if (route) {
+    const who = document.createElement('span');
+    who.className = 'bubble-lang';
+    who.textContent = route;
+    meta.appendChild(who);
+  }
 
   const playBtn = document.createElement('button');
   playBtn.className = 'play-btn';

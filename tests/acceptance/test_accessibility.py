@@ -41,7 +41,7 @@ PAGES = [
     "/benchmark",
     "/runs",
     "/standards",
-    "/models",
+    "/models", "/integrity",
     "/audio",
     "/discovery",
     "/review",

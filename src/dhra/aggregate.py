@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dhra.bias import BiasReport, compute_bias_report
+from dhra.labels import locked_items
 from dhra.repo import DHRARepo
 
 
@@ -43,7 +44,8 @@ def aggregate_by_source(repo: DHRARepo, *, expected_languages: set[str] | None =
     bias_report = compute_bias_report(projection, expected_languages=expected_languages)
 
     buckets_map: dict[str, list[str]] = {}
-    for item_id in projection.active_item_ids():
+    locked = locked_items(repo)
+    for item_id in (i for i in projection.active_item_ids() if i not in locked):
         source_id = projection.items[item_id].acquisition.source_id
         buckets_map.setdefault(source_id, []).append(item_id)
     buckets = tuple(

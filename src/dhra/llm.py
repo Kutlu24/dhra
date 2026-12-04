@@ -28,7 +28,9 @@ import logging
 import os
 import re
 import threading
+import time
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 import requests
@@ -268,7 +270,16 @@ class LLMClient:
         return content
 
 
-def log_and_complete(client: LLMClient, repo, *, purpose: str, messages: list[dict], task: str | None = None, **kwargs) -> str:
+class ClassificationError(LLMError):
+    """The material may not be sent to this destination; nothing was sent."""
+
+
+# set when the latest call's material read like instructions; the draft made from it takes the warning
+instruction_warning: ContextVar[bool] = ContextVar("instruction_warning", default=False)
+
+
+def log_and_complete(client: LLMClient, repo, *, purpose: str, messages: list[dict], task: str | None = None,
+                     item_ids: tuple[str, ...] = (), **kwargs) -> str:
     """The wrapper every caller in this repo should use instead of
     `client.complete` directly -- section 5.1: "every model.invoked event
     records model identity, version, purpose, prompt hash and
@@ -278,10 +289,28 @@ def log_and_complete(client: LLMClient, repo, *, purpose: str, messages: list[di
     import hashlib
     import json
 
+    from dhra import injection, labels
+
+    content = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") != "system")
+    where = labels.destination(client.config.base_url, client.config.location)
+    label = labels.label_of_text(repo, content, item_ids)
+    if not labels.allowed(label, where):
+        raise ClassificationError(f"This material is classified {label!r} and may not be sent to an {where} model. Nothing was sent.")
+    suspicious = any(injection.instruction_like(block) for block in re.findall(r"<material>(.*?)</material>", content, re.DOTALL))
+    instruction_warning.set(suspicious)
+    template = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "system")
     prompt_sha256 = hashlib.sha256(json.dumps(messages, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
     parameters = {"temperature": 0.0, "max_tokens": 1024, **kwargs}  # complete()'s defaults, then what was asked
     if client.config.profile:
         parameters["profile"] = client.config.profile
         parameters["location"] = client.config.location or "undeclared"
+    parameters.update(destination=where, label=label, template_sha256=hashlib.sha256(template.encode("utf-8")).hexdigest())
+    if suspicious:
+        parameters["instruction_like_material"] = True
     repo.log_model_invocation(model=client.config.model, purpose=purpose, prompt_sha256=prompt_sha256, parameters=parameters, task=task)
-    return client.complete(messages, **kwargs)
+    began = time.monotonic()
+    answer = client.complete(messages, **kwargs)
+    repo.events.append("model.completed", model=client.config.model, purpose=purpose, prompt_sha256=prompt_sha256,
+                       response_sha256=hashlib.sha256((answer or "").encode("utf-8")).hexdigest(),
+                       latency_ms=int((time.monotonic() - began) * 1000), task=task)
+    return answer

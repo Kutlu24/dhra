@@ -60,6 +60,8 @@ from starlette.types import ASGIApp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from dhra import descent_candidates
+from dhra.semantic import Embedder, SemanticError
 from dhra.accounts import Account, AccountsError, AccountStore
 from dhra.aggregate import aggregate_by_source
 from dhra.annotation import add_annotation, annotations_for
@@ -100,11 +102,13 @@ from dhra.ocr_jobs import JobManager
 from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
-from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list
+from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list, purge_student_drafts, retention_days, student_work_allowed
+from dhra.needs_review import needs_review
 from dhra.transcribe import text_budget
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
 from dhra.web.discovery_routes import DiscoveryContext, register_discovery_routes
 from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
+from dhra.web.integrity_routes import IntegrityContext, register_integrity_routes
 from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
 from dhra.web.i18n import LANGUAGE_LABELS, LANGUAGES, resolve_language, translate
 from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
@@ -1324,7 +1328,7 @@ def build_app(
         projection = repo.projection()
         claims = sorted(projection.claims.values(), key=lambda c: c.claim_id)
         return templates.TemplateResponse(request, "claims.html",
-                                          _ctx("claims", request, claims=claims, stale=repo.claims_needing_reassessment()))
+                                          _ctx("claims", request, claims=claims, stale=set(needs_review(repo)["claims"])))
 
     @app.get("/claims/new", response_class=HTMLResponse)
     def claim_new(request: Request, item_id: str = "", rep_id: str = "", start: str = "", end: str = "") -> HTMLResponse:
@@ -1353,7 +1357,8 @@ def build_app(
         return templates.TemplateResponse(
             request, "claim_detail.html",
             _ctx("claims", request, assessment=assessment, history=history, provenance=provenance, clusters=clusters, sources=sources,
-                 judgements=repo.claim_judgements(claim_id), stale=claim_id in repo.claims_needing_reassessment()),
+                 judgements=repo.claim_judgements(claim_id), stale=claim_id in repo.claims_needing_reassessment(),
+                 review_reasons=needs_review(repo)["claims"].get(claim_id, [])),
         )
 
     def _parse_locators(repo: DHRARepo, raw: str) -> list[Locator]:
@@ -1387,6 +1392,7 @@ def build_app(
         negating: str = Form(""),
         run_independence: bool = Form(False),
         removal_reason: str = Form(""),
+        about_literature: bool = Form(False),
     ) -> RedirectResponse:
         repo = _current_repo(request)
         supporting_locs = _parse_locators(repo, supporting)
@@ -1397,7 +1403,7 @@ def build_app(
             raise HTTPException(status_code=400, detail=f"A claim is limited to {MAX_CLAIM_CHARS} characters.")
         _require_room(request, repo, new_text=len((claim_text + removal_reason).encode()))
         with _claim_errors():
-            if run_independence and supporting_locs:
+            if run_independence and supporting_locs and not about_literature:
                 repo.assess_claim_with_independence(claim_id=claim_id, claim_text=claim_text, supporting=supporting_locs,
                                                     contradicting=contradicting_locs, negating=negating_locs,
                                                     actor=_actor(request, actor), removal_reason=removal_reason)
@@ -1410,6 +1416,7 @@ def build_app(
                     negating=negating_locs,
                     actor=_actor(request, actor),
                     removal_reason=removal_reason,
+                    about_literature=about_literature,
                 )
         return RedirectResponse(f"/claims/{claim_id}", status_code=303)
 
@@ -1440,6 +1447,23 @@ def build_app(
                                                 contradicting=list(current.contradicting), negating=list(current.negating),
                                                 actor=_actor(request, actor))
         return RedirectResponse(f"/claims/{claim_id}", status_code=303)
+
+    @app.post("/claims/{claim_id}/candidates", response_class=HTMLResponse)
+    def claim_candidates(request: Request, claim_id: str) -> HTMLResponse:
+        repo = _current_repo(request)
+        config = _embedding_config(request)
+        if config is None:
+            raise HTTPException(status_code=409, detail=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "candidates.unavailable")))
+        sources = [l.item_id for l in repo.independence_inputs(claim_id)]
+        if len(set(sources)) < 2:
+            raise HTTPException(status_code=400, detail="This claim has fewer than two sources.")
+        if usage is not None and (refusal := usage.llm(*_who(request), characters=0)) is not None:
+            raise HTTPException(status_code=429, detail=_refusal_text(request, refusal))
+        try:
+            found = descent_candidates.propose(repo, Embedder(config), sources)
+        except SemanticError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return templates.TemplateResponse(request, "candidates.html", _ctx("claims", request, claim_id=claim_id, found=found, model=config.model))
 
     @app.post("/claims/{claim_id}/withdraw-independence")
     def claim_withdraw(request: Request, claim_id: str, judgement_id: str = Form(...), reason: str = Form(""),
@@ -1591,6 +1615,9 @@ def build_app(
     @app.get("/teaching", response_class=HTMLResponse)
     def teaching(request: Request) -> HTMLResponse:
         repo = _current_repo(request)
+        if not demo:
+            purge_student_drafts(repo)
+        profile = _selected_profile(request, "long_document")
         return templates.TemplateResponse(
             request,
             "teaching.html",
@@ -1598,6 +1625,9 @@ def build_app(
                 "teaching",
                 request,
                 llm_configured=_llm_client_or_none(request) is not None,
+                student_ok=profile is not None and student_work_allowed(LLMClient(profile.config))
+                and _active_project(request, _current_user(request)) is None,
+                student_place=(profile.config.model if profile else ""), retention=retention_days(), flagged=needs_review(repo)["drafts"],
                 websearch_configured=_websearch_client_or_none() is not None,
                 teaching_drafts=list_drafts(repo, kinds=TEACHING_DRAFT_KINDS),
             ),
@@ -1662,7 +1692,11 @@ def build_app(
     @app.post("/teaching/rubric")
     def teaching_rubric(request: Request, paper_text: str = Form(...), rubric_text: str = Form(...), actor: str = Form(...)) -> RedirectResponse:
         repo = _current_repo(request)
+        if _active_project(request, _current_user(request)) is not None:
+            raise HTTPException(status_code=403, detail=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "student.not_here")))
         client = _require_llm(request, "long_document")
+        if not student_work_allowed(client):
+            raise HTTPException(status_code=403, detail=str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "student.not_here")))
         try:
             assess_paper_against_rubric(repo, client, paper_text=paper_text, rubric_text=rubric_text, actor=_actor(request, actor))
         except LLMError as exc:
@@ -1808,6 +1842,9 @@ def build_app(
         may_record=lambda r: _current_user(r) is not None if account_store is not None else single_user,
         may_erase=lambda r: (_current_user(r) is not None and ((p := _active_project(r, _current_user(r))) is None or p[1] == "owner"))
         if account_store is not None else single_user,
+    ))
+    register_integrity_routes(app, IntegrityContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
     ))
     register_discovery_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,

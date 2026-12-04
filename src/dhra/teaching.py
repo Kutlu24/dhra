@@ -39,11 +39,15 @@ every citation before it goes on a syllabus.
 
 from __future__ import annotations
 
+import os
+from datetime import datetime, timedelta, timezone
+
+from dhra import labels
 from dhra.citations import claim_marks
 from dhra.discovery.review import review
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
-from dhra.llm import DATA_RULE, LLMClient, as_material, log_and_complete
+from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
 from dhra.repo import DHRARepo
 from dhra.websearch import WebSearchClient, WebSearchError, web_search
 
@@ -61,6 +65,52 @@ _RUBRIC_SYSTEM_PROMPT = (
     "anything the instructor should look at closely. This is a draft for the instructor to "
     "review, not a verdict."
 )
+
+
+class StudentWorkError(LLMError):
+    """Student work is not processed here."""
+
+
+def student_work_allowed(client: LLMClient | None) -> bool:
+    return client is not None and labels.destination(client.config.base_url, client.config.location) != "external"
+
+
+def require_institutional(client: LLMClient) -> None:
+    if not student_work_allowed(client):
+        raise StudentWorkError("Rubric feedback is available only with a model of the institution or one on this machine. "
+                               "Student work was not sent anywhere.")
+
+
+def retention_days() -> int:
+    try:
+        return max(0, int(os.environ.get("DHRA_STUDENT_RETENTION_DAYS") or 30))
+    except ValueError:
+        return 30
+
+
+def purge_student_drafts(repo: DHRARepo, *, now: datetime | None = None) -> int:
+    """Removes rubric feedback older than the retention period, for good."""
+    limit = ((now or datetime.now(timezone.utc)) - timedelta(days=retention_days())).isoformat()
+
+    def select(events: list[dict]) -> set[int]:
+        old = {e["draft_id"] for e in events if e["type"] == "draft.created" and e["kind"] == "rubric_assessment" and e["ts"] <= limit}
+        return {e["seq"] for e in events if e.get("draft_id") in old}
+
+    if not select(list(repo.events.read_all())):
+        return 0
+    return sum(1 for e in repo.events.erase(select, "drafts.erased", actor="retention") if e["type"] == "draft.created")
+
+
+STUDENT_NOTICE = """Information for students (template; adapt before use)
+
+Course: ______   Instructor: ______   Date: ______
+
+Parts of your submitted work may be processed by a language model operated by: ______ (institution).
+Purpose: a first reading against the published rubric, which the instructor checks. The model assigns no grade.
+Place of processing: ______ . Your text is not sent to external companies.
+The feedback draft is deleted after {days} days. Your work is not added to shared collections or exports.
+You may ask for your work to be read without a model: contact ______ .
+"""
 
 
 def draft_exam_questions(
@@ -89,6 +139,8 @@ def assess_paper_against_rubric(
     actor: str,
     task: str | None = None,
 ) -> str:
+    require_institutional(client)
+    purge_student_drafts(repo)
     messages = [
         {"role": "system", "content": _RUBRIC_SYSTEM_PROMPT + DATA_RULE},
         {"role": "user", "content": f"Rubric:\n{rubric_text}\n\nStudent submission:\n{as_material(paper_text)}\n\nGive a first-pass, per-criterion reading."},

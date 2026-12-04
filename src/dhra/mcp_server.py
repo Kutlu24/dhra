@@ -15,18 +15,28 @@ way.
 
 from __future__ import annotations
 
+import os
+
 from typing import Any
 
 from dhra.evidence import search as evidence_search
 from dhra.permissions import ApprovalRequired
+from dhra import labels
 from dhra.rate_limit import RateLimitExceeded, RateLimiter
 from dhra.repo import DHRARepo
 from dhra.source_registry import SourceEntry
 from dhra.zenodo import ZenodoAccessError, acquire_from_zenodo
 
 
-def _response_to_dict(response) -> dict[str, Any]:
+def _response_to_dict(response, repo: DHRARepo | None = None) -> dict[str, Any]:
+    evidence, withheld = list(response.evidence), 0
+    if repo is not None and (by_item := labels.item_labels(repo)):
+        # an agent on the other side may be anyone's model: external unless the operator declares otherwise
+        where = os.environ.get("DHRA_MCP_LOCATION", "external").strip().lower()
+        kept = [p for p in evidence if labels.allowed(by_item.get(p.locator.item_id, ""), where)]
+        evidence, withheld = kept, len(evidence) - len(kept)
     return {
+        **({"withheld_by_classification": withheld} if withheld else {}),
         "evidence": [
             {
                 "item_id": p.locator.item_id,
@@ -37,7 +47,7 @@ def _response_to_dict(response) -> dict[str, Any]:
                 "score": p.score,
                 "rationale": p.rationale,
             }
-            for p in response.evidence
+            for p in evidence
         ],
         "narrative": response.narrative,
         "absence_note": response.absence_note,
@@ -62,7 +72,7 @@ def build_mcp_server(
     @server.tool(name="search_evidence", description="Locator-bound, quality-qualified full-text search over the corpus (READ).")
     def search_evidence(query: str, variants: list[str] | None = None) -> dict[str, Any]:
         response = evidence_search(repo, query, variants=variants)
-        return _response_to_dict(response)
+        return _response_to_dict(response, repo)
 
     @server.tool(name="get_corpus_version", description="Current corpus version manifest and hash (READ).")
     def get_corpus_version() -> dict[str, Any]:

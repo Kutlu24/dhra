@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import page_head with context %}
+{% block title %}{{ t('candidates.title') }} -- DHRA{% endblock %}
+{% block content %}
+{{ page_head(t('candidates.title'), t('candidates.lede')) }}
+<p><code>{{ model }}</code></p>
+{% if found %}<ul>{% for c in found %}<li><code>{{ c.a }}</code> &harr; <code>{{ c.b }}</code> &middot; {{ c.similarity }} &middot; {{ c.verdict }}</li>{% endfor %}</ul>
+{% else %}<p>{{ t('candidates.none') }}</p>{% endif %}
+<p><a href="/claims/{{ claim_id }}">{{ claim_id }}</a></p>
+{% endblock %}

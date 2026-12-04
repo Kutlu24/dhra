@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from dhra import labels
 from dhra.models import Quality
 from dhra.ocr import Engine, OCRError, build_prompt, pdf_page_count, prepare_image, render_pdf_page
 from dhra.repo import DHRARepo
@@ -118,6 +119,12 @@ class JobManager:
         item = repo.projection().items.get(job.item_id)
         if item is None:
             raise OCRError("The source no longer exists.")
+        if engine.external:
+            config = getattr(getattr(engine, "_client", None), "config", None)
+            where = labels.destination(getattr(config, "base_url", ""), getattr(config, "location", ""))
+            label = labels.item_labels(repo).get(job.item_id, "")
+            if not labels.allowed(label, where):
+                raise OCRError(f"This source is classified {label!r} and may not be sent to an {where} model. Nothing was sent.")
         data = repo.blobs.get(item.blob_sha256)
         is_pdf = item.media_type == "application/pdf"
         if is_pdf:
@@ -181,7 +188,8 @@ class JobManager:
                 producer=engine.producer,
                 producer_version=", ".join(versions),
                 text=text,
-                parameters={"pages": [n for n, _ in texts], "hint": hint},
+                parameters={"pages": [n for n, _ in texts], "hint": hint,
+                            **({"template_sha256": hashlib.sha256(build_prompt(hint).encode("utf-8")).hexdigest()} if engine.external else {})},
                 quality=Quality(notes=" ".join(notes)) if notes else None,
             )
         job.state = "done" if len(texts) == job.total else "partial"

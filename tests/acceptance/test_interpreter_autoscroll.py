@@ -12,8 +12,9 @@ pytestmark = pytest.mark.e2e
 FRONTEND = Path(__file__).resolve().parents[2] / "src/dhra/interpreter/frontend/index.html"
 
 
-def test_new_lines_follow_page_scroll_until_listener_scrolls_up(page):
-    page.set_viewport_size({"width": 760, "height": 560})
+@pytest.mark.parametrize("width,height", [(760, 560), (390, 720)])
+def test_new_lines_follow_page_scroll_until_listener_scrolls_up(page, width, height):
+    page.set_viewport_size({"width": width, "height": height})
 
     def respond(route):
         path = urlsplit(route.request.url).path
@@ -40,6 +41,8 @@ def test_new_lines_follow_page_scroll_until_listener_scrolls_up(page):
 
     for i in range(20):
         page.evaluate("""i => addUtterance({
+            sequence: i + 1,
+            speaker_number: i % 2 + 1,
             speaker_language: 'tr',
             original_text: `Konuşma parçası ${i}`,
             translations: {en: `Translated segment ${i}`},
@@ -50,9 +53,16 @@ def test_new_lines_follow_page_scroll_until_listener_scrolls_up(page):
         const last = document.querySelector('.bubble:last-child').getBoundingClientRect();
         const mic = document.querySelector('#micBar').getBoundingClientRect();
         return s.scrollTop > 0 && s.scrollHeight - s.scrollTop - s.clientHeight < 2
-            && last.bottom <= mic.top;
+            && last.bottom <= mic.top && s.scrollWidth <= window.innerWidth;
     }""")
-    assert at_bottom
+    assert at_bottom, page.evaluate("""() => {
+        const s = document.scrollingElement;
+        const last = document.querySelector('.bubble:last-child').getBoundingClientRect();
+        const mic = document.querySelector('#micBar').getBoundingClientRect();
+        return {top: s.scrollTop, height: s.scrollHeight, client: s.clientHeight,
+                lastBottom: last.bottom, micTop: mic.top};
+    }""")
+    assert page.locator(".bubble-speaker").last.inner_text() == "#20 · Speaker 2"
 
     page.evaluate("window.scrollTo(0, 0)")
     page.evaluate("""() => addUtterance({

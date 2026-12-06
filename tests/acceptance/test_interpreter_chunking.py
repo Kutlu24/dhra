@@ -76,9 +76,14 @@ def test_uninterrupted_speech_is_sent_in_several_chunks(page):
     assert len(sent) >= 2
 
     # Stopping after another short phrase flushes the final partial segment.
+    page.locator("#speaker2Btn").click()
+    page.locator("#speakerLanguageSelect").select_option("tr")
+    page.wait_for_timeout(500)
     page.locator("#micBtn").click()
     page.wait_for_timeout(200)
     assert len(sent) >= 3
+    assert 'name="speaker_number"\r\n\r\n2' in sent[-1]
+    assert 'name="language"\r\n\r\ntr' in sent[-1]
 
 
 def test_quiet_microphone_sends_a_segment_after_a_pause(page):

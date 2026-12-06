@@ -124,13 +124,15 @@ async def room_socket(websocket: WebSocket, room_id: str) -> None:
 
 
 @app.post("/rooms/{room_id}/speak")
-async def speak(room_id: str, request: Request, audio: UploadFile, language: str = Form(...)) -> dict:
+async def speak(room_id: str, request: Request, audio: UploadFile, language: str = Form(...), speaker_number: int = Form(1)) -> dict:
     _throttle(_speak_limiter, request)
     room = registry.get(room_id) if valid_room_id(room_id) else None
     if room is None:
         raise HTTPException(404, "Room not found")
     if language not in LANGUAGES:
         raise HTTPException(400, "Unknown language")
+    if speaker_number not in (1, 2):
+        raise HTTPException(400, "Unknown speaker")
 
     audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1)
     if len(audio_bytes) > MAX_AUDIO_BYTES:
@@ -177,10 +179,11 @@ async def speak(room_id: str, request: Request, audio: UploadFile, language: str
         if not ok:
             translation_failed[target] = True
 
-    await room.broadcast(
+    published = await room.publish_utterance(
         {
             "type": "utterance",
             "speaker_language": language,
+            "speaker_number": speaker_number,
             "original_text": original_text,
             "translations": translations,
             "translation_failed": translation_failed,
@@ -189,6 +192,8 @@ async def speak(room_id: str, request: Request, audio: UploadFile, language: str
     )
     return {
         "skipped": False,
+        "sequence": published["sequence"],
+        "speaker_number": speaker_number,
         "original_text": original_text,
         "translations": translations,
         "translation_failed": translation_failed,

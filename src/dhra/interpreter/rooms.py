@@ -6,6 +6,7 @@ records across sessions).
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import secrets
 import time
@@ -44,6 +45,8 @@ class Participant:
 class Room:
     room_id: str
     participants: dict[int, Participant] = field(default_factory=dict)
+    next_utterance_number: int = 1
+    publish_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     created_at: float = field(default_factory=time.monotonic)
 
     def other_languages(self, exclude_ws: WebSocket) -> set[str]:
@@ -61,6 +64,14 @@ class Room:
                 dead.append(ws_id)
         for ws_id in dead:
             self.participants.pop(ws_id, None)
+
+    async def publish_utterance(self, message: dict) -> dict:
+        async with self.publish_lock:
+            numbered = {**message, "sequence": self.next_utterance_number}
+            self.next_utterance_number += 1
+            await self.broadcast(numbered)
+            return numbered
+
 
 
 class RoomRegistry:

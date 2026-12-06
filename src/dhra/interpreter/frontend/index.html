@@ -31,7 +31,7 @@
   /* A roomier, less bare-bones frame than the original 640px column - more
      breathing room on desktop without hurting the phone layout, since the
      mic bar / cards still stack full-width below ~700px anyway. */
-  .wrap { max-width: 960px; margin: 0 auto; padding: 36px 20px 160px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 36px 20px 210px; }
   .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
   .brand-icon {
     flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent);
@@ -69,6 +69,8 @@
      instead of a different background, so the language color stays the
      primary, consistent cue for both sides of the conversation. */
   .bubble { border: 1px solid var(--border); border-inline-start: 4px solid var(--border); border-radius: 14px; padding: 12px 16px; background: #f4f3ee; }
+  .bubble.speaker-2 { border-inline-end: 3px solid var(--accent); }
+  .bubble-speaker { font-size: 13px; font-weight: 700; color: var(--accent-dark); margin-bottom: 4px; }
   .bubble.own { box-shadow: inset 0 0 0 1px var(--accent); }
   .bubble.bubble-by-en { background: #eff6ff; border-inline-start-color: #2563eb; }
   .bubble.bubble-by-de { background: #fefce8; border-inline-start-color: #a16207; }
@@ -86,6 +88,10 @@
   .play-btn { background: none; border: 1px solid var(--border); border-radius: 20px; width: 28px; height: 28px; font-size: 13px; padding: 0; display: flex; align-items: center; justify-content: center; }
 
   .mic-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.05); }
+  .speaker-controls { max-width: 960px; margin: 0 auto 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .speaker-btn { padding: 8px 12px; font-size: 14px; background: var(--accent-soft); color: var(--accent-dark); }
+  .speaker-btn.active { background: var(--accent); color: #fff; }
+  .speaker-language-select { width: auto; min-width: 150px; margin: 0 0 0 auto; padding: 8px; font-size: 14px; }
   .mic-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
   .mic-language { font-size: 13px; color: var(--muted); }
   .mic-btn { flex: 1; padding: 18px; background: var(--accent); color: #fff; border-radius: 12px; font-size: 17px; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -150,6 +156,11 @@
 </div>
 
 <div class="mic-bar hidden" id="micBar">
+  <div class="speaker-controls">
+    <button class="speaker-btn active" id="speaker1Btn" type="button" aria-pressed="true">Speaker 1</button>
+    <button class="speaker-btn" id="speaker2Btn" type="button" aria-pressed="false">Speaker 2</button>
+    <select class="speaker-language-select" id="speakerLanguageSelect" aria-label="Spoken language"></select>
+  </div>
   <div class="mic-inner">
     <button class="mic-btn" id="micBtn">Tap to speak</button>
     <span class="mic-language" id="micLanguageLabel"></span>
@@ -188,6 +199,7 @@ const UI_STRINGS = {
     emptyHint: "Nothing said yet. Tap the button below to speak.",
     micBtnIdle: "Tap to start listening", micBtnRecording: "Listening… tap to stop",
     presence: (n) => `${n} ${n === 1 ? "person" : "people"} in the room`,
+    speaker: (n) => `Speaker ${n}`, spokenLanguage: "Spoken language",
     errRoomCreateFailed: (e) => `Could not create room: ${e}`,
     demoReadOnly: "This public demo is read-only. Live interpreting rooms are available in a private DHRA installation.",
     demoModelUnavailable: "Live interpreting is waiting for the GPUStack connection to be configured on this demo.",
@@ -212,6 +224,7 @@ const UI_STRINGS = {
     emptyHint: "Noch nichts gesagt. Tippen Sie auf die Taste unten, um zu sprechen.",
     micBtnIdle: "Zum Zuhören tippen", micBtnRecording: "Hört zu… zum Stoppen tippen",
     presence: (n) => `${n} ${n === 1 ? "Person" : "Personen"} im Raum`,
+    speaker: (n) => `Sprecher ${n}`, spokenLanguage: "Gesprochene Sprache",
     errRoomCreateFailed: (e) => `Raum konnte nicht erstellt werden: ${e}`,
     demoReadOnly: "Diese öffentliche Demo ist schreibgeschützt. Live-Dolmetschräume sind in einer privaten DHRA-Installation verfügbar.",
     demoModelUnavailable: "Live-Dolmetschen wartet darauf, dass GPUStack für diese Demo eingerichtet wird.",
@@ -236,6 +249,7 @@ const UI_STRINGS = {
     emptyHint: "Rien n'a encore été dit. Appuyez sur le bouton ci-dessous pour parler.",
     micBtnIdle: "Appuyer pour écouter", micBtnRecording: "À l'écoute… appuyez pour arrêter",
     presence: (n) => `${n} ${n === 1 ? "personne" : "personnes"} dans la salle`,
+    speaker: (n) => `Intervenant ${n}`, spokenLanguage: "Langue parlée",
     errRoomCreateFailed: (e) => `Impossible de créer la salle : ${e}`,
     demoReadOnly: "Cette démonstration publique est en lecture seule. Les salles d'interprétation en direct sont disponibles dans une installation DHRA privée.",
     demoModelUnavailable: "L'interprétation en direct attend la configuration de GPUStack pour cette démonstration.",
@@ -260,6 +274,7 @@ const UI_STRINGS = {
     emptyHint: "Aún no se ha dicho nada. Toque el botón de abajo para hablar.",
     micBtnIdle: "Toque para escuchar", micBtnRecording: "Escuchando… toque para detener",
     presence: (n) => `${n} ${n === 1 ? "persona" : "personas"} en la sala`,
+    speaker: (n) => `Hablante ${n}`, spokenLanguage: "Idioma hablado",
     errRoomCreateFailed: (e) => `No se pudo crear la sala: ${e}`,
     demoReadOnly: "Esta demostración pública es de solo lectura. Las salas de interpretación en directo están disponibles en una instalación privada de DHRA.",
     demoModelUnavailable: "La interpretación en directo espera a que se configure GPUStack para esta demostración.",
@@ -284,6 +299,7 @@ const UI_STRINGS = {
     emptyHint: "لم يُقل شيء بعد. اضغط على الزر أدناه للتحدث.",
     micBtnIdle: "اضغط للاستماع", micBtnRecording: "جارٍ الاستماع… اضغط للإيقاف",
     presence: (n) => `${n} ${n === 1 ? "شخص" : "أشخاص"} في الغرفة`,
+    speaker: (n) => `المتحدث ${n}`, spokenLanguage: "لغة المتحدث",
     errRoomCreateFailed: (e) => `تعذّر إنشاء الغرفة: ${e}`,
     demoReadOnly: "هذه النسخة التجريبية العامة للقراءة فقط. غرف الترجمة الفورية متاحة في تثبيت خاص من DHRA.",
     demoModelUnavailable: "الترجمة الفورية بانتظار إعداد اتصال GPUStack لهذه النسخة التجريبية.",
@@ -308,6 +324,7 @@ const UI_STRINGS = {
     emptyHint: "Пока ничего не сказано. Нажмите на кнопку ниже, чтобы говорить.",
     micBtnIdle: "Нажмите, чтобы слушать", micBtnRecording: "Слушаю… нажмите, чтобы остановить",
     presence: (n) => `${n} ${n === 1 ? "человек" : "человек(а)"} в комнате`,
+    speaker: (n) => `Говорящий ${n}`, spokenLanguage: "Язык речи",
     errRoomCreateFailed: (e) => `Не удалось создать комнату: ${e}`,
     demoReadOnly: "Эта публичная демоверсия доступна только для просмотра. Комнаты синхронного перевода доступны в частной установке DHRA.",
     demoModelUnavailable: "Синхронный перевод ожидает настройки подключения GPUStack для этой демоверсии.",
@@ -332,6 +349,7 @@ const UI_STRINGS = {
     emptyHint: "还没有人说话。点击下面的按钮开始说话。",
     micBtnIdle: "点击开始聆听", micBtnRecording: "聆听中…点击停止",
     presence: (n) => `房间内 ${n} 人`,
+    speaker: (n) => `发言者 ${n}`, spokenLanguage: "口语语言",
     errRoomCreateFailed: (e) => `无法创建房间：${e}`,
     demoReadOnly: "此公开演示为只读模式。实时口译房间可在私人 DHRA 安装中使用。",
     demoModelUnavailable: "实时口译正在等待此演示的 GPUStack 连接配置。",
@@ -356,6 +374,7 @@ const UI_STRINGS = {
     emptyHint: "Henüz bir şey konuşulmadı. Konuşmak için aşağıdaki düğmeye dokunun.",
     micBtnIdle: "Dinlemeyi başlatmak için dokun", micBtnRecording: "Dinleniyor… durdurmak için dokun",
     presence: (n) => `${n} kişi odada`,
+    speaker: (n) => `Konuşmacı ${n}`, spokenLanguage: "Konuşma dili",
     errRoomCreateFailed: (e) => `Oda oluşturulamadı: ${e}`,
     demoReadOnly: "Bu herkese açık demo salt okunurdur. Canlı tercüme odaları özel bir DHRA kurulumunda kullanılabilir.",
     demoModelUnavailable: "Canlı tercüme için bu demoda GPUStack bağlantısının yapılandırılması bekleniyor.",
@@ -401,14 +420,17 @@ function applyUiLanguage(lang) {
   micBtn.textContent = listening ? s.micBtnRecording : s.micBtnIdle;
   if (roomId) presenceLabel.dataset.count !== undefined && (presenceLabel.textContent = s.presence(Number(presenceLabel.dataset.count)));
   if (listening && !pendingSegments) statusLine.textContent = s.statusListeningChunks;
+  updateSpeakerControls();
   if (!roomsAvailable) showError(joinError, roomUnavailableReason === 'gpu_stack_not_configured' ? s.demoModelUnavailable : s.demoReadOnly);
 }
 
 const langSelect = document.getElementById('langSelect');
+const speakerLanguageSelect = document.getElementById('speakerLanguageSelect');
 for (const [code, name] of Object.entries(LANGUAGES)) {
   const opt = document.createElement('option');
   opt.value = code; opt.textContent = name;
   langSelect.appendChild(opt);
+  speakerLanguageSelect.appendChild(opt.cloneNode(true));
 }
 // Default is always English; the visitor picks another language explicitly.
 langSelect.value = 'en';
@@ -436,6 +458,8 @@ const statusLine = document.getElementById('statusLine');
 const micError = document.getElementById('micError');
 const micBtn = document.getElementById('micBtn');
 const micLanguageLabel = document.getElementById('micLanguageLabel');
+const speaker1Btn = document.getElementById('speaker1Btn');
+const speaker2Btn = document.getElementById('speaker2Btn');
 const leaveBtn = document.getElementById('leaveBtn');
 
 let ws = null;
@@ -449,6 +473,34 @@ let roomsAvailable = true;
 let roomUnavailableReason = '';
 let pendingSegments = 0;
 let sendQueue = Promise.resolve();
+let activeSpeakerNumber = 1;
+const speakerLanguages = {1: 'en', 2: 'en'};
+
+function updateSpeakerControls() {
+  for (const [number, button] of [[1, speaker1Btn], [2, speaker2Btn]]) {
+    button.textContent = t().speaker(number);
+    button.classList.toggle('active', activeSpeakerNumber === number);
+    button.setAttribute('aria-pressed', String(activeSpeakerNumber === number));
+  }
+  speakerLanguageSelect.value = speakerLanguages[activeSpeakerNumber];
+  speakerLanguageSelect.setAttribute('aria-label', t().spokenLanguage);
+  micLanguageLabel.textContent = `${t().spokenLanguage}: ${LANGUAGES[speakerLanguages[activeSpeakerNumber]]}`;
+}
+
+function selectSpeaker(number) {
+  if (number === activeSpeakerNumber) return;
+  if (listening) endCurrentSegmentAndRestart();
+  activeSpeakerNumber = number;
+  updateSpeakerControls();
+}
+
+speaker1Btn.addEventListener('click', () => selectSpeaker(1));
+speaker2Btn.addEventListener('click', () => selectSpeaker(2));
+speakerLanguageSelect.addEventListener('change', () => {
+  if (listening) endCurrentSegmentAndRestart();
+  speakerLanguages[activeSpeakerNumber] = speakerLanguageSelect.value;
+  updateSpeakerControls();
+});
 
 applyUiLanguage(langSelect.value);
 
@@ -484,7 +536,10 @@ joinBtn.addEventListener('click', async () => {
 async function enterRoom(code) {
   roomId = code;
   myLanguage = langSelect.value;
-  micLanguageLabel.textContent = `${t().langSelectLabel}: ${LANGUAGES[myLanguage]}`;
+  activeSpeakerNumber = 1;
+  speakerLanguages[1] = myLanguage;
+  speakerLanguages[2] = myLanguage;
+  updateSpeakerControls();
   intentionalClose = false;
   reconnectAttempts = 0;
   connectWebSocket();
@@ -573,14 +628,22 @@ document.getElementById('copyLinkBtn').addEventListener('click', async () => {
 
 function addUtterance(msg) {
   const scroller = document.scrollingElement || document.documentElement;
-  const followLatest = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 160;
+  const followLatest = !feed.querySelector('.bubble')
+    || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 160;
   emptyHint.classList.add('hidden');
   const isOwn = msg.speaker_language === myLanguage;
   const failed = !isOwn && msg.translation_failed && msg.translation_failed[myLanguage];
   const displayText = isOwn ? msg.original_text : (msg.translations[myLanguage] ?? msg.original_text);
 
   const bubble = document.createElement('div');
-  bubble.className = 'bubble bubble-by-' + msg.speaker_language + (isOwn ? ' own' : '');
+  const speakerNumber = msg.speaker_number === 2 ? 2 : 1;
+  bubble.className = 'bubble bubble-by-' + msg.speaker_language
+    + ` speaker-${speakerNumber}` + (isOwn ? ' own' : '');
+
+  const speakerHeader = document.createElement('div');
+  speakerHeader.className = 'bubble-speaker';
+  speakerHeader.textContent = `${Number.isSafeInteger(msg.sequence) && msg.sequence > 0 ? `#${msg.sequence} · ` : ''}${t().speaker(speakerNumber)}`;
+  bubble.appendChild(speakerHeader);
 
   const textEl = document.createElement('div');
   textEl.className = 'bubble-text';
@@ -712,7 +775,8 @@ let flushOnStop = false;
 function beginSegment() {
   const chunks = [];
   const segmentRoomId = roomId;
-  const segmentLanguage = myLanguage;
+  const segmentLanguage = speakerLanguages[activeSpeakerNumber];
+  const segmentSpeakerNumber = activeSpeakerNumber;
   speechDetectedInSegment = voiceActive && silenceStartTs === null;
   segmentStartTs = performance.now();
   const supported = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m));
@@ -741,7 +805,7 @@ function beginSegment() {
     const blob = shouldSend ? new Blob(chunks, { type: mimeType }) : null;
     if (listening) beginSegment();
     else releaseMicrophone();
-    if (blob) enqueueUtterance(blob, mimeType, segmentRoomId, segmentLanguage);
+    if (blob) enqueueUtterance(blob, mimeType, segmentRoomId, segmentLanguage, segmentSpeakerNumber);
   };
   segmentRecorder.start(VAD_MAX_SEGMENT_MS);
 }
@@ -761,7 +825,7 @@ function computeRms() {
 }
 
 function vadTick() {
-  if (!listening) return;
+  if (!listening || !segmentRecorder || segmentRecorder.state !== 'recording') return;
   const rms = computeRms();
   const now = performance.now();
   const voiceThreshold = Math.max(VAD_ABS_MIN_RMS, noiseFloor * VAD_VOICE_MULTIPLIER);
@@ -858,13 +922,13 @@ function stopListening(flush = true) {
   statusLine.textContent = pendingSegments ? t().statusTranscribing : '';
 }
 
-function enqueueUtterance(blob, mimeType, targetRoomId, language) {
+function enqueueUtterance(blob, mimeType, targetRoomId, language, speakerNumber) {
   pendingSegments += 1;
   statusLine.textContent = t().statusTranscribing;
   sendQueue = sendQueue.then(async () => {
     let skipped = false;
     try {
-      skipped = await sendUtterance(blob, mimeType, targetRoomId, language);
+      skipped = await sendUtterance(blob, mimeType, targetRoomId, language, speakerNumber);
     } catch (e) {
       showError(micError, t().errSendFailed(e.message));
     } finally {
@@ -875,12 +939,13 @@ function enqueueUtterance(blob, mimeType, targetRoomId, language) {
   });
 }
 
-async function sendUtterance(blob, mimeType, targetRoomId, language) {
+async function sendUtterance(blob, mimeType, targetRoomId, language, speakerNumber) {
     const container = Object.keys(EXT_FOR_MIME).find((k) => mimeType.startsWith(k));
     const ext = EXT_FOR_MIME[container] || 'webm';
     const form = new FormData();
     form.append('audio', blob, `utterance.${ext}`);
     form.append('language', language);
+    form.append('speaker_number', String(speakerNumber));
     const resp = await fetch(`${BASE}/rooms/${targetRoomId}/speak`, { method: 'POST', body: form });
     if (!resp.ok) throw new Error(await resp.text());
     const data = await resp.json();

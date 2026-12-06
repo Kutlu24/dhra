@@ -87,6 +87,7 @@
 
   .mic-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.05); }
   .mic-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .mic-language { font-size: 13px; color: var(--muted); }
   .mic-btn { flex: 1; padding: 18px; background: var(--accent); color: #fff; border-radius: 12px; font-size: 17px; user-select: none; -webkit-user-select: none; touch-action: none; }
   .mic-btn.listening { background: var(--accent-dark); }
   .mic-btn.recording { background: var(--danger); }
@@ -151,6 +152,7 @@
 <div class="mic-bar hidden" id="micBar">
   <div class="mic-inner">
     <button class="mic-btn" id="micBtn">Tap to speak</button>
+    <span class="mic-language" id="micLanguageLabel"></span>
   </div>
   <div class="status-line" id="statusLine"></div>
   <div class="error-line hidden" id="micError"></div>
@@ -433,6 +435,7 @@ const presenceLabel = document.getElementById('presenceLabel');
 const statusLine = document.getElementById('statusLine');
 const micError = document.getElementById('micError');
 const micBtn = document.getElementById('micBtn');
+const micLanguageLabel = document.getElementById('micLanguageLabel');
 const leaveBtn = document.getElementById('leaveBtn');
 
 let ws = null;
@@ -481,6 +484,7 @@ joinBtn.addEventListener('click', async () => {
 async function enterRoom(code) {
   roomId = code;
   myLanguage = langSelect.value;
+  micLanguageLabel.textContent = `${t().langSelectLabel}: ${LANGUAGES[myLanguage]}`;
   intentionalClose = false;
   reconnectAttempts = 0;
   connectWebSocket();
@@ -862,7 +866,7 @@ function enqueueUtterance(blob, mimeType, targetRoomId, language) {
     } finally {
       pendingSegments -= 1;
       statusLine.textContent = pendingSegments ? t().statusTranscribing
-        : skipped ? t().statusNoSpeech : listening ? t().statusListeningChunks : '';
+        : listening ? t().statusListeningChunks : skipped ? t().statusNoSpeech : '';
     }
   });
 }

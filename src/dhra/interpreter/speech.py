@@ -13,6 +13,7 @@ Both replaced an earlier OpenAI-based version - see README for why.
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 import tempfile
 import threading
@@ -20,6 +21,8 @@ from pathlib import Path
 
 import edge_tts
 from faster_whisper import WhisperModel
+from faster_whisper.audio import decode_audio
+from faster_whisper.vad import VadOptions, get_speech_timestamps
 
 from . import gpustack
 from .config import settings
@@ -71,6 +74,16 @@ def _transcribe_groq(audio_bytes: bytes, filename: str, language_hint: str) -> s
 
 
 def _transcribe_gpustack(audio_bytes: bytes, filename: str, language_hint: str) -> str:
+    # Whisper can invent short subtitle-like phrases from silence or music.
+    # Check for actual speech before spending a gateway request on each
+    # automatically cut recording segment.
+    samples = decode_audio(io.BytesIO(audio_bytes))
+    if not get_speech_timestamps(
+        samples,
+        VadOptions(threshold=0.35, min_speech_duration_ms=120,
+                   min_silence_duration_ms=150, speech_pad_ms=100),
+    ):
+        return ""
     kwargs = {"language": language_hint} if language_hint else {}
     result = gpustack.call(
         lambda client: client.audio.transcriptions.create(

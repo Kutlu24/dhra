@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+import wave
+
 import pytest
 from httpx import Request
 from openai import APIConnectionError
@@ -107,3 +110,18 @@ def test_unreachable_gateway_is_skipped_for_a_while(monkeypatch):
     assert not gpustack.available()
     monkeypatch.setattr(gpustack, "_unreachable_until", 0.0)  # the cooldown has passed
     assert gpustack.available()
+
+
+def test_silent_segment_does_not_create_a_fake_gpu_transcript(monkeypatch):
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\x00\x00" * 16000)
+
+    def gateway_should_not_be_called(*args, **kwargs):
+        raise AssertionError("silent audio was sent to GPUStack")
+
+    monkeypatch.setattr(gpustack, "call", gateway_should_not_be_called)
+    assert speech._transcribe_gpustack(buffer.getvalue(), "silent.wav", "en") == ""

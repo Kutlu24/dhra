@@ -32,6 +32,8 @@ def test_uninterrupted_speech_is_sent_in_several_chunks(page):
 
     page.route("https://interpreter.test/**", respond)
     page.add_init_script("""
+        // Simulate a hidden tab whose JavaScript timer stops running.
+        window.setInterval = () => 0;
         Object.defineProperty(navigator, 'mediaDevices', {value: {
           getUserMedia: async () => ({getTracks: () => [{stop() {}}]})
         }});
@@ -43,8 +45,16 @@ def test_uninterrupted_speech_is_sent_in_several_chunks(page):
         window.MediaRecorder = class {
           static isTypeSupported() { return true; }
           constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
-          start() { this.state = 'recording'; }
+          start(timeslice) {
+            this.state = 'recording';
+            this.timer = setTimeout(() => {
+              if (this.state === 'recording') {
+                this.ondataavailable?.({data: new Blob(['speech'], {type: this.mimeType})});
+              }
+            }, timeslice);
+          }
           stop() {
+            clearTimeout(this.timer);
             this.state = 'inactive';
             this.ondataavailable?.({data: new Blob(['speech'], {type: this.mimeType})});
             setTimeout(() => this.onstop?.(), 0);
@@ -122,5 +132,5 @@ def test_quiet_microphone_sends_a_segment_after_a_pause(page):
     page.locator("#createBtn").click()
     page.locator("#micBar:not(.hidden)").wait_for()
     page.locator("#micBtn").click()
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
     assert len(sent) == 1

@@ -692,7 +692,7 @@ let micStream = null;
 let audioCtx = null;
 let analyser = null;
 let vadBuf = null;
-let vadRafId = null;
+let vadTimerId = null;
 let segmentRecorder = null;
 let segmentStartTs = 0;
 let silenceStartTs = null;
@@ -716,7 +716,18 @@ function beginSegment() {
   // .mimeType reveals after construction.
   recordingMimeType = segmentRecorder.mimeType || supported || 'audio/webm';
   const mimeType = recordingMimeType;
-  segmentRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+  segmentRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data);
+    // MediaRecorder's own timeslice still fires while this tab is hidden.
+    // A rendering frame may not, so use it to finish a long segment too.
+    if (listening && segmentRecorder.state === 'recording'
+        && performance.now() - segmentStartTs >= VAD_MAX_SEGMENT_MS - 200) {
+      // Let transcription decide if this clip contains speech: a hidden tab
+      // may have had too few analyser samples for the browser-side VAD.
+      speechDetectedInSegment = true;
+      segmentRecorder.stop();
+    }
+  };
   segmentRecorder.onstop = () => {
     const shouldSend = chunks.length && speechDetectedInSegment && (listening || flushOnStop);
     const blob = shouldSend ? new Blob(chunks, { type: mimeType }) : null;
@@ -724,11 +735,12 @@ function beginSegment() {
     else releaseMicrophone();
     if (blob) enqueueUtterance(blob, mimeType, segmentRoomId, segmentLanguage);
   };
-  segmentRecorder.start();
+  segmentRecorder.start(VAD_MAX_SEGMENT_MS);
 }
 
-function endCurrentSegmentAndRestart() {
+function endCurrentSegmentAndRestart(forceSend = false) {
   if (segmentRecorder && segmentRecorder.state !== 'inactive') {
+    if (forceSend) speechDetectedInSegment = true;
     segmentRecorder.stop(); // onstop above sends it (if it had speech) and starts the next one
   }
 }
@@ -772,35 +784,48 @@ function vadTick() {
 
   // Rotate quiet recordings too, so a long idle period cannot create a
   // minutes-long blob when the person starts speaking again.
-  if (now - segmentStartTs >= VAD_MAX_SEGMENT_MS) endCurrentSegmentAndRestart();
-  vadRafId = requestAnimationFrame(vadTick);
+  if (now - segmentStartTs >= VAD_MAX_SEGMENT_MS) endCurrentSegmentAndRestart(true);
 }
 
 async function startListening() {
   clearError(micError);
+  if (!navigator.mediaDevices?.getUserMedia) {
+    const detail = window.isSecureContext ? 'Microphone capture is unavailable in this browser.'
+      : 'Microphone capture requires HTTPS or localhost.';
+    showError(micError, t().errMicAccess(detail));
+    return;
+  }
   try {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (e) {
     showError(micError, t().errMicAccess(e.message));
     return;
   }
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const source = audioCtx.createMediaStreamSource(micStream);
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 1024;
-  vadBuf = new Float32Array(analyser.fftSize);
-  source.connect(analyser);
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    if (audioCtx.state === 'suspended') throw new Error('Audio capture could not start.');
+    const source = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    vadBuf = new Float32Array(analyser.fftSize);
+    source.connect(analyser);
 
-  listening = true;
-  flushOnStop = false;
-  voiceActive = false;
-  silenceStartTs = null;
-  noiseFloor = 0.003;
-  micBtn.classList.add('listening');
-  micBtn.textContent = t().micBtnRecording;
-  statusLine.textContent = t().statusListeningChunks;
-  beginSegment();
-  vadRafId = requestAnimationFrame(vadTick);
+    listening = true;
+    flushOnStop = false;
+    voiceActive = false;
+    silenceStartTs = null;
+    noiseFloor = 0.003;
+    micBtn.classList.add('listening');
+    micBtn.textContent = t().micBtnRecording;
+    statusLine.textContent = t().statusListeningChunks;
+    beginSegment();
+    vadTimerId = setInterval(vadTick, 40);
+  } catch (e) {
+    listening = false;
+    releaseMicrophone();
+    showError(micError, t().errMicAccess(e.message));
+  }
 }
 
 function releaseMicrophone() {
@@ -812,8 +837,8 @@ function releaseMicrophone() {
 function stopListening(flush = true) {
   listening = false;
   flushOnStop = flush;
-  if (vadRafId) cancelAnimationFrame(vadRafId);
-  vadRafId = null;
+  if (vadTimerId) clearInterval(vadTimerId);
+  vadTimerId = null;
   if (segmentRecorder && segmentRecorder.state !== 'inactive') {
     // If the mic level stayed below the automatic threshold, let a deliberate
     // Stop still submit the last clip. STT can then decide whether it is speech.

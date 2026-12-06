@@ -33,9 +33,7 @@
   'interpreter': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
 } %}
 {% macro nav_section(title, items, active) %}
-{% set state = namespace(is_active=false) %}
-{% for item in items %}{% if item[3] == active %}{% set state.is_active = true %}{% endif %}{% endfor %}
-<details class="nav-section"{% if state.is_active %} open{% endif %}>
+<details class="nav-section">
   <summary class="nav-section-title">{{ title }}</summary>
   <div class="nav-section-links">
   {% for href, icon, label, key in items %}

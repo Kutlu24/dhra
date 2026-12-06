@@ -123,14 +123,16 @@ def test_page_has_no_serious_axe_violations(live_server, page, path):
     )
 
 
-def test_sidebar_groups_expand_and_keep_current_page_visible(live_server, page):
+def test_sidebar_groups_start_closed_and_expand_on_click(live_server, page):
     page.goto(f"{live_server}/evidence")
     groups = page.locator("aside nav details.nav-section")
     assert groups.count() == 6  # research, sources, audit, teaching, method (public pages), ecosystem
-    assert groups.nth(0).get_attribute("open") is not None
-    assert groups.nth(1).get_attribute("open") is None
-    assert groups.nth(0).locator('a[aria-current="page"]').is_visible()
+    assert all(group.get_attribute("open") is None for group in groups.all())
+    assert not groups.nth(0).locator('a[aria-current="page"]').is_visible()
     assert not groups.nth(1).locator('a[href="/sources"]').is_visible()
+
+    groups.nth(0).locator("summary").click()
+    assert groups.nth(0).locator('a[aria-current="page"]').is_visible()
 
     groups.nth(1).locator("summary").click()
     assert groups.nth(1).locator('a[href="/sources"]').is_visible()

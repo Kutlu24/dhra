@@ -12,7 +12,8 @@ from .. import speech, translate
 from ..config import settings
 from ..config import LANGUAGES
 from ..rooms import MAX_PARTICIPANTS, Participant, RoomLimitError, registry, valid_room_id
-from dhra.web.security import AttemptLimiter, _env_hops, client_ip
+from dhra.web.read_only import read_only
+from dhra.web.security import AttemptLimiter, SecurityConfig, _env_hops, client_ip
 
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
 
@@ -48,7 +49,8 @@ def languages() -> dict:
 
 @app.get("/features")
 def features() -> dict:
-    return {"tts": settings.tts_enabled}
+    demo = read_only(SecurityConfig.from_env().require_auth)
+    return {"tts": settings.tts_enabled and not demo, "rooms": not demo}
 
 
 @app.post("/rooms")

@@ -33,6 +33,7 @@ def test_visitors_see_the_examples_and_change_nothing(tmp_path, monkeypatch):
     for path in ["/", "/claims", "/sources", "/evidence?q=bridge", "/trace", "/chat", "/discovery", "/review"]:
         assert client.get(path).status_code == 200, path
     assert "invented example" in client.get("/claims").text and "read-only demo" in client.get("/").text
+    assert client.get("/interpreter/features").json() == {"tts": False, "rooms": False}
     for path in ["/ingest", "/chat", "/signup", "/login", "/discovery/search", "/interpreter/rooms", "/interpreter/tts"]:
         assert client.post(path, data={}).status_code == 403, path
     assert client.get("/compliance").status_code == 403

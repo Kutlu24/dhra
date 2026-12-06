@@ -127,7 +127,7 @@
     <button class="btn-primary" id="joinBtn">Join room</button>
     <div class="or-sep" id="orSep">or</div>
     <button class="btn-secondary" id="createBtn">Create new room</button>
-    <div class="error-line hidden" id="joinError"></div>
+    <div class="error-line hidden" id="joinError" role="status"></div>
   </div>
 
   <div id="roomView" class="hidden">
@@ -187,6 +187,7 @@ const UI_STRINGS = {
     micBtnIdle: "Tap to start listening", micBtnRecording: "Listening… tap to stop",
     presence: (n) => `${n} ${n === 1 ? "person" : "people"} in the room`,
     errRoomCreateFailed: (e) => `Could not create room: ${e}`,
+    demoReadOnly: "This public demo is read-only. Live interpreting rooms are available in a private DHRA installation.",
     errNeedRoomCode: "Enter a room code, or create a new room.",
     errConnectionFailed: "Could not connect.",
     statusDisconnected: "Connection lost. Refresh the page to rejoin.",
@@ -208,6 +209,7 @@ const UI_STRINGS = {
     micBtnIdle: "Zum Zuhören tippen", micBtnRecording: "Hört zu… zum Stoppen tippen",
     presence: (n) => `${n} ${n === 1 ? "Person" : "Personen"} im Raum`,
     errRoomCreateFailed: (e) => `Raum konnte nicht erstellt werden: ${e}`,
+    demoReadOnly: "Diese öffentliche Demo ist schreibgeschützt. Live-Dolmetschräume sind in einer privaten DHRA-Installation verfügbar.",
     errNeedRoomCode: "Geben Sie einen Raumcode ein oder erstellen Sie einen neuen Raum.",
     errConnectionFailed: "Verbindung konnte nicht hergestellt werden.",
     statusDisconnected: "Verbindung getrennt. Seite neu laden, um erneut beizutreten.",
@@ -229,6 +231,7 @@ const UI_STRINGS = {
     micBtnIdle: "Appuyer pour écouter", micBtnRecording: "À l'écoute… appuyez pour arrêter",
     presence: (n) => `${n} ${n === 1 ? "personne" : "personnes"} dans la salle`,
     errRoomCreateFailed: (e) => `Impossible de créer la salle : ${e}`,
+    demoReadOnly: "Cette démonstration publique est en lecture seule. Les salles d'interprétation en direct sont disponibles dans une installation DHRA privée.",
     errNeedRoomCode: "Entrez un code de salle, ou créez une nouvelle salle.",
     errConnectionFailed: "Connexion impossible.",
     statusDisconnected: "Connexion perdue. Actualisez la page pour rejoindre à nouveau.",
@@ -250,6 +253,7 @@ const UI_STRINGS = {
     micBtnIdle: "Toque para escuchar", micBtnRecording: "Escuchando… toque para detener",
     presence: (n) => `${n} ${n === 1 ? "persona" : "personas"} en la sala`,
     errRoomCreateFailed: (e) => `No se pudo crear la sala: ${e}`,
+    demoReadOnly: "Esta demostración pública es de solo lectura. Las salas de interpretación en directo están disponibles en una instalación privada de DHRA.",
     errNeedRoomCode: "Introduzca un código de sala, o cree una nueva sala.",
     errConnectionFailed: "No se pudo conectar.",
     statusDisconnected: "Conexión perdida. Actualice la página para volver a unirse.",
@@ -271,6 +275,7 @@ const UI_STRINGS = {
     micBtnIdle: "اضغط للاستماع", micBtnRecording: "جارٍ الاستماع… اضغط للإيقاف",
     presence: (n) => `${n} ${n === 1 ? "شخص" : "أشخاص"} في الغرفة`,
     errRoomCreateFailed: (e) => `تعذّر إنشاء الغرفة: ${e}`,
+    demoReadOnly: "هذه النسخة التجريبية العامة للقراءة فقط. غرف الترجمة الفورية متاحة في تثبيت خاص من DHRA.",
     errNeedRoomCode: "أدخل رمز غرفة، أو أنشئ غرفة جديدة.",
     errConnectionFailed: "تعذّر الاتصال.",
     statusDisconnected: "انقطع الاتصال. أعد تحميل الصفحة للانضمام مجددًا.",
@@ -292,6 +297,7 @@ const UI_STRINGS = {
     micBtnIdle: "Нажмите, чтобы слушать", micBtnRecording: "Слушаю… нажмите, чтобы остановить",
     presence: (n) => `${n} ${n === 1 ? "человек" : "человек(а)"} в комнате`,
     errRoomCreateFailed: (e) => `Не удалось создать комнату: ${e}`,
+    demoReadOnly: "Эта публичная демоверсия доступна только для просмотра. Комнаты синхронного перевода доступны в частной установке DHRA.",
     errNeedRoomCode: "Введите код комнаты или создайте новую комнату.",
     errConnectionFailed: "Не удалось подключиться.",
     statusDisconnected: "Соединение потеряно. Обновите страницу, чтобы войти снова.",
@@ -313,6 +319,7 @@ const UI_STRINGS = {
     micBtnIdle: "点击开始聆听", micBtnRecording: "聆听中…点击停止",
     presence: (n) => `房间内 ${n} 人`,
     errRoomCreateFailed: (e) => `无法创建房间：${e}`,
+    demoReadOnly: "此公开演示为只读模式。实时口译房间可在私人 DHRA 安装中使用。",
     errNeedRoomCode: "请输入房间代码，或创建一个新房间。",
     errConnectionFailed: "无法连接。",
     statusDisconnected: "连接已断开。请刷新页面重新加入。",
@@ -334,6 +341,7 @@ const UI_STRINGS = {
     micBtnIdle: "Dinlemeyi başlatmak için dokun", micBtnRecording: "Dinleniyor… durdurmak için dokun",
     presence: (n) => `${n} kişi odada`,
     errRoomCreateFailed: (e) => `Oda oluşturulamadı: ${e}`,
+    demoReadOnly: "Bu herkese açık demo salt okunurdur. Canlı tercüme odaları özel bir DHRA kurulumunda kullanılabilir.",
     errNeedRoomCode: "Bir oda kodu girin ya da yeni oda oluşturun.",
     errConnectionFailed: "Bağlantı kurulamadı.",
     statusDisconnected: "Bağlantı kesildi. Sayfayı yenileyip tekrar katılabilirsiniz.",
@@ -374,6 +382,7 @@ function applyUiLanguage(lang) {
   emptyHint.textContent = s.emptyHint;
   micBtn.textContent = listening ? s.micBtnRecording : s.micBtnIdle;
   if (roomId) presenceLabel.dataset.count !== undefined && (presenceLabel.textContent = s.presence(Number(presenceLabel.dataset.count)));
+  if (!roomsAvailable) showError(joinError, s.demoReadOnly);
 }
 
 const langSelect = document.getElementById('langSelect');
@@ -394,6 +403,8 @@ langSelect.value = 'en';
 langSelect.addEventListener('change', () => applyUiLanguage(langSelect.value));
 
 const joinCard = document.getElementById('joinCard');
+const joinBtn = document.getElementById('joinBtn');
+const createBtn = document.getElementById('createBtn');
 const roomView = document.getElementById('roomView');
 const micBar = document.getElementById('micBar');
 const roomInput = document.getElementById('roomInput');
@@ -414,6 +425,7 @@ let listening = false;
 let reconnectAttempts = 0;
 let reconnectTimer = null;
 let intentionalClose = false;
+let roomsAvailable = true;
 
 applyUiLanguage(langSelect.value);
 
@@ -426,10 +438,11 @@ function clearError(el) { el.classList.add('hidden'); }
 const params = new URLSearchParams(location.search);
 if (params.get('room')) roomInput.value = params.get('room');
 
-document.getElementById('createBtn').addEventListener('click', async () => {
+createBtn.addEventListener('click', async () => {
   clearError(joinError);
   try {
     const resp = await fetch(`${BASE}/rooms`, { method: 'POST' });
+    if (!resp.ok) throw new Error(await resp.text());
     const data = await resp.json();
     roomInput.value = data.room_id;
     await enterRoom(data.room_id);
@@ -438,7 +451,7 @@ document.getElementById('createBtn').addEventListener('click', async () => {
   }
 });
 
-document.getElementById('joinBtn').addEventListener('click', async () => {
+joinBtn.addEventListener('click', async () => {
   clearError(joinError);
   const code = roomInput.value.trim();
   if (!code) { showError(joinError, t().errNeedRoomCode); return; }
@@ -596,6 +609,13 @@ let ttsAvailable = true;
 fetch(`${BASE}/features`).then((r) => r.json()).then((f) => {
   ttsAvailable = f.tts !== false;
   if (!ttsAvailable) document.querySelectorAll('.play-btn').forEach((b) => b.remove());
+  if (f.rooms === false) {
+    roomsAvailable = false;
+    createBtn.disabled = true;
+    joinBtn.disabled = true;
+    roomInput.disabled = true;
+    showError(joinError, t().demoReadOnly);
+  }
 }).catch(() => {});
 
 async function playTts(text, btn) {

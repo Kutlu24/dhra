@@ -31,7 +31,7 @@
   /* A roomier, less bare-bones frame than the original 640px column - more
      breathing room on desktop without hurting the phone layout, since the
      mic bar / cards still stack full-width below ~700px anyway. */
-  .wrap { max-width: 960px; margin: 0 auto; padding: 36px 20px 96px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 36px 20px 160px; }
   .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
   .brand-icon {
     flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent);
@@ -572,6 +572,8 @@ document.getElementById('copyLinkBtn').addEventListener('click', async () => {
 });
 
 function addUtterance(msg) {
+  const scroller = document.scrollingElement || document.documentElement;
+  const followLatest = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 160;
   emptyHint.classList.add('hidden');
   const isOwn = msg.speaker_language === myLanguage;
   const failed = !isOwn && msg.translation_failed && msg.translation_failed[myLanguage];
@@ -626,7 +628,9 @@ function addUtterance(msg) {
 
   bubble.appendChild(meta);
   feed.appendChild(bubble);
-  feed.scrollTop = feed.scrollHeight;
+  // The feed grows with the page; it has no independent scrollbar. Keep the
+  // newest line visible unless the listener scrolled up to read earlier text.
+  if (followLatest) scroller.scrollTop = scroller.scrollHeight;
 }
 
 let ttsAvailable = true;

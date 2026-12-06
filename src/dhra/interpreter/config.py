@@ -61,8 +61,8 @@ class Settings(BaseSettings):
     # Speech-to-text backend: "auto" tries GPUStack (if configured), then
     # Groq's hosted Whisper when a Groq key is set (about a second per
     # utterance, vs ~40s for local Whisper on Render's free CPU), then the
-    # local faster-whisper. "gpustack" never sends audio to Groq (GPUStack,
-    # else local); "local" forces the local model even with keys present.
+    # local faster-whisper. "gpustack" uses only GPUStack; "local" forces
+    # the local model even with keys present.
     stt_provider: str = "auto"  # "auto" | "gpustack" | "groq" | "local"
     groq_stt_model: str = "whisper-large-v3-turbo"
     anthropic_api_key: str | None = None
@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     # University-hosted GPUStack (OpenAI-compatible) for translation and
     # speech-to-text; used only when both URL and key are set. In "auto" it is
     # tried before the external providers above.
-    gpustack_base_url: str = ""
+    gpustack_base_url: str = "https://gpustack.unibe.ch/v1"
     gpustack_api_key: str | None = None
     gpustack_model: str = "qwen3.8-27b"
     gpustack_stt_model: str = "faster-whisper-large-v3"

@@ -12,7 +12,7 @@ from .. import speech, translate
 from ..config import settings
 from ..config import LANGUAGES
 from ..rooms import MAX_PARTICIPANTS, Participant, RoomLimitError, registry, valid_room_id
-from dhra.web.read_only import read_only
+from dhra.web.read_only import demo_interpreter_enabled, read_only
 from dhra.web.security import AttemptLimiter, SecurityConfig, _env_hops, client_ip
 
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
@@ -49,8 +49,13 @@ def languages() -> dict:
 
 @app.get("/features")
 def features() -> dict:
-    demo = read_only(SecurityConfig.from_env().require_auth)
-    return {"tts": settings.tts_enabled and not demo, "rooms": not demo}
+    require_auth = SecurityConfig.from_env().require_auth
+    demo = read_only(require_auth)
+    live_demo = demo_interpreter_enabled(require_auth)
+    gateway_configured = bool(settings.gpustack_base_url and settings.gpustack_api_key)
+    rooms = not demo or (live_demo and gateway_configured)
+    reason = "" if rooms else "gpu_stack_not_configured" if live_demo else "read_only"
+    return {"tts": settings.tts_enabled and not demo, "rooms": rooms, "room_unavailable": reason}
 
 
 @app.post("/rooms")

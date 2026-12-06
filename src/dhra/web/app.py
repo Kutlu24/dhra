@@ -122,7 +122,7 @@ from dhra.web.agent_routes import AgentContext, register_agent_routes
 from dhra.web.audio_routes import AudioContext, register_audio_routes
 from dhra.web.model_access import may_use
 from dhra.web.public_routes import register_public_routes
-from dhra.web.read_only import NOTICE, ReadOnlyMiddleware, read_only
+from dhra.web.read_only import NOTICE, ReadOnlyMiddleware, demo_interpreter_enabled, read_only
 from dhra.web.oidc import OIDCClient, Provider, membership_gate, providers_from_env
 from dhra.web.security import AttemptLimiter, SecurityConfig, SecurityMiddleware, client_ip, is_https, user_cookie_value
 from dhra.web.session import (
@@ -420,7 +420,8 @@ def build_app(
         url = interpreter_settings.gpustack_base_url or ""
         if not (url and request.url.path.startswith("/interpreter") and institutional(url)):
             return await call_next(request)
-        token = gpustack.permitted.set(_may_use_model(_current_user(request), "interpreter", url))
+        allowed = demo_interpreter or _may_use_model(_current_user(request), "interpreter", url)
+        token = gpustack.permitted.set(allowed)
         try:
             return await call_next(request)
         finally:
@@ -449,6 +450,7 @@ def build_app(
     master = master_key(accounts_dir if accounts_dir is not None else repo.root)  # a broken setting stops the start
     previous_master = previous_master_key()
     demo = read_only(security.require_auth)
+    demo_interpreter = demo_interpreter_enabled(security.require_auth)
     if demo:
         repo.visitors_only = True
         demo_banner = NOTICE  # an older banner text would promise what the demo no longer does
@@ -1795,7 +1797,7 @@ def build_app(
         return templates.TemplateResponse(request, "models.html", _ctx("models", request, models=models, routed=routed, problem=problem))
 
     if demo:
-        app.add_middleware(ReadOnlyMiddleware)
+        app.add_middleware(ReadOnlyMiddleware, interpreter_enabled=demo_interpreter)
 
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,

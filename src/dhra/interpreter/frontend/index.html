@@ -188,6 +188,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} ${n === 1 ? "person" : "people"} in the room`,
     errRoomCreateFailed: (e) => `Could not create room: ${e}`,
     demoReadOnly: "This public demo is read-only. Live interpreting rooms are available in a private DHRA installation.",
+    demoModelUnavailable: "Live interpreting is waiting for the GPUStack connection to be configured on this demo.",
     errNeedRoomCode: "Enter a room code, or create a new room.",
     errConnectionFailed: "Could not connect.",
     statusDisconnected: "Connection lost. Refresh the page to rejoin.",
@@ -211,6 +212,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} ${n === 1 ? "Person" : "Personen"} im Raum`,
     errRoomCreateFailed: (e) => `Raum konnte nicht erstellt werden: ${e}`,
     demoReadOnly: "Diese öffentliche Demo ist schreibgeschützt. Live-Dolmetschräume sind in einer privaten DHRA-Installation verfügbar.",
+    demoModelUnavailable: "Live-Dolmetschen wartet darauf, dass GPUStack für diese Demo eingerichtet wird.",
     errNeedRoomCode: "Geben Sie einen Raumcode ein oder erstellen Sie einen neuen Raum.",
     errConnectionFailed: "Verbindung konnte nicht hergestellt werden.",
     statusDisconnected: "Verbindung getrennt. Seite neu laden, um erneut beizutreten.",
@@ -234,6 +236,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} ${n === 1 ? "personne" : "personnes"} dans la salle`,
     errRoomCreateFailed: (e) => `Impossible de créer la salle : ${e}`,
     demoReadOnly: "Cette démonstration publique est en lecture seule. Les salles d'interprétation en direct sont disponibles dans une installation DHRA privée.",
+    demoModelUnavailable: "L'interprétation en direct attend la configuration de GPUStack pour cette démonstration.",
     errNeedRoomCode: "Entrez un code de salle, ou créez une nouvelle salle.",
     errConnectionFailed: "Connexion impossible.",
     statusDisconnected: "Connexion perdue. Actualisez la page pour rejoindre à nouveau.",
@@ -257,6 +260,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} ${n === 1 ? "persona" : "personas"} en la sala`,
     errRoomCreateFailed: (e) => `No se pudo crear la sala: ${e}`,
     demoReadOnly: "Esta demostración pública es de solo lectura. Las salas de interpretación en directo están disponibles en una instalación privada de DHRA.",
+    demoModelUnavailable: "La interpretación en directo espera a que se configure GPUStack para esta demostración.",
     errNeedRoomCode: "Introduzca un código de sala, o cree una nueva sala.",
     errConnectionFailed: "No se pudo conectar.",
     statusDisconnected: "Conexión perdida. Actualice la página para volver a unirse.",
@@ -280,6 +284,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} ${n === 1 ? "شخص" : "أشخاص"} في الغرفة`,
     errRoomCreateFailed: (e) => `تعذّر إنشاء الغرفة: ${e}`,
     demoReadOnly: "هذه النسخة التجريبية العامة للقراءة فقط. غرف الترجمة الفورية متاحة في تثبيت خاص من DHRA.",
+    demoModelUnavailable: "الترجمة الفورية بانتظار إعداد اتصال GPUStack لهذه النسخة التجريبية.",
     errNeedRoomCode: "أدخل رمز غرفة، أو أنشئ غرفة جديدة.",
     errConnectionFailed: "تعذّر الاتصال.",
     statusDisconnected: "انقطع الاتصال. أعد تحميل الصفحة للانضمام مجددًا.",
@@ -303,6 +308,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} ${n === 1 ? "человек" : "человек(а)"} в комнате`,
     errRoomCreateFailed: (e) => `Не удалось создать комнату: ${e}`,
     demoReadOnly: "Эта публичная демоверсия доступна только для просмотра. Комнаты синхронного перевода доступны в частной установке DHRA.",
+    demoModelUnavailable: "Синхронный перевод ожидает настройки подключения GPUStack для этой демоверсии.",
     errNeedRoomCode: "Введите код комнаты или создайте новую комнату.",
     errConnectionFailed: "Не удалось подключиться.",
     statusDisconnected: "Соединение потеряно. Обновите страницу, чтобы войти снова.",
@@ -326,6 +332,7 @@ const UI_STRINGS = {
     presence: (n) => `房间内 ${n} 人`,
     errRoomCreateFailed: (e) => `无法创建房间：${e}`,
     demoReadOnly: "此公开演示为只读模式。实时口译房间可在私人 DHRA 安装中使用。",
+    demoModelUnavailable: "实时口译正在等待此演示的 GPUStack 连接配置。",
     errNeedRoomCode: "请输入房间代码，或创建一个新房间。",
     errConnectionFailed: "无法连接。",
     statusDisconnected: "连接已断开。请刷新页面重新加入。",
@@ -349,6 +356,7 @@ const UI_STRINGS = {
     presence: (n) => `${n} kişi odada`,
     errRoomCreateFailed: (e) => `Oda oluşturulamadı: ${e}`,
     demoReadOnly: "Bu herkese açık demo salt okunurdur. Canlı tercüme odaları özel bir DHRA kurulumunda kullanılabilir.",
+    demoModelUnavailable: "Canlı tercüme için bu demoda GPUStack bağlantısının yapılandırılması bekleniyor.",
     errNeedRoomCode: "Bir oda kodu girin ya da yeni oda oluşturun.",
     errConnectionFailed: "Bağlantı kurulamadı.",
     statusDisconnected: "Bağlantı kesildi. Sayfayı yenileyip tekrar katılabilirsiniz.",
@@ -391,7 +399,7 @@ function applyUiLanguage(lang) {
   micBtn.textContent = listening ? s.micBtnRecording : s.micBtnIdle;
   if (roomId) presenceLabel.dataset.count !== undefined && (presenceLabel.textContent = s.presence(Number(presenceLabel.dataset.count)));
   if (listening && !pendingSegments) statusLine.textContent = s.statusListeningChunks;
-  if (!roomsAvailable) showError(joinError, s.demoReadOnly);
+  if (!roomsAvailable) showError(joinError, roomUnavailableReason === 'gpu_stack_not_configured' ? s.demoModelUnavailable : s.demoReadOnly);
 }
 
 const langSelect = document.getElementById('langSelect');
@@ -435,6 +443,7 @@ let reconnectAttempts = 0;
 let reconnectTimer = null;
 let intentionalClose = false;
 let roomsAvailable = true;
+let roomUnavailableReason = '';
 let pendingSegments = 0;
 let sendQueue = Promise.resolve();
 
@@ -622,10 +631,11 @@ fetch(`${BASE}/features`).then((r) => r.json()).then((f) => {
   if (!ttsAvailable) document.querySelectorAll('.play-btn').forEach((b) => b.remove());
   if (f.rooms === false) {
     roomsAvailable = false;
+    roomUnavailableReason = f.room_unavailable || 'read_only';
     createBtn.disabled = true;
     joinBtn.disabled = true;
     roomInput.disabled = true;
-    showError(joinError, t().demoReadOnly);
+    showError(joinError, roomUnavailableReason === 'gpu_stack_not_configured' ? t().demoModelUnavailable : t().demoReadOnly);
   }
 }).catch(() => {});
 

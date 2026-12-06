@@ -88,8 +88,13 @@ def test_gpustack_speech_mode_never_sends_audio_to_groq(calls, monkeypatch):
     seen, failing = calls
     failing.add("gpustack")
     monkeypatch.setattr(settings, "stt_provider", "gpustack")
-    assert speech.transcribe(b"x", "a.webm", "tr") == "local"
-    assert seen == ["gpustack", "local"]
+    with pytest.raises(speech.SpeechError):
+        speech.transcribe(b"x", "a.webm", "tr")
+    assert seen == ["gpustack"]
+    monkeypatch.setattr(gpustack, "_unreachable_until", float("inf"))
+    with pytest.raises(speech.SpeechError):
+        speech.transcribe(b"x", "a.webm", "tr")
+    assert seen == ["gpustack"]
 
 
 def test_unreachable_gateway_is_skipped_for_a_while(monkeypatch):

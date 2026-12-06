@@ -96,8 +96,12 @@ def transcribe(audio_bytes: bytes, filename: str, language_hint: str = "") -> st
     if settings.stt_provider in ("auto", "gpustack") and gpustack.available():
         try:
             return Transcript(_transcribe_gpustack(audio_bytes, filename, language_hint), "gpustack")
-        except Exception as exc:  # noqa: BLE001 - same degradation as below
-            logging.warning(f"GPUSTACK transcription failed ({type(exc).__name__}, status={getattr(exc, 'status_code', None)}), trying the next backend")
+        except Exception as exc:  # noqa: BLE001 - provider failures follow the configured mode
+            logging.warning(f"GPUSTACK transcription failed ({type(exc).__name__}, status={getattr(exc, 'status_code', None)})")
+            if settings.stt_provider == "gpustack":
+                raise SpeechError("GPUStack transcription failed.") from exc
+    if settings.stt_provider == "gpustack":
+        raise SpeechError("GPUStack transcription is unavailable.")
     # with a university gateway configured, audio goes to another company only if the operator allows it
     guarded = settings.stt_provider == "auto" and gpustack.configured() and not settings.interpreter_external_fallback
     if settings.stt_provider in ("auto", "groq") and settings.groq_api_key and not guarded:

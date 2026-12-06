@@ -685,7 +685,7 @@ let recordingMimeType = '';
 // the old press-and-release-once-per-paragraph interaction encouraged.
 const VAD_SILENCE_MS = 450;        // pause length that ends an utterance
 const VAD_MAX_SEGMENT_MS = 4000;   // send long speech in short pieces even without a pause
-const VAD_ABS_MIN_RMS = 0.02;      // floor so a near-silent room can't self-trigger
+const VAD_ABS_MIN_RMS = 0.008;     // include quieter laptop and headset microphones
 const VAD_VOICE_MULTIPLIER = 2.2;  // how far above the noise floor counts as speech
 
 let micStream = null;
@@ -795,7 +795,7 @@ async function startListening() {
   flushOnStop = false;
   voiceActive = false;
   silenceStartTs = null;
-  noiseFloor = 0.01;
+  noiseFloor = 0.003;
   micBtn.classList.add('listening');
   micBtn.textContent = t().micBtnRecording;
   statusLine.textContent = t().statusListeningChunks;
@@ -815,6 +815,9 @@ function stopListening(flush = true) {
   if (vadRafId) cancelAnimationFrame(vadRafId);
   vadRafId = null;
   if (segmentRecorder && segmentRecorder.state !== 'inactive') {
+    // If the mic level stayed below the automatic threshold, let a deliberate
+    // Stop still submit the last clip. STT can then decide whether it is speech.
+    if (flush && performance.now() - segmentStartTs >= 350) speechDetectedInSegment = true;
     segmentRecorder.stop();
   } else if (!segmentRecorder) releaseMicrophone();
   micBtn.classList.remove('recording', 'listening');

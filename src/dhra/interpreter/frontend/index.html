@@ -195,6 +195,7 @@ const UI_STRINGS = {
     statusReconnected: "Reconnected.",
     statusLinkCopied: "Link copied.",
     statusTranscribing: "Transcribing…",
+    statusListeningChunks: "Listening; speech is translated in short segments.",
     statusNoSpeech: "No speech detected, try again.",
     translationUnavailable: "⚠ Translation unavailable - showing the original",
     errMicAccess: (e) => `Could not access microphone: ${e}`,
@@ -217,6 +218,7 @@ const UI_STRINGS = {
     statusReconnected: "Wieder verbunden.",
     statusLinkCopied: "Link kopiert.",
     statusTranscribing: "Wird verarbeitet…",
+    statusListeningChunks: "Zuhören aktiv; Sprache wird in kurzen Abschnitten übersetzt.",
     statusNoSpeech: "Keine Sprache erkannt, versuchen Sie es erneut.",
     translationUnavailable: "⚠ Übersetzung nicht verfügbar - Original wird angezeigt",
     errMicAccess: (e) => `Mikrofonzugriff fehlgeschlagen: ${e}`,
@@ -239,6 +241,7 @@ const UI_STRINGS = {
     statusReconnected: "Reconnecté.",
     statusLinkCopied: "Lien copié.",
     statusTranscribing: "Transcription en cours…",
+    statusListeningChunks: "Écoute active ; la parole est traduite par courts segments.",
     statusNoSpeech: "Aucune parole détectée, réessayez.",
     translationUnavailable: "⚠ Traduction indisponible - affichage de l'original",
     errMicAccess: (e) => `Accès au microphone impossible : ${e}`,
@@ -261,6 +264,7 @@ const UI_STRINGS = {
     statusReconnected: "Reconectado.",
     statusLinkCopied: "Enlace copiado.",
     statusTranscribing: "Transcribiendo…",
+    statusListeningChunks: "Escuchando; el habla se traduce en segmentos cortos.",
     statusNoSpeech: "No se detectó voz, inténtelo de nuevo.",
     translationUnavailable: "⚠ Traducción no disponible - se muestra el original",
     errMicAccess: (e) => `No se pudo acceder al micrófono: ${e}`,
@@ -283,6 +287,7 @@ const UI_STRINGS = {
     statusReconnected: "تمت إعادة الاتصال.",
     statusLinkCopied: "تم نسخ الرابط.",
     statusTranscribing: "جارٍ التفريغ الصوتي…",
+    statusListeningChunks: "الاستماع جارٍ؛ تُترجم الجمل في مقاطع قصيرة.",
     statusNoSpeech: "لم يُكتشف كلام، حاول مرة أخرى.",
     translationUnavailable: "⚠ الترجمة غير متاحة - يُعرض النص الأصلي",
     errMicAccess: (e) => `تعذّر الوصول إلى الميكروفون: ${e}`,
@@ -305,6 +310,7 @@ const UI_STRINGS = {
     statusReconnected: "Соединение восстановлено.",
     statusLinkCopied: "Ссылка скопирована.",
     statusTranscribing: "Распознавание речи…",
+    statusListeningChunks: "Прослушивание включено; речь переводится короткими фрагментами.",
     statusNoSpeech: "Речь не обнаружена, попробуйте снова.",
     translationUnavailable: "⚠ Перевод недоступен - показан оригинал",
     errMicAccess: (e) => `Не удалось получить доступ к микрофону: ${e}`,
@@ -327,6 +333,7 @@ const UI_STRINGS = {
     statusReconnected: "已重新连接。",
     statusLinkCopied: "链接已复制。",
     statusTranscribing: "正在识别…",
+    statusListeningChunks: "正在聆听；语音按短片段翻译。",
     statusNoSpeech: "未检测到语音，请重试。",
     translationUnavailable: "⚠ 翻译不可用 - 显示原文",
     errMicAccess: (e) => `无法访问麦克风：${e}`,
@@ -349,6 +356,7 @@ const UI_STRINGS = {
     statusReconnected: "Yeniden bağlanıldı.",
     statusLinkCopied: "Bağlantı kopyalandı.",
     statusTranscribing: "Çözümleniyor…",
+    statusListeningChunks: "Dinleme açık; konuşma kısa parçalar hâlinde çevriliyor.",
     statusNoSpeech: "Ses algılanamadı, tekrar deneyin.",
     translationUnavailable: "⚠ Çeviri yapılamadı - orijinal metin gösteriliyor",
     errMicAccess: (e) => `Mikrofona erişilemedi: ${e}`,
@@ -382,6 +390,7 @@ function applyUiLanguage(lang) {
   emptyHint.textContent = s.emptyHint;
   micBtn.textContent = listening ? s.micBtnRecording : s.micBtnIdle;
   if (roomId) presenceLabel.dataset.count !== undefined && (presenceLabel.textContent = s.presence(Number(presenceLabel.dataset.count)));
+  if (listening && !pendingSegments) statusLine.textContent = s.statusListeningChunks;
   if (!roomsAvailable) showError(joinError, s.demoReadOnly);
 }
 
@@ -426,6 +435,8 @@ let reconnectAttempts = 0;
 let reconnectTimer = null;
 let intentionalClose = false;
 let roomsAvailable = true;
+let pendingSegments = 0;
+let sendQueue = Promise.resolve();
 
 applyUiLanguage(langSelect.value);
 
@@ -518,7 +529,7 @@ function connectWebSocket() {
 }
 
 function leaveRoom() {
-  if (listening) stopListening();
+  if (listening) stopListening(false);
   intentionalClose = true;
   clearTimeout(reconnectTimer);
   reconnectAttempts = 0;
@@ -663,7 +674,7 @@ let recordingMimeType = '';
 // the overall conversation runs, instead of "wait for the whole paragraph"
 // the old press-and-release-once-per-paragraph interaction encouraged.
 const VAD_SILENCE_MS = 450;        // pause length that ends an utterance
-const VAD_MAX_SEGMENT_MS = 6000;   // force-cut a very long unbroken sentence
+const VAD_MAX_SEGMENT_MS = 4000;   // send long speech in short pieces even without a pause
 const VAD_ABS_MIN_RMS = 0.02;      // floor so a near-silent room can't self-trigger
 const VAD_VOICE_MULTIPLIER = 2.2;  // how far above the noise floor counts as speech
 
@@ -673,17 +684,18 @@ let analyser = null;
 let vadBuf = null;
 let vadRafId = null;
 let segmentRecorder = null;
-let segmentChunks = [];
 let segmentStartTs = 0;
-let speechStartTs = 0;
 let silenceStartTs = null;
 let voiceActive = false;
 let speechDetectedInSegment = false;
 let noiseFloor = 0.01;
+let flushOnStop = false;
 
 function beginSegment() {
-  segmentChunks = [];
-  speechDetectedInSegment = false;
+  const chunks = [];
+  const segmentRoomId = roomId;
+  const segmentLanguage = myLanguage;
+  speechDetectedInSegment = voiceActive && silenceStartTs === null;
   segmentStartTs = performance.now();
   const supported = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m));
   segmentRecorder = new MediaRecorder(micStream, supported ? { mimeType: supported } : undefined);
@@ -693,13 +705,14 @@ function beginSegment() {
   // undefined but the browser still picked its own default, which
   // .mimeType reveals after construction.
   recordingMimeType = segmentRecorder.mimeType || supported || 'audio/webm';
-  segmentRecorder.ondataavailable = (e) => { if (e.data.size > 0) segmentChunks.push(e.data); };
+  const mimeType = recordingMimeType;
+  segmentRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
   segmentRecorder.onstop = () => {
-    if (segmentChunks.length && speechDetectedInSegment) {
-      const blob = new Blob(segmentChunks, { type: recordingMimeType });
-      sendUtterance(blob);
-    }
-    if (listening) beginSegment(); // next utterance starts immediately, no gap
+    const shouldSend = chunks.length && speechDetectedInSegment && (listening || flushOnStop);
+    const blob = shouldSend ? new Blob(chunks, { type: mimeType }) : null;
+    if (listening) beginSegment();
+    else releaseMicrophone();
+    if (blob) enqueueUtterance(blob, mimeType, segmentRoomId, segmentLanguage);
   };
   segmentRecorder.start();
 }
@@ -725,10 +738,9 @@ function vadTick() {
   const isVoice = rms > voiceThreshold;
 
   if (isVoice) {
+    speechDetectedInSegment = true;
     if (!voiceActive) {
       voiceActive = true;
-      speechStartTs = now;
-      speechDetectedInSegment = true;
       micBtn.classList.add('recording');
     }
     silenceStartTs = null;
@@ -748,10 +760,9 @@ function vadTick() {
     }
   }
 
-  // Only force-cut a segment that's actually mid-speech and has run long -
-  // during silence there's nothing to cut short, so leave it be rather
-  // than needlessly recreating the MediaRecorder every 15s while idle.
-  if (speechDetectedInSegment && now - segmentStartTs >= VAD_MAX_SEGMENT_MS) endCurrentSegmentAndRestart();
+  // Rotate quiet recordings too, so a long idle period cannot create a
+  // minutes-long blob when the person starts speaking again.
+  if (now - segmentStartTs >= VAD_MAX_SEGMENT_MS) endCurrentSegmentAndRestart();
   vadRafId = requestAnimationFrame(vadTick);
 }
 
@@ -771,46 +782,63 @@ async function startListening() {
   source.connect(analyser);
 
   listening = true;
+  flushOnStop = false;
   voiceActive = false;
   silenceStartTs = null;
   noiseFloor = 0.01;
   micBtn.classList.add('listening');
   micBtn.textContent = t().micBtnRecording;
+  statusLine.textContent = t().statusListeningChunks;
   beginSegment();
   vadRafId = requestAnimationFrame(vadTick);
 }
 
-function stopListening() {
+function releaseMicrophone() {
+  if (micStream) micStream.getTracks().forEach((tr) => tr.stop());
+  if (audioCtx) audioCtx.close();
+  micStream = null; audioCtx = null; analyser = null; segmentRecorder = null;
+}
+
+function stopListening(flush = true) {
   listening = false;
+  flushOnStop = flush;
   if (vadRafId) cancelAnimationFrame(vadRafId);
   vadRafId = null;
   if (segmentRecorder && segmentRecorder.state !== 'inactive') {
-    segmentRecorder.onstop = null; // don't send a fragment cut off mid-word, and don't auto-restart
     segmentRecorder.stop();
-  }
-  if (micStream) micStream.getTracks().forEach((tr) => tr.stop());
-  if (audioCtx) audioCtx.close();
-  micStream = null; audioCtx = null; analyser = null;
+  } else if (!segmentRecorder) releaseMicrophone();
   micBtn.classList.remove('recording', 'listening');
   micBtn.textContent = t().micBtnIdle;
+  statusLine.textContent = pendingSegments ? t().statusTranscribing : '';
 }
 
-async function sendUtterance(blob) {
+function enqueueUtterance(blob, mimeType, targetRoomId, language) {
+  pendingSegments += 1;
   statusLine.textContent = t().statusTranscribing;
-  try {
-    const container = Object.keys(EXT_FOR_MIME).find((k) => recordingMimeType.startsWith(k));
+  sendQueue = sendQueue.then(async () => {
+    let skipped = false;
+    try {
+      skipped = await sendUtterance(blob, mimeType, targetRoomId, language);
+    } catch (e) {
+      showError(micError, t().errSendFailed(e.message));
+    } finally {
+      pendingSegments -= 1;
+      statusLine.textContent = pendingSegments ? t().statusTranscribing
+        : skipped ? t().statusNoSpeech : listening ? t().statusListeningChunks : '';
+    }
+  });
+}
+
+async function sendUtterance(blob, mimeType, targetRoomId, language) {
+    const container = Object.keys(EXT_FOR_MIME).find((k) => mimeType.startsWith(k));
     const ext = EXT_FOR_MIME[container] || 'webm';
     const form = new FormData();
     form.append('audio', blob, `utterance.${ext}`);
-    form.append('language', myLanguage);
-    const resp = await fetch(`${BASE}/rooms/${roomId}/speak`, { method: 'POST', body: form });
+    form.append('language', language);
+    const resp = await fetch(`${BASE}/rooms/${targetRoomId}/speak`, { method: 'POST', body: form });
     if (!resp.ok) throw new Error(await resp.text());
     const data = await resp.json();
-    statusLine.textContent = data.skipped ? t().statusNoSpeech : '';
-  } catch (e) {
-    showError(micError, t().errSendFailed(e.message));
-    statusLine.textContent = '';
-  }
+    return data.skipped === true;
 }
 
 // One tap starts a whole listening session, one tap stops it - the VAD

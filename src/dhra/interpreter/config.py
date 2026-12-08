@@ -4,13 +4,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-# The 8 languages requested for this project. Codes match what we pass to
+# The 9 languages requested for this project. Codes match what we pass to
 # Whisper (ISO-639-1) and what GLM understands as plain language names -
 # speech.py maps them separately to edge-tts's own voice-name format.
 LANGUAGES: dict[str, str] = {
     "en": "English",
     "de": "German",
     "fr": "French",
+    "it": "Italian",
     "es": "Spanish",
     "ar": "Arabic",
     "ru": "Russian",

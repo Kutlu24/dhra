@@ -181,9 +181,9 @@
 const BASE = location.pathname.replace(/\/$/, "");
 if (BASE) document.getElementById("dhraHeader").style.display = "flex";
 
-const LANGUAGES = { en: "English", de: "Deutsch", fr: "Français", es: "Español", ar: "العربية", ru: "Русский", zh: "中文", tr: "Türkçe" };
+const LANGUAGES = { en: "English", de: "Deutsch", fr: "Français", it: "Italiano", es: "Español", ar: "العربية", ru: "Русский", zh: "中文", tr: "Türkçe" };
 
-// Interface text in all eight languages this app already translates
+// Interface text in all nine languages this app already translates
 // conversation content into. Two people with different languages use this
 // app at the same time - if the interface itself only ever showed one
 // hardcoded language, one side would always be reading a foreign-language
@@ -266,6 +266,31 @@ const UI_STRINGS = {
     errMicAccess: (e) => `Accès au microphone impossible : ${e}`,
     errPlaybackFailed: (e) => `Échec de la lecture : ${e}`,
     errSendFailed: (e) => `Envoi impossible : ${e}`,
+  },
+  it: {
+    title: "Interprete simultaneo", subtitle: "Entrate nella stessa stanza e scegliete ciascuno la vostra lingua - ogni frase pronunciata viene tradotta subito per l'altra persona.",
+    langSelectLabel: "La mia lingua", roomInputLabel: "Codice della stanza (se ne avete uno)", roomInputPlaceholder: "es. a1b2c3",
+    joinBtn: "Entra nella stanza", orSep: "o", createBtn: "Crea una nuova stanza", copyLinkBtn: "Copia il link", leaveBtn: "Esci dalla stanza",
+    emptyHint: "Non è stato ancora detto nulla. Toccate il pulsante qui sotto per parlare.",
+    micBtnIdle: "Tocca per ascoltare", micBtnRecording: "In ascolto… tocca per fermare",
+    presence: (n) => `${n} ${n === 1 ? "persona" : "persone"} nella stanza`,
+    speaker: (n) => `Interlocutore ${n}`, spokenLanguage: "Lingua parlata",
+    errRoomCreateFailed: (e) => `Impossibile creare la stanza: ${e}`,
+    demoReadOnly: "Questa demo pubblica è in sola lettura. Le stanze di interpretazione dal vivo sono disponibili in un'installazione DHRA privata.",
+    demoModelUnavailable: "L'interpretazione dal vivo è in attesa della configurazione di GPUStack per questa demo.",
+    errNeedRoomCode: "Inserite un codice stanza oppure create una nuova stanza.",
+    errConnectionFailed: "Impossibile connettersi.",
+    statusDisconnected: "Connessione persa. Aggiornate la pagina per rientrare.",
+    statusReconnecting: (s) => `Connessione persa - nuovo tentativo tra ${s}s…`,
+    statusReconnected: "Riconnesso.",
+    statusLinkCopied: "Link copiato.",
+    statusTranscribing: "Trascrizione in corso…",
+    statusListeningChunks: "Ascolto attivo; il parlato viene tradotto in brevi segmenti.",
+    statusNoSpeech: "Nessun parlato rilevato, riprovate.",
+    translationUnavailable: "⚠ Traduzione non disponibile - viene mostrato l'originale",
+    errMicAccess: (e) => `Impossibile accedere al microfono: ${e}`,
+    errPlaybackFailed: (e) => `Riproduzione non riuscita: ${e}`,
+    errSendFailed: (e) => `Impossibile inviare: ${e}`,
   },
   es: {
     title: "Intérprete simultáneo", subtitle: "Entren en la misma sala y elijan cada uno su idioma - cada frase hablada se traduce al instante para la otra persona.",

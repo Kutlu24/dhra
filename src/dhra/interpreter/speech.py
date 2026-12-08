@@ -172,6 +172,7 @@ _VOICE_FOR_LANGUAGE = {
     "en": "en-US-AriaNeural",
     "de": "de-DE-KatjaNeural",
     "fr": "fr-FR-DeniseNeural",
+    "it": "it-IT-ElsaNeural",
     "es": "es-ES-ElviraNeural",
     "ar": "ar-EG-SalmaNeural",
     "ru": "ru-RU-SvetlanaNeural",

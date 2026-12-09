@@ -105,6 +105,16 @@
      (a technical token, not prose) left-to-right so it stays copy-pasteable
      in the order it was generated. */
   html[dir="rtl"] .room-code { direction: ltr; display: inline-block; }
+
+  /* Caption / projector view: large white text on black, last few lines only. */
+  .caption-view { position: fixed; inset: 0; z-index: 1000; background: #000; color: #fff; display: flex; flex-direction: column; }
+  .caption-view.hidden { display: none; }
+  .caption-lines { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.6em; padding: 4vh 5vw; overflow: hidden; font-size: var(--caption-size, 48px); line-height: 1.3; font-weight: 600; }
+  .caption-line { opacity: 0.55; }
+  .caption-line:last-child { opacity: 1; }
+  .caption-tools { position: absolute; top: 10px; inset-inline-end: 10px; display: flex; gap: 6px; opacity: 0.35; transition: opacity 0.2s; }
+  .caption-tools:hover, .caption-tools:focus-within { opacity: 1; }
+  .caption-tools button { background: #222; color: #fff; border: 1px solid #555; padding: 8px 14px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -144,6 +154,7 @@
         <span class="presence" id="presenceLabel"></span>
       </div>
       <div class="room-header-right">
+        <button class="copy-link" id="captionBtn" type="button">Captions</button>
         <button class="copy-link" id="copyLinkBtn">Copy link</button>
         <button class="leave-btn" id="leaveBtn">Leave room</button>
       </div>
@@ -153,6 +164,16 @@
       <div class="empty-hint" id="emptyHint">Nothing said yet. Tap the button below to speak.</div>
     </div>
   </div>
+</div>
+
+
+<div class="caption-view hidden" id="captionView" role="region" aria-live="polite">
+  <div class="caption-tools">
+    <button type="button" id="captionSmaller" aria-label="A-">A−</button>
+    <button type="button" id="captionLarger" aria-label="A+">A+</button>
+    <button type="button" id="captionExit">Exit</button>
+  </div>
+  <div class="caption-lines" id="captionLines"></div>
 </div>
 
 <div class="mic-bar hidden" id="micBar">
@@ -441,6 +462,7 @@ function applyUiLanguage(lang) {
   createBtn.textContent = s.createBtn;
   copyLinkBtn.textContent = s.copyLinkBtn;
   leaveBtn.textContent = s.leaveBtn;
+  applyCaptionLabels();
   emptyHint.textContent = s.emptyHint;
   micBtn.textContent = listening ? s.micBtnRecording : s.micBtnIdle;
   if (roomId) presenceLabel.dataset.count !== undefined && (presenceLabel.textContent = s.presence(Number(presenceLabel.dataset.count)));
@@ -632,6 +654,8 @@ function leaveRoom() {
   micBar.classList.add('hidden');
   joinCard.classList.remove('hidden');
   feed.querySelectorAll('.bubble').forEach((el) => el.remove());
+  captionLines.replaceChildren();
+  closeCaptions();
   emptyHint.classList.remove('hidden');
   statusLine.textContent = '';
   clearError(micError);
@@ -651,6 +675,55 @@ document.getElementById('copyLinkBtn').addEventListener('click', async () => {
   }
 });
 
+// ---- Caption / projector view -------------------------------------------
+var CAPTION_LABELS = {
+  en: ["Captions", "Exit"], de: ["Untertitel", "Schliessen"], fr: ["Sous-titres", "Quitter"],
+  it: ["Sottotitoli", "Chiudi"], es: ["Subtítulos", "Salir"], ar: ["ترجمة نصية", "خروج"],
+  ru: ["Субтитры", "Выход"], zh: ["字幕", "退出"], tr: ["Altyazı", "Kapat"],
+};
+const CAPTION_MAX_LINES = 4;
+const captionView = document.getElementById('captionView');
+const captionLines = document.getElementById('captionLines');
+const captionBtn = document.getElementById('captionBtn');
+let captionSize = Number(localStorage.getItem('dhraCaptionSize')) || 48;
+
+function applyCaptionLabels() {
+  if (!CAPTION_LABELS) return;  // first call happens before this block has run
+  const l = CAPTION_LABELS[uiLang] || CAPTION_LABELS.en;
+  document.getElementById('captionBtn').textContent = l[0];
+  document.getElementById('captionExit').textContent = l[1];
+}
+function setCaptionSize(px) {
+  captionSize = Math.max(20, Math.min(120, px));
+  captionView.style.setProperty('--caption-size', captionSize + 'px');
+  try { localStorage.setItem('dhraCaptionSize', String(captionSize)); } catch {}
+}
+function addCaptionLine(text) {
+  const line = document.createElement('div');
+  line.className = 'caption-line';
+  line.textContent = text;
+  captionLines.appendChild(line);
+  while (captionLines.children.length > CAPTION_MAX_LINES) captionLines.firstChild.remove();
+}
+function openCaptions() {
+  captionView.dir = myLanguage === 'ar' ? 'rtl' : 'ltr';
+  captionView.lang = myLanguage;
+  setCaptionSize(captionSize);
+  captionView.classList.remove('hidden');
+  if (captionView.requestFullscreen) captionView.requestFullscreen().catch(() => {});
+}
+function closeCaptions() {
+  captionView.classList.add('hidden');
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+captionBtn.addEventListener('click', openCaptions);
+document.getElementById('captionExit').addEventListener('click', closeCaptions);
+document.getElementById('captionLarger').addEventListener('click', () => setCaptionSize(captionSize + 6));
+document.getElementById('captionSmaller').addEventListener('click', () => setCaptionSize(captionSize - 6));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) captionView.classList.add('hidden'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') captionView.classList.add('hidden'); });
+applyCaptionLabels();
+
 function addUtterance(msg) {
   const scroller = document.scrollingElement || document.documentElement;
   const followLatest = !feed.querySelector('.bubble')
@@ -669,6 +742,7 @@ function addUtterance(msg) {
   speakerHeader.className = 'bubble-speaker';
   speakerHeader.textContent = `${Number.isSafeInteger(msg.sequence) && msg.sequence > 0 ? `#${msg.sequence} · ` : ''}${t().speaker(speakerNumber)}`;
   bubble.appendChild(speakerHeader);
+  if (!failed) addCaptionLine(displayText);
 
   const textEl = document.createElement('div');
   textEl.className = 'bubble-text';

@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 from dhra.citations import MIN_WORDS, _CITATION, _SENTENCE_END  # noqa: E402
 
-QUOTE = re.compile(r'["“«„]([^"”»“]{12,}?)["”»“]')
+PAIRS = [re.compile(r"\u201c([^\u201c\u201d]+)\u201d"), re.compile(r"\u00ab([^\u00ab\u00bb]+)\u00bb"), re.compile(r"\u201e([^\u201e\u201c\u201d]+)[\u201c\u201d]")]
 
 
 def norm(t: str) -> str:
@@ -29,17 +29,31 @@ def norm(t: str) -> str:
 
 
 def quoted_spans(answer: str) -> list[str]:
+    """Spans of at least four words inside quotation marks (straight pairs, curly pairs, guillemets), markdown stress removed."""
+    text = answer.replace("**", "").replace("__", "")
+    found: list[str] = []
+    for pair in PAIRS:
+        found += pair.findall(text)
+    straight = text.split('"')
+    if len(straight) % 2 == 1:  # an even number of straight marks: the odd segments are quoted
+        found += straight[1::2]
     spans = []
-    for m in QUOTE.finditer(answer):
-        inner = _CITATION.sub("", m.group(1)).strip(" .,;:")
+    for raw in found:
+        inner = _CITATION.sub("", raw).strip(" .,;:")
         if len(re.findall(r"\w+", inner)) >= 4:
             spans.append(inner)
     return spans
 
 
+_ELLIPSIS = re.compile(r"\u2026|\.{3}")
+
+
 def verbatim(span: str, passages: list[str]) -> bool:
-    s = norm(span)
-    return any(s in norm(p) for p in passages)
+    """A quoted span is verbatim if every fragment of it between ellipses (of at least 3 words) stands literally in one shown
+    passage. Joining fragments with an ellipsis is an honest way to quote; inventing words inside a fragment is not."""
+    fragments = [f.strip(" .,;:") for f in re.split(r"\u2026|\.{3}|\[[^\]]*\]", span)]
+    fragments = [f for f in fragments if len(re.findall(r"\w+", f)) >= 3]
+    return all(any(norm(f) in norm(p) for p in passages) for f in fragments) if fragments else True
 
 
 def main() -> int:
@@ -78,7 +92,10 @@ def main() -> int:
         d["uncited_sentences"] += len((r["check"] or {}).get("uncited", []))
         spans = quoted_spans(r["answer"])
         d["quoted_spans"] += len(spans)
-        d["quoted_not_verbatim"] += sum(1 for sp in spans if not verbatim(sp, shown_texts))
+        bad = [sp for sp in spans if not verbatim(sp, shown_texts)]
+        d["quoted_not_verbatim"] += len(bad)
+        if r["question_language"] != "en":
+            d["quoted_not_verbatim_nonenglish_question"] += len(bad)  # may be a translation of the source, not an invention
     def pct(n, m): return f"{100 * n / m:5.1f}%" if m else "   n/a"
     out = {}
     print(f"{'system':11} {'model':22} {'runs':>4} {'ans':>4} {'nopass':>7} {'gold-in-shown':>14} {'cites':>5} {'cite-not-shown':>14} {'uncited/stmt':>13} {'quotes':>6} {'quote-not-verbatim':>18}")

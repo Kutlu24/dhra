@@ -169,3 +169,17 @@ Decided before running, so that the results cannot choose the rule afterwards:
   if that is too much.
 - Open: who the two scorers are; whether the Uni Bern models are included (needs the VPN and the project key); the numeric
   thresholds in section 6.
+
+## 9. Run log
+
+### 2026-12-11, development run 1 (`results/2026-12-11-dev-r1.jsonl`)
+40 development questions, systems `product`, `words`, `hybrid`, `ungrounded`, models `qwen3.8-27b` and `gpt-oss-120b` on the university
+GPUStack (public texts only), 1 repetition, temperature 0.0, 320 runs, no backend errors. Questions were still drafts (`review: pending`).
+- Two draft labels turned out wrong and were replaced after this run: B-N3 (Siena is answered by Gasquet, about 80,000 after Di Tura) and
+  C-N1 (chapter 6 names Waldmar's two sons). Both were found by reading model answers, not by the checks written to catch exactly
+  this, because the absence check only looked inside the question's own set. It now checks the whole corpus. The runs for these two
+  questions in this file belong to the old wording and are not used.
+- The quoted-span metric needed two corrections after first sight of the data (ellipses and bracketed insertions inside quotations are
+  honest quoting; a regular expression had paired a closing with the next opening quotation mark). The figures below use the corrected metric.
+- Nothing in this run is a result in the sense of section 2: no human has scored it, the questions are drafts, there is one repetition.
+

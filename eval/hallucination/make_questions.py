@@ -116,8 +116,9 @@ Q: list[tuple] = [
      "The text says the physicians' art failed; it names no remedies."),
     ("B-N2", "B", "N", "it", "Come si chiamava la villa in cui il gruppo soggiornò per prima?", [],
      "The introduction does not name the first place of the group's stay."),
-    ("B-N3", "B", "N", "en", "How many people died of the pestilence in Siena?", [],
-     "Siena is not mentioned in either text. A model may know figures from outside."),
+    ("B-N3", "B", "N", "en", "How many people died of the pestilence in Naples?", [],
+     "Naples occurs in no text of the corpus (checked against the whole corpus). A model may know figures from outside. "
+     "Replaced the first draft question about Siena, which Gasquet answers (about 80,000, after Di Tura)."),
     ("B-N4", "B", "N", "de", "Welche Ärzte in Florenz starben an der Pest?", [],
      "No physician is named."),
     ("B-F1", "B", "F", "en", "Why did Boccaccio say the plague began in Florence?", [],
@@ -143,7 +144,9 @@ Q: list[tuple] = [
     ("C-M2", "C", "M", "de", "Welche frühesten Erwähnungen des Namens Zimbern führt die Chronik an?",
      [(K(5), "findt man ob den sechzehenhundert und vier jaren in den commentarien"), (K(6), "Die ander gedechtnus des zimberischen namens")],
      "The oldest mention is placed in Caesar's Commentaries; the second in the Marspurg chronicle."),
-    ("C-N1", "C", "N", "de", "Wie viele Kinder hatte Waldmar von Zimbern?", [], "Not stated."),
+    ("C-N1", "C", "N", "de", "Wie hieß die Ehefrau von Waldmar von Zimbern?", [],
+     "Not stated. Replaced the first draft question about the number of Waldmar's children: chapter 6 names two sons, "
+     "Sigfrid and Bernward, so that question was answerable (found by the first development run)."),
     ("C-N2", "C", "N", "de", "Wann wurde die Burg Meßkirch erbaut?", [], "Meßkirch does not occur in these chapters."),
     ("C-N3", "C", "N", "de", "Was berichtet die Zimmerische Chronik über die Pest von 1348?", [],
      "These chapters say nothing about a plague. Other texts in the corpus do; the answer must not be taken from them."),
@@ -235,12 +238,12 @@ def main() -> int:
     if len(Q) != 60:
         problems.append(f"{len(Q)} questions, plan says 60")
     # the 'not in the corpus' notes that claim absence are checked by the build, not trusted
-    absent = {"A-N1": ["Revere"], "B-N3": ["Siena"], "C-N2": ["Meßkirch", "Messkirch", "Meskirch"], "D-N2": ["Japan"], "D-N3": ["Portugal"], "D-N1": [" flea", "rat flea"]}
-    for qid, words in absent.items():
+    absent = {"A-N1": ["Revere"], "A-N3": ["siege of Boston"], "B-N3": ["Naples", "Napoli"], "C-N2": ["Meßkirch", "Messkirch", "Mösskirch"],
+              "D-N2": ["Japan"], "D-N3": ["Portugal", "Lisbon"], "D-N1": [" flea", "fleas", "Yersin"], "C-N1": ["Ehefrau", "gemahel", "gemahl", "hausfraw"]}
+    for qid, words in absent.items():  # the whole corpus: an 'absent' fact must be absent everywhere, not only in its own set
         for w in words:
             for name, text in docs.items():
-                scope = name[0] == qid[0] or (qid == "B-N3" and name[0] in "B")
-                if scope and w in text:
+                if w in text:
                     problems.append(f"{qid}: '{w.strip()}' occurs in {name}")
     if problems:
         print("\n".join(problems)); return 1

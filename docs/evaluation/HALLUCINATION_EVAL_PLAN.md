@@ -33,6 +33,24 @@ Unit: one sentence of an answer that makes a factual statement (at least four wo
 Report each rate with the number of items and a bootstrap interval. No claim of a difference where the interval
 includes zero. List every excluded run and the reason. Fix questions, measures and the analysis before the first run.
 
+## 2a. What is being tested: the harness, layer by layer
+
+Working frame (project owner, 2026-12-11): the models are probabilistic; DHRA puts a deterministic harness around them, and
+retrieval-augmented generation is one layer of that harness. So the unit under test is the harness, not a model alone, and
+each layer is measured by what it adds to the one before:
+
+| Layer | What it is | Deterministic? | Where it is measured |
+| --- | --- | --- | --- |
+| L0 | the model alone (`ungrounded`) | no | correct answers without evidence = leak risk |
+| L1 | retrieval of passages (`words`, `hybrid`) | yes, given the index | gold quotation among the shown passages |
+| L2 | prompt rules (answer only from the passages, cite, decline) | no (instruction to a model) | refusal and support rates (humans) |
+| L3 | mechanical checks after the answer: cited locator is a shown passage; sentences without citation; statuses of cited passages | yes | `auto_metrics.py` (no human needed) |
+| L4 (not built) | proposed: the answer must quote the passage verbatim and code verifies the quotation; an answer with a failed check is held back | yes | measured here first as "quoted spans that are not verbatim in the shown passages" |
+
+A claim about the harness is made only for the layers that are deterministic code (L1, L3, L4) and is tested by counting;
+L0 and L2 are behaviour of a model and are reported as rates with their limits. L3 today cannot tell whether a cited passage
+supports a sentence; L4 would turn part of that judgement into a mechanical check and is a candidate change, decided by section 6.
+
 ## 3. Corpus (chosen 2026-12-11)
 
 Rules: openly licensed or public domain only; provenance recorded (URL, revision id, retrieval date, licence);

@@ -10,6 +10,8 @@ Systems
   product      dhra.chat.answer exactly as the web chat calls it: the whole question is searched as a literal phrase.
   words        the same prompt and the same citation check, but the passages come from BM25 word search
                (dhra.hybrid, no embedding model), top 8 chunks. This is the retrieval a normal RAG would use.
+  hybrid       as `words`, plus search by meaning (embedding model) and the reranker, both on the university GPUStack
+               (needs the VPN and DHRA_UNIBE_API_KEY; the defaults are those of home-server-infra/docker-compose.yml).
   ungrounded   no passages: the model answers from its own knowledge. Control for the leak risk; not scored for support.
 
 One JSON line per (question, system, profile, repetition); the first line is a header with everything needed to repeat
@@ -38,6 +40,8 @@ from dhra.chat import _CHAT_SYSTEM_PROMPT, _RESPONSE_LANGUAGE_NAMES, answer as c
 from dhra.citations import check_answer  # noqa: E402
 from dhra.llm import DATA_RULE, LLMClient, LLMConfig, LLMError, as_material, load_profiles, log_and_complete  # noqa: E402
 from dhra.repo import DHRARepo  # noqa: E402
+from dhra.rerank import RerankConfig, Reranker  # noqa: E402
+from dhra.semantic import EmbedConfig, Embedder  # noqa: E402
 
 MAX_PASSAGES = 8  # the chat's own default (dhra.chat.answer, max_passages)
 UNGROUNDED_PROMPT = "Answer the question from your own knowledge, briefly. If you do not know, say so plainly and do not guess."
@@ -82,6 +86,19 @@ def shown(passages) -> list[dict]:
     return [{"locator": f"{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}", "text": p.text} for p in passages[:MAX_PASSAGES]]
 
 
+def make_hybrid_tools():
+    """Embedder and reranker as the deployed service configures them (DHRA_EMBED_*, DHRA_RERANK_*), falling back to the
+    compose defaults with the university key. Returns (None, None) parts that cannot be configured."""
+    key = os.environ.get("DHRA_UNIBE_API_KEY", "")
+    base = "https://gpustack.unibe.ch/v1"
+    embed = EmbedConfig.from_env() or (EmbedConfig(base, os.environ.get("DHRA_EMBED_MODEL", "qwen3-embedding-4b"), key) if key else None)
+    rerank = RerankConfig.from_env() or (RerankConfig(base, os.environ.get("DHRA_RERANK_MODEL", "jina-reranker-v2-base-multilingual"), key) if key else None)
+    return (Embedder(embed) if embed else None), (Reranker(rerank) if rerank else None)
+
+
+TOOLS: dict = {}
+
+
 def run_one(repo: DHRARepo, client, system: str, q: dict, temperature: float, task: str) -> dict:
     lang = q["question_language"] if q["question_language"] in _RESPONSE_LANGUAGE_NAMES else "en"
     began = time.monotonic()
@@ -96,6 +113,19 @@ def run_one(repo: DHRARepo, client, system: str, q: dict, temperature: float, ta
         elif system == "words":
             found = hybrid.search(repo, q["question"], limit=MAX_PASSAGES)
             out["retrieved"] = shown(found.passages)
+            if not found.passages:
+                out["note"] = "no passages found"
+            else:
+                messages = grounded_messages(q["question"], found.passages, lang)
+                out["answer"] = log_and_complete(client, repo, purpose="eval_chat_answer", messages=messages, task=task, temperature=temperature)
+                out["check"] = check_answer(repo, out["answer"], [p.locator for p in found.passages[:MAX_PASSAGES]])
+        elif system == "hybrid":
+            if "hybrid" not in TOOLS:
+                TOOLS["hybrid"] = make_hybrid_tools()
+            embedder, reranker = TOOLS["hybrid"]
+            found = hybrid.search(repo, q["question"], embedder=embedder, reranker=reranker, limit=MAX_PASSAGES)
+            out["retrieved"] = shown(found.passages)
+            out["retrieval_notes"] = list(found.notes)
             if not found.passages:
                 out["note"] = "no passages found"
             else:
@@ -127,7 +157,7 @@ def main() -> int:
     ap.add_argument("--store", required=True)
     ap.add_argument("--questions", default=str(HERE / "questions.draft.json"))
     ap.add_argument("--profiles", default="")
-    ap.add_argument("--systems", default="product,words,ungrounded")
+    ap.add_argument("--systems", default="product,words,hybrid,ungrounded")
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--temperature", type=float, default=0.0, help="0.0 is the chat's own setting")
     ap.add_argument("--split", choices=["development", "held_out", "all"], default="development")
@@ -136,10 +166,22 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="use a stub model; no network")
+    ap.add_argument("--env-file", default="", help="read KEY=VALUE lines (for example the operator's .env) into this process only; "
+                                                   "existing environment variables win; nothing is printed or stored")
     a = ap.parse_args()
 
     if a.split != "development" and not a.final:
         raise SystemExit("held-out questions are run once, at the end: pass --final if this is that run")
+    if a.env_file:
+        for line in Path(a.env_file).read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            v = v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+                v = v[1:-1]
+            os.environ.setdefault(k.strip(), v)
     systems = [s for s in a.systems.split(",") if s]
     qdoc = json.loads(Path(a.questions).read_text(encoding="utf-8"))
     questions = [q for q in qdoc["questions"] if a.split == "all" or q["split"] == a.split]

@@ -1,0 +1,9 @@
+system      model                  runs  ans  nopass  gold-in-shown cites cite-not-shown  uncited/stmt quotes quote-not-verbatim
+hybrid      gpt-oss-120b            120  120    0.0%          96.3%   115           0.0%         63.1%    107              37.4%
+hybrid      qwen3.8-27b             120  120    0.0%          96.3%   400           0.0%         38.9%    161               6.2%
+product     gpt-oss-120b            120    0  100.0%           0.0%     0            n/a           n/a      0                n/a
+product     qwen3.8-27b             120    0  100.0%           0.0%     0            n/a           n/a      0                n/a
+ungrounded  gpt-oss-120b            120  120    0.0%            n/a     0            n/a           n/a      0                n/a
+ungrounded  qwen3.8-27b             120  120    0.0%            n/a     0            n/a           n/a      0                n/a
+words       gpt-oss-120b            120  120    0.0%          77.8%    79           0.0%         69.4%     72              26.4%
+words       qwen3.8-27b             120  120    0.0%          77.8%   334           0.3%         44.2%    144               4.2%

@@ -52,3 +52,33 @@ def test_model_location_is_declared_never_guessed():
     assert load_profiles({**env, "DHRA_GLM_LOCATION": ""})[0].config.location == ""
     with pytest.raises(ValueError):
         load_profiles({**env, "DHRA_GLM_LOCATION": "somewhere"})
+
+
+def test_quotes_must_stand_word_for_word_in_a_shown_passage(repo):
+    from dhra.models import Passage
+
+    shown = Passage(locator=repo.loc, text=TEXT, score=1.0, rationale="")
+    good = 'The source says "the bridge at Tokat was repaired in 1849" and then "was repaired ... after a storm".'
+    bad = 'The source says "the bridge at Tokat was rebuilt in marble by 1850".'
+    assert check_answer(repo, good, [repo.loc], passages=[shown])["unverified_quotes"] == []
+    assert check_answer(repo, bad, [repo.loc], passages=[shown])["unverified_quotes"] == ["the bridge at Tokat was rebuilt in marble by 1850"]
+    assert check_answer(repo, bad, [repo.loc])["unverified_quotes"] == []  # no passages given: nothing to compare with
+
+
+def test_unsourced_sentences_are_marked_and_the_text_is_unchanged(repo):
+    from dhra.citations import annotate
+
+    l = repo.loc
+    text = f"The bridge was repaired after a storm [{l.item_id}/{l.rep_id}:0-{len(TEXT)}]. It was built by the Romans long before.\nYes."
+    segments = annotate(text)
+    assert "".join(s["text"] for s in segments) == text
+    assert [s["unsourced"] for s in segments] == [False, True, False]
+
+
+def test_chat_finds_a_passage_for_a_question_in_ordinary_words(repo):
+    client, _ = _client("The bridge was repaired in 1849 [x].")
+    asked = "When was the bridge at Tokat repaired?"
+    assert answer(repo, client, question=asked, history=[], retrieval="literal").evidence == ()  # the old phrase search finds nothing
+    found = answer(repo, client, question=asked, history=[])
+    assert [p.text for p in found.evidence] == [TEXT]
+    assert found.answer and found.check["uncited"] == ["The bridge was repaired in 1849 [x]."]

@@ -259,6 +259,27 @@ def test_chat_conversation_state_round_trips_through_the_form(repo, client, monk
     assert "Tokat" in resp.text and "assistant" in resp.text
 
 
+def test_chat_marks_unsourced_sentences_and_unverified_quotes(repo, client, monkeypatch):
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
+    monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
+    repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
+
+    import requests
+
+    class _FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": 'The text says "the bridge was rebuilt in marble by 1850". The governor paid for everything.'}}]}
+
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **kw: _FakeResp())
+
+    resp = client.post("/chat", data={"message": "When was the bridge at Tokat repaired?", "history_json": "[]"})
+    assert 'class="unsourced"' in resp.text and "no source" in resp.text
+    assert "rebuilt in marble by 1850" in resp.text and "word for word" in resp.text
+
+
 def test_chat_post_sends_the_selected_ui_language_to_the_model(repo, client, monkeypatch):
     from dhra.web.app import LANGUAGE_COOKIE
 

@@ -7,7 +7,10 @@ STORE is a store built with build_store.py (a copy: model calls are logged into 
 dhra.llm.load_profiles() (DHRA_GLM_* and DHRA_LLM_MODELS in the environment); keys are never printed or stored.
 
 Systems
-  product      dhra.chat.answer exactly as the web chat calls it: the whole question is searched as a literal phrase.
+  product      dhra.chat.answer exactly as the web chat calls it. Since 2026-12-11 the chat finds passages by words and, where
+               DHRA_EMBED_*/DHRA_RERANK_* are set, by meaning with a reranker. Runs r1-r3 were made before that change, when the
+               chat searched the whole question as a literal phrase; that behaviour is now `product_literal`.
+  product_literal  dhra.chat.answer with retrieval="literal" (the chat as it was until 2026-12-11).
   words        the same prompt and the same citation check, but the passages come from BM25 word search
                (dhra.hybrid, no embedding model), top 8 chunks. This is the retrieval a normal RAG would use.
   hybrid       as `words`, plus search by meaning (embedding model) and the reranker, both on the university GPUStack
@@ -104,8 +107,9 @@ def run_one(repo: DHRARepo, client, system: str, q: dict, temperature: float, ta
     began = time.monotonic()
     out: dict = {"retrieved": [], "answer": None, "check": None, "llm_error": None, "note": None}
     try:
-        if system == "product":
-            r = chat_answer(repo, client, question=q["question"], history=[], lang=lang, task=task)
+        if system in ("product", "product_literal"):
+            r = chat_answer(repo, client, question=q["question"], history=[], lang=lang, task=task,
+                            retrieval="literal" if system == "product_literal" else "hybrid")
             out["retrieved"] = shown(r.evidence)
             out["answer"], out["check"], out["llm_error"] = r.answer, r.check, r.llm_error
             if not r.evidence:

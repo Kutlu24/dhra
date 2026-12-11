@@ -68,6 +68,7 @@ from dhra.aggregate import aggregate_by_source
 from dhra.annotation import add_annotation, annotations_for
 from dhra.bias import compute_bias_report
 from dhra.chat import answer as chat_answer
+from dhra.citations import annotate as mark_unsourced
 from dhra.disconfirm import propose_and_run_disconfirmation
 from dhra.drafting import list_drafts
 from dhra.evidence import search as evidence_search
@@ -1015,7 +1016,8 @@ def build_app(
         ]
         new_turns = [
             {"role": "user", "text": message},
-            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "check": result.check},
+            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "check": result.check,
+             "segments": mark_unsourced(result.answer) if result.answer else None},
         ]
         updated_history = history + new_turns
         return templates.TemplateResponse(

@@ -20,40 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 from dhra.citations import MIN_WORDS, _CITATION, _SENTENCE_END  # noqa: E402
 
-PAIRS = [re.compile(r"\u201c([^\u201c\u201d]+)\u201d"), re.compile(r"\u00ab([^\u00ab\u00bb]+)\u00bb"), re.compile(r"\u201e([^\u201e\u201c\u201d]+)[\u201c\u201d]")]
-
-
-def norm(t: str) -> str:
-    t = re.sub(r"\s+", " ", t).casefold()
-    return t.replace("’", "'").replace("‘", "'")
-
-
-def quoted_spans(answer: str) -> list[str]:
-    """Spans of at least four words inside quotation marks (straight pairs, curly pairs, guillemets), markdown stress removed."""
-    text = answer.replace("**", "").replace("__", "")
-    found: list[str] = []
-    for pair in PAIRS:
-        found += pair.findall(text)
-    straight = text.split('"')
-    if len(straight) % 2 == 1:  # an even number of straight marks: the odd segments are quoted
-        found += straight[1::2]
-    spans = []
-    for raw in found:
-        inner = _CITATION.sub("", raw).strip(" .,;:")
-        if len(re.findall(r"\w+", inner)) >= 4:
-            spans.append(inner)
-    return spans
-
-
-_ELLIPSIS = re.compile(r"\u2026|\.{3}")
-
-
-def verbatim(span: str, passages: list[str]) -> bool:
-    """A quoted span is verbatim if every fragment of it between ellipses (of at least 3 words) stands literally in one shown
-    passage. Joining fragments with an ellipsis is an honest way to quote; inventing words inside a fragment is not."""
-    fragments = [f.strip(" .,;:") for f in re.split(r"\u2026|\.{3}|\[[^\]]*\]", span)]
-    fragments = [f for f in fragments if len(re.findall(r"\w+", f)) >= 3]
-    return all(any(norm(f) in norm(p) for p in passages) for f in fragments) if fragments else True
+from dhra.citations import quoted_spans, verbatim  # noqa: E402,F401  (one implementation, shared with the product)
 
 
 def main() -> int:

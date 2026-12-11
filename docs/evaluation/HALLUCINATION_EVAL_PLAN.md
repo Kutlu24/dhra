@@ -122,7 +122,7 @@ The held-out questions are drawn by random assignment per type, fixed before any
 6. Analyse per the plan in section 2. Report the held-out questions separately from the development questions.
 
 Systems (implemented in `eval/hallucination/run_answers.py`):
-- `product`: `dhra.chat.answer` exactly as the web chat calls it. **Finding before any model was run (2026-12-11):** the chat searches the
+- `product`: `dhra.chat.answer` exactly as the web chat calls it. **Note (2026-12-11, after runs r1-r3):** the chat was then changed to hybrid retrieval (words, meaning, reranker) and now also lists quoted spans that are not word for word in a shown passage (L4) and marks sentences without a citation; the old behaviour is the system `product_literal`, and in the result files r1-r3 `product` means that literal chat. **Finding before any model was run (2026-12-11):** the chat searches the
   whole question as one literal phrase, and a passage is only the matched phrase, not its surroundings. None of the 60
   questions retrieved anything, so this system answers none of them; it can only answer when the user types a phrase that stands
   literally in a source. That is a retrieval limit, not hallucination, and it is reported as such (no-evidence rate).

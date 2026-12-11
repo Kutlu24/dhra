@@ -1336,3 +1336,6 @@ aside .wordmark { gap: .5rem; }
 .graph-legend .key--disputed { border-color: var(--amber); border-top-width: 3px; border-top-style: dashed; }
 .graph-claim { margin: 1.6rem 0; }
 .graph-claim-text { font-family: var(--font-serif); font-size: 1.1rem; }
+
+.unsourced { background: var(--amber-soft); border-bottom: 2px dotted var(--amber); }
+.unsourced-badge { font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--amber); margin-left: .25rem; white-space: nowrap; }

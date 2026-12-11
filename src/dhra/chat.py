@@ -16,11 +16,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dhra import hybrid
 from dhra.citations import check_answer
 from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
 from dhra.evidence import search as evidence_search
 from dhra.models import Passage
 from dhra.repo import DHRARepo
+from dhra.rerank import RerankConfig, Reranker
+from dhra.semantic import EmbedConfig, Embedder
 
 _CHAT_SYSTEM_PROMPT = (
     "You are answering a historian's question using ONLY the evidence excerpts given below, "
@@ -34,6 +37,19 @@ _CHAT_SYSTEM_PROMPT = (
 # the excerpts above stay exactly as ingested either way; this only
 # steers which language the model answers IN.
 _RESPONSE_LANGUAGE_NAMES = {"en": "English", "de": "German", "fr": "French", "it": "Italian"}
+
+
+NO_PASSAGE_NOTE = (
+    "No passage of the corpus shares words with this question, so there is nothing to answer from. "
+    "This is not evidence of non-occurrence."
+)
+
+
+def _retrieval_tools() -> tuple[Embedder | None, Reranker | None]:
+    """Search by meaning and the reranker, as the operator configures them (DHRA_EMBED_*, DHRA_RERANK_*). Whatever is not
+    configured simply does not take part: the word search always does."""
+    embed, rerank = EmbedConfig.from_env(), RerankConfig.from_env()
+    return (Embedder(embed) if embed else None), (Reranker(rerank) if rerank else None)
 
 
 @dataclass(frozen=True)
@@ -54,6 +70,7 @@ def answer(
     max_passages: int = 8,
     lang: str = "en",
     task: str | None = None,
+    retrieval: str = "hybrid",
 ) -> ChatTurnResult:
     """`history`: prior turns as [{"role": "user"|"assistant", "text": ...}, ...] --
     supplied by the caller each time (see module docstring), not stored here.
@@ -61,17 +78,26 @@ def answer(
     graceful "not configured" degradation as the rest of the web UI.
     `lang`: the web UI's selected language (dhra.web.i18n) -- steers which
     language the model answers in, nothing about how evidence is searched
-    or what it says."""
-    response = evidence_search(repo, question, task=task)
-    if not response.evidence:
-        return ChatTurnResult(evidence=(), absence_note=response.absence_note, answer=None)
+    or what it says.
+    `retrieval`: "hybrid" (default) finds passages by words and, where configured, by meaning with a reranker -- a
+    question in ordinary words finds its passage. "literal" is the old exact-phrase search, which finds nothing for a
+    question asked in a sentence. Either way the model is only shown passages of the corpus, each bound to its locator."""
+    if retrieval == "literal":
+        response = evidence_search(repo, question, task=task)
+        found, absence = response.evidence, response.absence_note
+    else:
+        embedder, reranker = _retrieval_tools()
+        found = tuple(hybrid.search(repo, question, embedder=embedder, reranker=reranker, limit=max_passages).passages)
+        absence = None if found else NO_PASSAGE_NOTE
+    if not found:
+        return ChatTurnResult(evidence=(), absence_note=absence, answer=None)
 
     if client is None:
-        return ChatTurnResult(evidence=response.evidence, absence_note=None, answer=None)
+        return ChatTurnResult(evidence=found, absence_note=None, answer=None)
 
     excerpts = "\n".join(
         f"- [{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}] \"{p.text}\""
-        for p in response.evidence[:max_passages]
+        for p in found[:max_passages]
     )
     language_name = _RESPONSE_LANGUAGE_NAMES.get(lang, "English")
     system_prompt = f"{_CHAT_SYSTEM_PROMPT}{DATA_RULE} Answer in {language_name}, regardless of the language of the evidence excerpts."
@@ -84,8 +110,10 @@ def answer(
     try:
         answer_text = log_and_complete(client, repo, purpose="chat_answer", messages=messages, task=task)
     except LLMError as exc:
-        return ChatTurnResult(evidence=response.evidence, absence_note=None, answer=None, llm_error=str(exc))
-    check = check_answer(repo, answer_text, [p.locator for p in response.evidence[:max_passages]])
+        return ChatTurnResult(evidence=found, absence_note=None, answer=None, llm_error=str(exc))
+    check = check_answer(repo, answer_text, [p.locator for p in found[:max_passages]],
+                         passages=list(found[:max_passages]))
     repo.events.append("proposal.checked", purpose="chat_citation", profile=client.config.profile or client.config.model,
-                       proposed=len(check["cited"]) + len(check["unknown"]), rejected=len(check["unknown"]), task=task)
-    return ChatTurnResult(evidence=response.evidence, absence_note=None, answer=answer_text, check=check)
+                       proposed=len(check["cited"]) + len(check["unknown"]), rejected=len(check["unknown"]),
+                       unverified_quotes=len(check["unverified_quotes"]), task=task)
+    return ChatTurnResult(evidence=found, absence_note=None, answer=answer_text, check=check)

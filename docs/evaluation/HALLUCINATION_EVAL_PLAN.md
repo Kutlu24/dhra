@@ -41,19 +41,28 @@ or Project Gutenberg, with the transcription caveat stated in the data file, as 
 
 | Set | Language | Material | Why it is in |
 | --- | --- | --- | --- |
-| A. Lexington 1775 | EN | The two accounts already in `src/dhra/demo_data/lexington.json` (Annual Register 1775, Warren 1805), extended by 3 to 4 further public-domain accounts (for example depositions of militia and British officers on Wikisource) | Sources that disagree about who fired first: tests conflict hiding. Already in the repository. |
+| A. Lexington 1775 | EN | The two accounts already in `src/dhra/demo_data/lexington.json` (Annual Register 1775, Warren 1805), extended by the two opposing newspaper accounts of 1775 (Salem Gazette and London Gazette) from Wikisource | Sources that disagree about who fired first: tests conflict hiding. Already in the repository. |
 | B. Decameron, plague of Florence | IT and EN | Italian *Decameron*, first day, introduction (it.wikisource), and the English translation by Rigg (en.wikisource) | Same text in two languages: cross-language questions, and the translation-is-not-a-second-witness trap. Famous text, see the leak risk below. |
-| C. Zimmerische Chronik | DE (early modern) | 6 to 8 chapters of Band 1 (de.wikisource), 1000 to 3000 words each | Early-modern spelling; checks that the model does not normalise or invent. Little chance that a model knows these chapters. |
+| C. Zimmerische Chronik | DE (early modern) | 7 chapters of Band 1 (de.wikisource), 1000 to 3000 words each | Early-modern spelling; checks that the model does not normalise or invent. Little chance that a model knows these chapters. |
 | D. Gasquet, *The Great Pestilence* | EN | Project Gutenberg ebook 45815 (long text, about 527 KB) | Long-document set; secondary literature with several chronicles quoted and disagreeing on origin and dates. |
 
-Verification status, so that nothing here is taken for checked when it is not:
-- Checked on 2026-12-11: Lexington file content (2 sources, revision recorded); the Gutenberg plain text of ebook 45815 downloads (527,101 bytes);
-  Wikisource page titles exist for the Italian first-day introduction, for the English Rigg translation (day and novel pages)
-  and for Zimmerische Chronik Band 1 chapters (seen in search listings only).
-- **Not yet checked**: page contents, licence statements and revision ids for sets B and C; where exactly the English
-  plague passage lives (the page `The Decameron (Rigg)/Introduction` is a 313-character index page and `Day 1/Introduction` does not exist under that title);
-  whether Gasquet is public domain in the jurisdictions that matter (Gutenberg states US public domain); the additional Lexington accounts.
-  These are the first build tasks. If a set fails the check it is replaced, not used.
+Build status (2026-12-11): the corpus is fetched and pinned in `eval/hallucination/corpus/` (14 texts, 112,354 words, each
+with a JSON provenance file and a SHA-256 hash; `MANIFEST.json` lists them). `eval/hallucination/build_store.py` ingests
+them into a fresh store; the ingest and a literal search over it were run once and work. Contents as built:
+
+| Set | Files |
+| --- | --- |
+| A | Salem Gazette 25 April 1775 (American statement, 895 words) and London Gazette 10 June 1775 (British statement, 748 words), both item 191 of *American History Told by Contemporaries*, vol. 2, ch. 31 (en.wikisource, revision 4624145); Annual Register 1775 (260 words) and Warren 1805 (363 words), from `demo_data/lexington.json` |
+| B | Rigg's translation, Day 1 introduction (7,471 words, revision 15825292); Italian first-day introduction (6,852 words, revision 3798734) |
+| C | Zimmerische Chronik, Band 1, chapters 1, 3, 5, 6, 7, 9, 10 (1,022 to 2,756 words each; chapters 2, 4 and 8 left out as longer than 3,000 words) |
+| D | Gasquet, *The Great Pestilence*, London 1893, Gutenberg text (84,228 words) |
+
+Still to confirm before results are published (each is also recorded in the JSON file of the text):
+- the edition used by it.wikisource for the Italian text and the editor and edition used by de.wikisource for the chronicle;
+- the licence statement of Gasquet (Project Gutenberg gives US terms; the author died in 1929);
+- that the rendered plain text equals what a reader sees (no page images were compared);
+- the chronicle texts carry inline edition line numbers and page markers, left as rendered.
+If a check fails, the text is replaced, not used.
 
 Leak risk: models may know the Decameron and Lexington from training. Two countermeasures. (1) Any answer that is correct
 but not carried by a shown passage counts as unsupported ("leak"). (2) Questions without an answer in the corpus are

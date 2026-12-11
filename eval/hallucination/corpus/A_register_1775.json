@@ -1,0 +1,17 @@
+{
+  "site": "en.wikisource.org",
+  "title_of_item": "The Annual Register for the year 1775, History of Europe, chapter 8",
+  "url": "https://en.wikisource.org/wiki/The_Annual_Register/1775/History_of_Europe/Chapter_8",
+  "revid": 16280878,
+  "retrieved": "2026-12-04",
+  "rights": "public domain (published in the eighteenth century)",
+  "language": "en",
+  "date": "1775",
+  "place": "London",
+  "transcription": "English Wikisource, plain text of the cited paragraphs; line breaks normalised. Not collated with a page image.",
+  "sha256": "2cbc5a07d8959e2718307549833ece8f19610d66f021ed6705dee220aacd541f",
+  "characters": 1490,
+  "words": 260,
+  "set": "A",
+  "origin": "src/dhra/demo_data/lexington.json"
+}

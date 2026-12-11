@@ -1,0 +1,17 @@
+{
+  "site": "en.wikisource.org",
+  "title_of_item": "History of the Rise, Progress, and Termination of the American Revolution, chapter VI",
+  "url": "https://en.wikisource.org/wiki/History_of_the_Rise,_Progress,_and_Termination_of_the_American_Revolution/Chapter_VI",
+  "revid": 11722882,
+  "retrieved": "2026-12-04",
+  "rights": "public domain (published 1805)",
+  "language": "en",
+  "date": "1805",
+  "place": "Boston",
+  "transcription": "English Wikisource, plain text of the cited paragraphs; line breaks normalised. Not collated with a page image.",
+  "sha256": "776dc24447cdb85247ce512e54576afe17aeda9eb88930d89844f33d15498ec6",
+  "characters": 2163,
+  "words": 363,
+  "set": "A",
+  "origin": "src/dhra/demo_data/lexington.json"
+}

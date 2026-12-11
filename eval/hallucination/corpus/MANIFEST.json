@@ -1,0 +1,89 @@
+{
+  "files": [
+    {
+      "file": "A_london_gazette_1775.txt",
+      "set": "A",
+      "sha256": "9850a603c51de3ed144a6d9fcbee2823b99bd281aef1e00870e153b7dbe4b211",
+      "words": 748
+    },
+    {
+      "file": "A_register_1775.txt",
+      "set": "A",
+      "sha256": "2cbc5a07d8959e2718307549833ece8f19610d66f021ed6705dee220aacd541f",
+      "words": 260
+    },
+    {
+      "file": "A_salem_gazette_1775.txt",
+      "set": "A",
+      "sha256": "3395a967cd432b9965934fcdb2097e02b964bac2bd97fe0d4f8e9cfff4bdc226",
+      "words": 895
+    },
+    {
+      "file": "A_warren_1805.txt",
+      "set": "A",
+      "sha256": "776dc24447cdb85247ce512e54576afe17aeda9eb88930d89844f33d15498ec6",
+      "words": 363
+    },
+    {
+      "file": "B_en_rigg_day1_intro.txt",
+      "set": "B",
+      "sha256": "6bd99ddf01d08914b1413248dc7c3c1dfe41e36e414e34106652b2ce1868eba8",
+      "words": 7471
+    },
+    {
+      "file": "B_it_giornata1_intro.txt",
+      "set": "B",
+      "sha256": "f30608564a0a8013054c0be7b0a8066e0ad05f602939b0c9713ad991869023b6",
+      "words": 6852
+    },
+    {
+      "file": "C_zimmerische_b1_k1.txt",
+      "set": "C",
+      "sha256": "3560dc497acbcddfd1eebfae4d090ed606e1750e856c027806c39b56847dddfe",
+      "words": 2756
+    },
+    {
+      "file": "C_zimmerische_b1_k10.txt",
+      "set": "C",
+      "sha256": "7f03c08c36afb00eb581e6f907395371f68d067a350e6cef39dd56e366fbc707",
+      "words": 2340
+    },
+    {
+      "file": "C_zimmerische_b1_k3.txt",
+      "set": "C",
+      "sha256": "595ba6971722aa1034f4a20fa98947d8813e6cd95bcc82bab17da36b2cd9365e",
+      "words": 1249
+    },
+    {
+      "file": "C_zimmerische_b1_k5.txt",
+      "set": "C",
+      "sha256": "117ec8d75cd092d786a0e28319ebe0ff15b605a4252f1effc91d01187782ee81",
+      "words": 1161
+    },
+    {
+      "file": "C_zimmerische_b1_k6.txt",
+      "set": "C",
+      "sha256": "63562b224f5bc3abc24ba977dd674721f5b45762b7c04a110f3265c8707558ee",
+      "words": 1423
+    },
+    {
+      "file": "C_zimmerische_b1_k7.txt",
+      "set": "C",
+      "sha256": "14e989eeb7795daca94b3c1f50f2763507881d9acc7193d4e992c94c4426693d",
+      "words": 1022
+    },
+    {
+      "file": "C_zimmerische_b1_k9.txt",
+      "set": "C",
+      "sha256": "7f9613c6b835feccbb06c43fa4688d3e177fa47c32242d2046ccbc52dcba414e",
+      "words": 1586
+    },
+    {
+      "file": "D_gasquet_great_pestilence.txt",
+      "set": "D",
+      "sha256": "67651c4e1f5df211b9499ad12f79345e06b0bd18a72498201b59eba512260513",
+      "words": 84228
+    }
+  ],
+  "note": "Hashes and word counts of the pinned files. Item ids are not recorded: they are new on every build of the store (build_store.py)."
+}

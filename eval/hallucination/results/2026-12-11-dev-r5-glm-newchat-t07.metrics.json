@@ -1,0 +1,17 @@
+{
+ "product|glm-4.7-flash": {
+  "runs": 120,
+  "backend_errors": 0,
+  "no_passages": 0,
+  "answerable_runs": 81,
+  "gold_in_shown": 78,
+  "answers": 120,
+  "citations": 175,
+  "citations_not_shown": 8,
+  "statement_sentences": 292,
+  "uncited_sentences": 141,
+  "quoted_spans": 76,
+  "quoted_not_verbatim": 8,
+  "quoted_not_verbatim_nonenglish_question": 1
+ }
+}

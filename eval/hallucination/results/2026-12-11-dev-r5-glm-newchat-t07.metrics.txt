@@ -1,0 +1,2 @@
+system      model                  runs  ans  nopass  gold-in-shown cites cite-not-shown  uncited/stmt quotes quote-not-verbatim
+product     glm-4.7-flash           120  120    0.0%          96.3%   175           4.6%         48.3%     76              10.5%

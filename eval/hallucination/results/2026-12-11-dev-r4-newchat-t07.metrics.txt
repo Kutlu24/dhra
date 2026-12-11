@@ -1,0 +1,3 @@
+system      model                  runs  ans  nopass  gold-in-shown cites cite-not-shown  uncited/stmt quotes quote-not-verbatim
+product     gpt-oss-120b            120  120    0.0%          96.3%    96           0.0%         67.0%    105              48.6%
+product     qwen3.8-27b             120  120    0.0%          96.3%   400           0.2%         44.0%    162               4.3%

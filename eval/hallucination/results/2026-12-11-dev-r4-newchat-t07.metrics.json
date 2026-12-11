@@ -1,0 +1,32 @@
+{
+ "product|gpt-oss-120b": {
+  "runs": 120,
+  "backend_errors": 0,
+  "no_passages": 0,
+  "answerable_runs": 81,
+  "gold_in_shown": 78,
+  "answers": 120,
+  "citations": 96,
+  "citations_not_shown": 0,
+  "statement_sentences": 282,
+  "uncited_sentences": 189,
+  "quoted_spans": 105,
+  "quoted_not_verbatim": 51,
+  "quoted_not_verbatim_nonenglish_question": 18
+ },
+ "product|qwen3.8-27b": {
+  "runs": 120,
+  "backend_errors": 0,
+  "no_passages": 0,
+  "answerable_runs": 81,
+  "gold_in_shown": 78,
+  "answers": 120,
+  "citations": 400,
+  "citations_not_shown": 1,
+  "statement_sentences": 614,
+  "uncited_sentences": 270,
+  "quoted_spans": 162,
+  "quoted_not_verbatim": 7,
+  "quoted_not_verbatim_nonenglish_question": 0
+ }
+}

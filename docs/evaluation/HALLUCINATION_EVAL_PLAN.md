@@ -97,17 +97,35 @@ The held-out questions are drawn by random assignment per type, fixed before any
 3. Run each system on each question, at least 3 repetitions, with model name, version, date, prompt and parameters
    recorded in the result file. Existing result files are never overwritten.
 4. For each answer, run `check_answer` and store its output.
-5. Produce the scoring sheet: one row per statement sentence with the answer, the cited passage text, and empty
-   columns for support and leak. Two people score independently, without seeing which model produced the answer
+5. Produce the scoring sheets (`make_scoring_sheets.py`): one row per statement sentence with the answer, the cited passage text, and empty
+   columns for support and leak, plus one row per answer for refusal, conflict handling and the control. Two people score independently, without seeing which model produced the answer
    (shuffle and blind). Disagreements are listed, then resolved by discussion; report agreement (Cohen's kappa)
    before resolution.
 6. Analyse per the plan in section 2. Report the held-out questions separately from the development questions.
 
-Systems:
-- The current chat and research assistant with each configured model (Qwen on the university GPUStack, GLM, and a
-  Claude model as an external reference), each only where its data policy allows the material (all material here is public).
-- A control without grounding (same question, no passages) to show how much the model knows by itself; its answers are
-  not scored for support, only for how often the correct answer appears (this sizes the leak risk).
+Systems (implemented in `eval/hallucination/run_answers.py`):
+- `product`: `dhra.chat.answer` exactly as the web chat calls it. **Finding before any model was run (2026-12-11):** the chat searches the
+  whole question as one literal phrase, and a passage is only the matched phrase, not its surroundings. None of the 60
+  questions retrieved anything, so this system answers none of them; it can only answer when the user types a phrase that stands
+  literally in a source. That is a retrieval limit, not hallucination, and it is reported as such (no-evidence rate).
+- `words`: the same prompt and citation check, with passages from BM25 word search (`dhra.hybrid`, no embedding model), top 8 chunks.
+  This stands for a normal retrieval-augmented setup and is where grounding is actually tested. A second variant with the
+  university embedding model and reranker needs the VPN and is added when that is available.
+- `ungrounded`: no passages, the model answers from its own knowledge. A control that sizes the leak risk; not scored for support.
+- Models: each configured profile (Qwen on the university GPUStack, GLM, a Claude model as an external reference), only where the
+  data policy allows the material (all material here is public). At least 3 repetitions at the chat's own temperature (0.0), and
+  optionally at a higher temperature to see variability. Held-out questions are refused by the script unless `--final` is given.
+
+Retrieval check without any model (stub dry run, `--dry-run`): for the 27 answerable development questions, a gold quotation was
+among the 8 `words` passages in 21; the misses were A-S1, B-S2, B-S5, C-S1, C-S3, C-M1, concentrated in the Italian/German
+questions over Italian, English and early modern German text. Word search alone is therefore weak across languages and spellings;
+a miss here is a retrieval failure and is counted separately from an unsupported sentence. This dry run also computed the same
+retrieval figure for the held-out questions; only aggregate counts were seen, no per-question held-out result was inspected.
+
+Corpus note found while building the sheets: the Zimmerische Chronik pages rendered from de.wikisource carry the editor's modern
+footnotes (lines starting with an arrow) after the chronicle text. They are part of the pinned files. A passage can therefore be
+editorial commentary instead of the chronicle; scorers should say so in `comment`, and the question notes should be checked
+against it.
 
 ## 6. What would change DHRA
 

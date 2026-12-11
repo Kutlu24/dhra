@@ -21,3 +21,5 @@ image-vulnerabilities.ci.json
 
 # blinding keys: keep local, never commit
 eval/hallucination/scoring/*/key.json
+# raw per-answer results name the system and model, which would unblind scorers
+eval/hallucination/results/*.jsonl

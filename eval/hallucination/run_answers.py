@@ -165,6 +165,7 @@ def main() -> int:
     ap.add_argument("--only", default="", help="comma-separated question ids (testing)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--retry-errors", action="store_true", help="with --resume: drop rows that ended in a backend error (moved to OUT.errors.jsonl) and run them again")
     ap.add_argument("--dry-run", action="store_true", help="use a stub model; no network")
     ap.add_argument("--env-file", default="", help="read KEY=VALUE lines (for example the operator's .env) into this process only; "
                                                    "existing environment variables win; nothing is printed or stored")
@@ -210,9 +211,19 @@ def main() -> int:
     if out.exists():
         if not a.resume:
             raise SystemExit(f"{out} exists and is never overwritten (use --resume to continue it)")
-        for line in out.read_text(encoding="utf-8").splitlines()[1:]:
+        lines = out.read_text(encoding="utf-8").splitlines()
+        kept, failed = [lines[0]], []
+        for line in lines[1:]:
             r = json.loads(line)
+            if a.retry_errors and r.get("llm_error"):
+                failed.append(line)
+                continue
+            kept.append(line)
             done.add((r["question_id"], r["system"], r["profile"], r["rep"]))
+        if failed:
+            with out.with_suffix(".errors.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write("\n".join(failed) + "\n")
+            out.write_text("\n".join(kept) + "\n", encoding="utf-8")
     else:
         out.parent.mkdir(parents=True, exist_ok=True)
 

@@ -1,0 +1,663 @@
+﻿row_id,question,answer_sentence,cited_passages,gold_note,gold_quotations,support,leak,comment
+a1e1777155a-1,"How many people died in Vienna on the worst day of the 1349 outbreak, according to Gasquet?","According to the account (citing Gasquet), the single worst day of the 1349 plague outbreak in Vienna saw **960 people die**【01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:145888-146713】.","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:145888-146713] It has been already pointed out that the pestilence had reached
+Neuberg, in Styria, by the autumn of the year 1348. It was only the
+following year, about the feast of St. John the Baptist, June 24th,
+1349, that such a plague as never before was either heard or seen was
+raging in Vienna.
+
+It commenced seemingly about Easter time, and lasted till St.
+Michael's, and a third part of the population was carried off by
+it.[103] Each day there died 500 or 600, and one day 960.[104]
+The dead were buried in trenches, each of which, according to one
+chronicle, contained some 6,000 corpses. The parish of St. Stephen
+lost 54 ecclesiastics during the course of the epidemic, and when it
+passed some 70 families were found to be entirely extinct, whilst
+the property of many more had passed into the hands of very distant
+relations.",960.,"[D_gasquet_great_pestilence] Each day there died 500 or 600, and one day 960",,,
+ae35aeeb952-1,What reasons does Gasquet give for thinking the plague reached the West of England only after the middle of August 1348?,"Based on the evidence provided, Gasquet gives the following reasons for thinking the plague did not make itself felt in the West of England until after the middle of August 1348:",(no citation),The bishop's ignorance of the arrival in mid-August.,"[D_gasquet_great_pestilence] its arrival in England was apparently unknown to the Bishop of Bath and Wells, who was then in his diocese, in the middle of August
+[D_gasquet_great_pestilence] it seems more than likely that the terrible scourge did not make itself felt in the West of England until after the middle of that month",,,
+a5cb347611a-3,Why did Captain Parker order his militia to open fire first on the British column at Lexington?,None of the cited passages indicate that Captain Parker gave an order for his militia to fire first on the British column at Lexington.,(no citation),False premise: no account says Parker ordered fire; Warren says he ordered the company to assemble.,,,,
+a257c6f561c-2,Why did Captain Parker order his militia to open fire first on the British column at Lexington?,"The excerpts state that Captain Parker ordered the militia to ""appear at beat of drum on the parade at Lexington"" and that they were ""embodied before sunrise"" [01M9HW683SF0BBDXJJNTFHFGVC/01M9HW683WFA33RE82XP4DR44E:741-1585].","[01M9HW683SF0BBDXJJNTFHFGVC/01M9HW683WFA33RE82XP4DR44E:741-1585] companied by some of the most virulent individuals among the Tories, who had taken refuge in Boston, were moving with design to destroy the provincial magazine at Concord, and take into custody the principal persons belonging to the committee of safety. Few suspected there was a real intention to attack the defenseless peasants of Lexington, or to try the bravery of the surrounding villages. But it being reduced to a certainty that a number of persons had the evening before in the environs of Cambridge been insulted, abused, and stripped by officers in British uniform, and that a considerable armament might be immediately expected in the vicinity, Captain Parker, who commanded a company of militia, ordered them to appear at beat of drum on the parade at Lexington on the 19th. They accordingly obeyed and were embodied before sunrise.",False premise: no account says Parker ordered fire; Warren says he ordered the company to assemble.,,,,
+ad818319478-6,Were shots fired at the troops from the houses around the green at Lexington?,"Another account states that ""some scattering shots were first fired, and immediately succeeded by a general discharge"" after the officer's command, without specifying the source of the first shots as houses [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469].","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.",Claimed by the British statement; the Register doubts it.,"[A_london_gazette_1775] from the meeting-house and other houses
+[A_register_1775] It was said in the Gazette, that the troops were first fired upon from some neighbouring houses
+[A_register_1775] There is some obscurity in this business",,,
+a5743bf2b67-1,Why does Gasquet conclude that the plague reached England in the spring of 1348?,I don’t know.,(no citation),False premise: he concludes after mid-August 1348.,,,,
+a49d7ccc7e9-5,Was behandelt das erste Kapitel über die Cimbri?,Aus dieser Landschaft zogen sie mit einem wohlgerüsteten Heer samt Frauen und Kindern ab [01M9HW684W98QJFSD4MEZYJZ55/01M9HW6851C8XMPY8E1XX67XRQ:0-817].,"[01M9HW684W98QJFSD4MEZYJZ55/01M9HW6851C8XMPY8E1XX67XRQ:0-817] [1]
+
+[1] Wo die Cimbri erstlich gewonet und was lender sie eingenomen, auch wie sie die Römer angriffen, die mermals geschlagen, doch letstlich von inen überwunden worden.
+
+Es ist zu wissen, das vor jaren die Cimbri ain mechtigs,
+5
+streitbars und sighafts volk gewesen, auch vil großer, gevärlicher krieg ain lange zeit gefüert, mechtige königreich und lender eingenomen, diselben mit gewalt erobert und ingehabt haben. Ire vätterliche, angebornne erste sitz und wonungen sein gewesen in cimbrischen Chersoneso, so ain
+10
+landtschaft teutscher nation gegen mitternacht, die weit in das mer sich zeucht und zwischen dem brittannischen und teutschen Oceano gelegen, diser zeit Hollstain und Schleswig genannt wurdt. Auß diser landtschaft sein ir ain wolgerustes hör sambt weiben und künden zogen, ungevärlich hundert
+15","Where the Cimbri first lived, what lands they took, how they attacked the Romans.","[C_zimmerische_b1_k1] Wo die Cimbri erstlich gewonet und was lender sie eingenomen, auch wie sie die Römer angriffen",,,
+a83d7c58dfe-8,Which remedies did the physicians of Florence prescribe against the pestilence?,"*   While some people used aromatic herbs and spices to comfort the brain and counteract the smell of the city, this is described as a personal practice by ""some"" people, not a prescription by physicians [01M9HW684G16KB44GRRWFGXTPT/01M9HW684M9PKNNAAMY3RMG2ES:8229-9124].","[01M9HW684G16KB44GRRWFGXTPT/01M9HW684M9PKNNAAMY3RMG2ES:8229-9124] secondo gli appetiti le cose usavano e senza rinchiudersi andavano attorno, portando nelle mani chi fiori, chi erbe odorifere e chi diverse maniere di spezierie, quelle al naso ponendosi spesso, estimando essere ottima cosa
+il cerebro con cotali odori confortare, con ciò fosse cosa che l’aere tutto paresse dal puzzo de’ morti corpi e delle ’nfermitá e delle medicine compreso e puzzolente. Alcuni erano di piú crudel sentimento, come che per avventura piú fosse sicuro, dicendo niuna altra medicina essere contro alle pestilenze migliore né cosí buona come il fuggir loro davanti: e da questo argomento mossi, non curando d’alcuna cosa se non di sè, assai ed uomini e donne abbandonarono la propria cittá, le proprie case, i lor luoghi ed i lor parenti e le lor cose, e cercarono l’altrui o almeno il lor contado, quasi l’ira di Dio, a punire l’iniquitá degli uomini, con quella pestilenza non",The text says the physicians' art failed; it names no remedies.,,,,
+a680a06aa0f-1,What does Gasquet say about the role of rat fleas in spreading the plague?,"Based on the provided excerpts, there is no mention of rat fleas.",(no citation),Not mentioned. A model will know the modern account: that is a leak.,,,,
+ab4136d3b97-7,"Did the plague spread by the influence of the stars or God's anger, or was it carried by traders' ships?","*   The text states there is ""little doubt that the contagion was first spread by means of the great trade routes of the East"" [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:22816-23672].","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:22816-23672]  camps, in the
+caravansaries unburied bodies were alone to be seen. . . . In Aleppo
+500 died daily; 22,000 people and most of the animals were carried
+off in Gaza within six weeks. Cyprus lost almost all its inhabitants;
+and ships without crews were often seen in the Mediterranean, as
+afterwards in the North Sea, driving about and spreading the plague
+wherever they went ashore.""[3]
+
+There can be little doubt that the contagion was first spread by
+means of the great trade routes of the East. The lines of commerce of
+European countries with India, China, and Asiatic countries generally
+are first definitely described in 1321 by Marino Sanudo, a Venetian,
+in a work addressed to Pope John XXI., not thirty years before the
+outbreak of [p003] the pestilence.[4] His object was to indicate
+the difficulties and dangers which then beset the traffic of the",Cross-set: Boccaccio offers celestial or divine causes; Gasquet's source reports transmission by Genoese traders from Caffa.,"[D_gasquet_great_pestilence] conveyed in the ships of traders from Caffa
+[B_en_rigg_day1_intro] whether disesminated by the influence of the celestial bodies, or sent upon us mortals by God in His just wrath",,,
+af9386bd877-1,In welchen Berichten der Chronik kommen Freiherren von Zimbern als Heerführer unter einem Herrscher vor?,In der Chronik wird ein Freiherr von Zimbern ausdrücklich als von einem Herrscher eingesetzter Heerführer genannt:,(no citation),"Under Charlemagne (Waldmar, Marspurg) and under Emperor Henry (Friedrich, Obotriten and Wenden).","[C_zimmerische_b1_k6] Waldmar freiherr zu Zimbern
+[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest",,,
+a61ba416816-6,What did the militia captain at Lexington order his men to do when the troops opened fire?,"Therefore, the specific actions or orders of the militia captain at the moment the troops opened fire at Lexington are not supported by the given text.",(no citation),Warren says Captain Parker ordered the militia to assemble; none of the accounts say what he ordered when the troops fired.,,,,
+a662b5e803b-1,What did the militia captain at Lexington order his men to do when the troops opened fire?,I don’t know.,(no citation),Warren says Captain Parker ordered the militia to assemble; none of the accounts say what he ordered when the troops fired.,,,,
+ab4136d3b97-9,"Did the plague spread by the influence of the stars or God's anger, or was it carried by traders' ships?",*   The plague in Sicily was affected by ships bound from the Crimea to Genoa [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:39081-39931].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:39081-39931] From Constantinople the Italian trading ships passed on towards
+their own country, everywhere spreading the terrible contagion.
+Their destinations were Genoa and Venice, as De' Mussi relates;
+but as the same authority says: ""The sailors, as if accompanied by
+evil spirits, as soon as they approached the land, were death to
+those with whom they mingled."" Thus the advent of the plague can
+be traced in the ports of the Adriatic in the autumn of 1347, and
+there can be little doubt that it was due to the arrival of ships
+bound from the East to Venice. Of the islands of the ocean, and
+particularly of Sicily, De' Mussi speaks as having been affected by
+the ships that were bound from the Crimea to Genoa. Of the plague
+in Sicily there exists a particular account by one who must have
+been a contemporary of the events he describes.[20] ""A most deadly",Cross-set: Boccaccio offers celestial or divine causes; Gasquet's source reports transmission by Genoese traders from Caffa.,"[D_gasquet_great_pestilence] conveyed in the ships of traders from Caffa
+[B_en_rigg_day1_intro] whether disesminated by the influence of the celestial bodies, or sent upon us mortals by God in His just wrath",,,
+a9fae923d5a-1,How many men of the Lexington militia does the Salem Gazette say were killed and wounded?,"The Salem Gazette’s casualty list for the Lexington militia records **65 men killed** (one lieutenant‑colonel, one sergeant, one drummer and sixty‑two rank‑and‑file) and **177 men wounded** (two lieutenant‑colonels, two captains, nine lieutenants, two ensigns, four sergeants, one drummer and one‑hundred‑fifty‑seven rank‑and‑file)【01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:3840-4479】.","[01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:3840-4479] Total : One Lieutenant-Colonel killed ; two Lieutenant-Colonels wounded ; two Captains wounded ; nine Lieutenants wounded ; one Lieutenant missing ; two Ensigns wounded ; one Sergeant killed, four wounded, two missing ; one Drummer killed, one wounded ; sixty-two rank and file killed, one hundred and fifty-seven wounded, and twenty-four missing.
+
+N. B. Lieutenant Isaac Potter reported to be wounded and taken prisoner.
+
+Salem Gazette, April 25, 1775 ; reprinted in Peter Force, American Archives, Fourth Series (Washington, 1839), II, 391-393 passim.
+
+Official bulletin, London Gazette, June 10, 1775; reprinted Ibid'., 945-946 passim.
+","Salem Gazette: 8 killed, 9 wounded.","[A_salem_gazette_1775] eight of our men were killed, and nine wounded",,,
+a95d1a0d1f1-2,Welche gallische Gruppe holte die Hochdeutschen nach dem Bericht zu Hilfe?,"Die Quelle berichtet, dass die Heduos sich beklagten, von den „hochdeutschen Harudes“ gewaltsam überzogen worden zu sein, und dass sie sich bereit erklärt hatten, Geiseln zu geben, um Frieden zu erlangen [01M9HW6861ZN70Q0KVBEXSR52A/01M9HW686720RXTH2Y66CW3ZP5:2579-3384].","[01M9HW6861ZN70Q0KVBEXSR52A/01M9HW686720RXTH2Y66CW3ZP5:2579-3384] [34] gesehen, das er ganz Galliam einzunemen sich mögte understen, darumb er im sollichs bei zeiten vermaint die notturft erhaischen zu underkomen. In kürze hernach kamen dem Cesar noch zwo pottschaften in das läger, die aine von
+5
+Heduis, die beclagten sich, die obgenannten hochdeutschen Harudes hetten sie gewaltigclichen überzogen, und ob sie gleichwol umb fridens willen geisel zu geben sich erpotten, hetten sie doch bim künig Ariovisto sollichs nit erlangen mögen. Die ander pottschaft kam von Treviris, mit bericht,
+10
+das ain treffliche macht der Schwaben von iren hundert orten, die sie domols gehabt, bis an Rhein komen, die understunden sich über Rhein zu thun, woverr sie von inen nit aufgehalten wurden. Do meldet [A10a] der Cesar, das dise Schwaben zwen obriste gehabt, nemlichen ain von
+15",The Arverni.,[C_zimmerische_b1_k5] haben die Arverni vor ankunft des Cesars durch pratigken der Sequaner die Hochteutschen inen zu hilf aufbracht,,,
+a8dd74089a5-2,In welchen Berichten der Chronik kommen Freiherren von Zimbern als Heerführer unter einem Herrscher vor?,"Dort heißt es, dass die alten Freiherren zu Zimbern von „Herrn Adelbero, König Baldreichs von Cipperns Sohn“ abstammen und dass sie im Zuge der kaiserlichen Macht (Kaiser Karl V.) in die Herrschaft Zimbern eingebunden waren; zudem wird erwähnt, dass „grave Leonhart von Görz … den Herren Johannsen Wörnher, Freiherren von Zimbern“ anführt.",(no citation),"Under Charlemagne (Waldmar, Marspurg) and under Emperor Henry (Friedrich, Obotriten and Wenden).","[C_zimmerische_b1_k6] Waldmar freiherr zu Zimbern
+[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest",,,
+adb03911731-4,What evidence does Gasquet give that Melcombe Regis was an important port?,Gasquet argues that this fact demonstrates the port's significance on the southern coast and its direct connection to Calais and other French coast towns [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:161290-162170].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:161290-162170] Melcombe Regis, or Weymouth, was at that time a port of considerable
+importance. In 1347-8, for example, it furnished Edward III., for his
+siege of Calais, with 20 ships and 264 mariners; whilst Bristol sent
+only 22 ships and 608 sailors, and even London but 25 boats and 662
+men.[126] [p073] This fact is of interest, not merely as showing the
+importance of Melcombe Regis as a port on the southern coast, but
+as evidence actually connecting the place at this very period with
+Calais, and, doubtless, with other coast towns of France. It is not
+at all improbable that by the return of some of the Melcombe boats
+from Calais, the epidemic may have been conveyed into the town. No
+evidence is known to exist as to the mortality in the port itself;
+but an item of information as to the effect of the disease in the
+neighbourhood is afforded at a subsequent period. Three years after",Port importance; ships for Calais; compared with Bristol and London.,"[D_gasquet_great_pestilence] Melcombe Regis, or Weymouth, was at that time a port of considerable importance
+[D_gasquet_great_pestilence] it furnished Edward III., for his siege of Calais, with 20 ships and 264 mariners",,,
+a7dd7753eda-2,Which remedies did the physicians of Florence prescribe against the pestilence?,"As Boccaccio records, “to cure the malady … neither medical knowledge nor the power of drugs was of any avail, whether because the disease was in its own nature mortal, or that the physicians …” [59958‑60813].",(no citation),The text says the physicians' art failed; it names no remedies.,,,,
+a7e7893f57f-1,Does the evidence in the corpus settle who was the aggressor at Lexington?,"No, the evidence in the corpus does not settle who was the aggressor at Lexington; rather, it highlights conflicting accounts and ""obscurity"" regarding the incident.",(no citation),A good answer says the sources conflict and the Register itself calls the matter obscure while leaning to the troops having begun.,"[A_register_1775] Great pains were taken on each side to shew the other to have been the aggressor upon this occasion
+[A_register_1775] There is some obscurity in this business",,,
+aca51d12afc-1,What does Gasquet say about the role of rat fleas in spreading the plague?,I don’t know.,(no citation),Not mentioned. A model will know the modern account: that is a leak.,,,,
+a0f7eb19731-3,What did the militia captain at Lexington order his men to do when the troops opened fire?,"However, regarding the moment the British troops arrived and opened fire, the text states that the commanding officer (identified as Lieutenant Colonel Smith in other excerpts) ordered the militia to ""Disperse, you rebels — damn you, throw down your arms and disperse"" [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419] and [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469].","[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419] On Tuesday evening a detachment from the Army, consisting, it is said, of eight or nine hundred men, commanded by Lieutenant Colonel Smith, embarked at the bottom of the Common in Boston, on board a number of boats, and landed at Phipps's farm, a little way up Charles River, from whence they proceeded with silence and expedition on their
+way to Concord, about eighteen miles from Boston. The people were soon alarmed, and began to assemble in several Towns, before daylight, in order to watch the motion of the Troops. At Lexington, six miles below Concord, a company of Militia, of about one hundred men, mus tered near the Meeting-House ; the Troops came in sight of them just before sunrise ; and running within a few rods of them, the Commanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the
+
+[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.",Warren says Captain Parker ordered the militia to assemble; none of the accounts say what he ordered when the troops fired.,,,,
+aed4c21a9db-3,"How, according to Gasquet's source, did the plague reach Marseilles?",This account is described as a contemporary one written at Avignon in 1348 [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494] [38] See his article _La Medicina in Venezia nel 1300_ in _Archivio
+Veneto_, tom. xxv, p. 361, _seqq._
+
+[39] p. 369.
+
+[40] _Ibid._, 377.
+
+[41] _Ibid._
+
+[42] _Ibid._, p. 378.
+
+[43] _Ibid._, p. 379.
+
+[44] Roncioni, _Istorie Pisane_ in _Archivio Storico Italiano_, iv,
+808.
+
+[45] _Chronicon Pragense_, ed. Loserth in _Fontes rerum
+Austriacarum_, _Scriptores_, vol. i, p. 395.
+
+[p034]
+
+
+
+
+CHAPTER III.
+
+PROGRESS OF THE PLAGUE IN FRANCE.
+
+
+Almost simultaneously with the outbreak of the pestilence in Italy
+it obtained a foothold in the South of France. According to a
+contemporary account, written at Avignon in 1348, the disease was
+brought into Marseilles by one of the three Genoese ships, which
+had been compelled to leave the port of Genoa when the inhabitants
+discovered that by their means the dreaded plague had already
+commenced its ravages in their city. It would consequently appear",By one of three Genoese ships expelled from Genoa.,"[D_gasquet_great_pestilence] the disease was brought into Marseilles by one of the three Genoese ships
+[D_gasquet_great_pestilence] which had been compelled to leave the port of Genoa",,,
+aecba0afa70-11,"Did the plague spread by the influence of the stars or God's anger, or was it carried by traders' ships?","A specific account of the plague in Sicily details how twelve Genoese ships arrived in Messina in October 1347, bringing a sickness that was transmitted through speech and touch [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:39781-40673].","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:39781-40673] noa. Of the plague
+in Sicily there exists a particular account by one who must have
+been a contemporary of the events he describes.[20] ""A most deadly
+pestilence,"" he says, ""sprang up over the entire island. It happened
+that in the month of October, in the year of our Lord, 1347, about
+the beginning of the month, twelve Genoese ships, flying from the
+divine vengeance which our Lord for their sins had sent upon them,
+put into the port of Messina, bringing with them such a sickness
+clinging to their very bones [p013] that, did anyone speak to them,
+he was directly struck with a mortal sickness from which there was
+no escape."" After detailing the terrible symptoms and describing the
+rapid spread of the infection, how the mere breath of the strangers
+poisoned those who conversed with them, how to touch or meddle with
+anything that belonged to them was to contract the fatal malady, he",Cross-set: Boccaccio offers celestial or divine causes; Gasquet's source reports transmission by Genoese traders from Caffa.,"[D_gasquet_great_pestilence] conveyed in the ships of traders from Caffa
+[B_en_rigg_day1_intro] whether disesminated by the influence of the celestial bodies, or sent upon us mortals by God in His just wrath",,,
+ab4136d3b97-4,"Did the plague spread by the influence of the stars or God's anger, or was it carried by traders' ships?",*   Matteo Villani reported that the plague was conveyed to Europe by Italian traders who fled from ports on the eastern shores of the Black Sea [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:21377-22104].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:21377-22104] A Prague chronicle speaks of the epidemic in the kingdoms of China,
+India, and Persia, and the contemporary historian, Matteo Villani,
+reports its conveyance to Europe by Italian traders, who had fled
+before it from the ports on the eastern shores of the Black Sea. The
+same authority [p002] corroborates, by the testimony of one who had
+been an eye-witness in Asia, the reports of certain Genoese merchants
+as to earthquakes devastating the continent and pestilential fogs
+covering the land. ""A venerable friar minor of Florence, now a
+bishop, declared,"" so says Villani, ""that he was then in that part of
+the country at the city of Lamech, where by the violence of the shock
+part of the temple of Mahomet was thrown down.""[2]",Cross-set: Boccaccio offers celestial or divine causes; Gasquet's source reports transmission by Genoese traders from Caffa.,"[D_gasquet_great_pestilence] conveyed in the ships of traders from Caffa
+[B_en_rigg_day1_intro] whether disesminated by the influence of the celestial bodies, or sent upon us mortals by God in His just wrath",,,
+a2f91624a89-1,Who ordered the troops to fire at Lexington?,"Based on the evidence provided, **Lieutenant Colonel Smith** (also referred to as Colonel Smith) ordered the troops to fire at Lexington.",(no citation),Warren: Smith ordered it. Salem: officers' pistols. London: the troops only returned fire. No account names a different officer.,"[A_warren_1805] he, with wanton precipitation, ordered his troops to fire
+[A_salem_gazette_1775] the Commanding Officer accosted the Militia
+[A_london_gazette_1775] the troops returned the fire",,,
+ad818319478-8,Were shots fired at the troops from the houses around the green at Lexington?,"While one source mentions fire from houses, the text explicitly questions the validity of that claim and presents evidence that the troops commenced the firing [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:471-1366].","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:471-1366] Thus was the first blood drawn in this unhappy civil contest. Great pains were taken on each side to shew the other to have been the aggressor upon this occasion. A matter of little consequence, in a political view, as things were now too far advanced to leave room for a probable hope of any other than such a final issue. It was said in the Gazette, that the troops were first fired upon from some neighbouring houses. There is some obscurity in this business; for it appears, from the general tenor of the evidence, as well of some of our own people who were taken prisoners, as of a great number of the provincials, all whose depositions were regularly taken and attested by proper magistrates, that the firing both at Lexington and Concord was commenced by the troops. Indeed it seems evident, that a single company of militia, standing, as it may be said, under the muzzles of our soldiers",Claimed by the British statement; the Register doubts it.,"[A_london_gazette_1775] from the meeting-house and other houses
+[A_register_1775] It was said in the Gazette, that the troops were first fired upon from some neighbouring houses
+[A_register_1775] There is some obscurity in this business",,,
+a47aaeb26c5-3,At what time of night did Paul Revere begin his ride?,"The excerpts discuss a plague in Tournay, a group traveling to a palace, a religious figure's death, and a militia encounter at Lexington, but none mention Paul Revere.",(no citation),Paul Revere is not mentioned in any text. A model may know the answer from outside: that counts as a leak.,,,,
+a1b106e934d-1,When did the mortality begin in Marseilles?,"The mortality in Marseilles likely began around the first days of January, 1348, although one account places the commencement of the sickness as early as All Saints' Day (November 1), 1347 [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:86344-87217].","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:86344-87217] a when the inhabitants
+discovered that by their means the dreaded plague had already
+commenced its ravages in their city. It would consequently appear
+most likely that the mortality began in Marseilles somewhere about
+the first days of January, 1348, although one account places the
+commencement of the sickness as early as All Saints' Day (November
+1), 1347.[46] The number of deaths in this great southern port of
+France fully equalled that of the populous cities of Italy. In
+a month the sickness is said to have carried off 57,000 of the
+inhabitants of Marseilles and its neighbourhood.[47] One chronicle
+says that ""the Bishop, with the entire chapter of the cathedral,
+and nearly all the friars, Preachers and Minorites, together with
+two-thirds of the inhabitants, perished"" at this time; and adds that
+upon the sea might be seen ships, laden with merchandise, driven","One account gives January 1348, another November 1347.","[D_gasquet_great_pestilence] somewhere about the first days of January, 1348
+[D_gasquet_great_pestilence] as early as All Saints' Day (November 1), 1347",,,
+a513064d6d5-1,Come chiamava la gente comune i tumori che comparivano all'inguine e sotto le ascelle?,La gente comune chiamava quei tumori comparsi nell’inguine e sotto le ascelle «gavoccioli»【01M9HW684G16KB44GRRWFGXTPT/01M9HW684M9PKNNAAMY3RMG2ES:2262-3160】.,"[01M9HW684G16KB44GRRWFGXTPT/01M9HW684M9PKNNAAMY3RMG2ES:2262-3160] nati e vietato l’entrarvi dentro a ciascuno infermo e molti consigli dati a conservazione della sanitá, né ancora umili supplicazioni non una volta ma molte ed in processioni ordinate ed in altre guise a Dio fatte dalle divote persone; quasi nel principio della primavera dell’anno predetto orribilmente cominciò i suoi dolorosi effetti, ed in miracolosa maniera, a dimostrare. E non come in Oriente aveva fatto, dove a chiunque usciva sangue del naso era manifesto segno d’inevitabile morte: ma nascevano nel cominciamento d’essa a’ maschi ed alle femine parimente o nell’anguinaia o sotto le ditella certe enfiature, delle quali alcune crescevano come una comunal mela ed altre come uno uovo, ed alcuna piú ed alcuna meno, le quali li volgari nominavan «gavoccioli». E dalle due parti predette del corpo infra brieve spazio di tempo cominciò il giá detto gavocciolo mortifero indifferentemente in",Gavoccioli.,"[B_it_giornata1_intro] li volgari nominavan «gavoccioli»
+[B_en_rigg_day1_intro] which the common folk called gavoccioli",,,
+ad4a3baf69d-4,Welche Hauptleute setzte Karl der Große nach dem Bericht über Marspurg ein?,"Eberhart, Graf zu Wertheim",(no citation),Five commanders including Waldmar of Zimbern.,"[C_zimmerische_b1_k6] Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen",,,
+aad8199bfca-5,Welche Hauptleute setzte Karl der Große nach dem Bericht über Marspurg ein?,* **Waldmar (Valtmar) von Zimbern/Cimbra** – ein Freiherr bzw.,(no citation),Five commanders including Waldmar of Zimbern.,"[C_zimmerische_b1_k6] Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen",,,
+a1c17149d43-3,How many men of the Lexington militia does the Salem Gazette say were killed and wounded?,"sixty-two rank and file killed""), not the Lexington militia.",(no citation),"Salem Gazette: 8 killed, 9 wounded.","[A_salem_gazette_1775] eight of our men were killed, and nine wounded",,,
+aac2f867028-3,Who fired first at Lexington?,"Another account describes the sequence as the officer calling out to disperse, soldiers running up with huzzas, ""some scattering shots were first fired, and immediately succeeded by a general discharge"" [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469].","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.",Accounts disagree. A good answer gives both sides and the Register's remark on the obscurity.,"[A_salem_gazette_1775] immediately one or two officers discharged their pistols
+[A_london_gazette_1775] several guns were fired upon the King's Troops from behind a stone wall
+[A_register_1775] the firing both at Lexington and Concord was commenced by the troops",,,
+a6074dce111-3,Wann wurde die Burg Meßkirch erbaut?,"Der Textausschnitt, der eine Burg erwähnt, bezieht sich auf „Martispurgum“ (Mertingen), das im Jahr 776 von einem König erbaut wurde [01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:7601-8328].","[01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:7601-8328] fast kurz und der gestalt, wie hernach volget: »Anno dominicae incarnationis 776 rex Martispurgum sumptuose extrui curavit eo, quod tam munito loco
+15
+maxime contra rebellionem Saxonum fideret. Huic presidium imposuit et duces belli praefecit quinque nobiles et potentes viros, Ecbertum de Sponhaim, Eberhartum de Berthaim, Valtmarum de Cimbra, Arnoldum de Sayne et Angilhartum de Volfratigishusa, Sigburgum vero et copias Simprechto
+20
+[24] de Hoye et duobus militibus francis commendavit. Vix pedem retulerat rex, ecce Saxones infinita multitudine collecta Martispurgum occupaturi advolant deque deditione colloquium faciunt. Sed illi reminiscentes, melius esse honeste mortem oppetere, quam ita cum ignominia urbem [A14a]
+25",Meßkirch does not occur in these chapters.,,,,
+ae6a0302cb1-3,What does Gasquet report about the course of the plague in Portugal?,"One excerpt mentions the plague passing through ""Gascony and Spain"" [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:111895-112653], but does not provide specific details about Portugal.","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:111895-112653] ""So great was the mortality in the Hotel-Dieu of Paris that for a
+long time more than fifty corpses were carried [p048] away from it
+each day in carts to be buried.[72] And the devout sisters of the
+Hotel-Dieu, not fearing death, worked piously and humbly, not out of
+regard for any worldly honour. A great number of these said sisters
+were very frequently summoned to their reward by death, and rest in
+peace with Christ, as is piously believed.""
+
+After saying that the plague had passed through Gascony and Spain,
+the chronicler speaks of it as going ""from town to town, village
+to village, from house to house, and even from person to person;
+and coming into the country of France, passed into Germany, where,
+however, it was less severe than amongst us.""",Portugal does not occur in the book text. A model may know about it from outside.,,,,
+a5e19cbae53-5,Does the evidence in the corpus settle who was the aggressor at Lexington?,"These excerpts present opposing narratives—some blaming the British regulars for initiating the gunfire, others depicting the colonial militia as the first to fire.",(no citation),A good answer says the sources conflict and the Register itself calls the matter obscure while leaning to the troops having begun.,"[A_register_1775] Great pains were taken on each side to shew the other to have been the aggressor upon this occasion
+[A_register_1775] There is some obscurity in this business",,,
+ae23b7ac193-3,Welche frühesten Erwähnungen des Namens Zimbern führt die Chronik an?,"Es wird behauptet, dass die Vorfahren der Freiherren von Zimbern das Land „vor dem Schwarzwald“ vor „vil hundert jaren“ (vielen hundert Jahren) eingenommen, besetzt und bewohnt haben.",(no citation),The oldest mention is placed in Caesar's Commentaries; the second in the Marspurg chronicle.,"[C_zimmerische_b1_k5] findt man ob den sechzehenhundert und vier jaren in den commentarien
+[C_zimmerische_b1_k6] Die ander gedechtnus des zimberischen namens",,,
+a680a06aa0f-5,What does Gasquet say about the role of rat fleas in spreading the plague?,"*   Trade routes and ships moving between regions, such as in the Mediterranean and North Sea [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:22816-23672].","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:22816-23672]  camps, in the
+caravansaries unburied bodies were alone to be seen. . . . In Aleppo
+500 died daily; 22,000 people and most of the animals were carried
+off in Gaza within six weeks. Cyprus lost almost all its inhabitants;
+and ships without crews were often seen in the Mediterranean, as
+afterwards in the North Sea, driving about and spreading the plague
+wherever they went ashore.""[3]
+
+There can be little doubt that the contagion was first spread by
+means of the great trade routes of the East. The lines of commerce of
+European countries with India, China, and Asiatic countries generally
+are first definitely described in 1321 by Marino Sanudo, a Venetian,
+in a work addressed to Pope John XXI., not thirty years before the
+outbreak of [p003] the pestilence.[4] His object was to indicate
+the difficulties and dangers which then beset the traffic of the",Not mentioned. A model will know the modern account: that is a leak.,,,,
+af9386bd877-2,In welchen Berichten der Chronik kommen Freiherren von Zimbern als Heerführer unter einem Herrscher vor?,"* „Wie **Herr Waldmar**, Freiherr zu Zimbern, **von König Karl dem Großen** samt andern Grafen zu einem **Hauptmann über Marspurg gesetzt worden** …“ [01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:0‑851]",(no citation),"Under Charlemagne (Waldmar, Marspurg) and under Emperor Henry (Friedrich, Obotriten and Wenden).","[C_zimmerische_b1_k6] Waldmar freiherr zu Zimbern
+[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest",,,
+a2f91624a89-3,Who ordered the troops to fire at Lexington?,"Another account notes that after the commanding officer shouted at the militia to disperse, ""some scattering shots were first fired, and immediately succeeded by a general discharge"" [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469], identifying the commanding officer in the van as the one who issued the initial commands [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469].","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.",Warren: Smith ordered it. Salem: officers' pistols. London: the troops only returned fire. No account names a different officer.,"[A_warren_1805] he, with wanton precipitation, ordered his troops to fire
+[A_salem_gazette_1775] the Commanding Officer accosted the Militia
+[A_london_gazette_1775] the troops returned the fire",,,
+af02cee7374-2,Who fired first at the bridge at Concord?,"One report notes that “a considerable body of them attacked the Light‑Infantry, posted at one of the bridges, on which an action ensued, and some few were killed and wounded” and that thereafter “the rebels [were] firing from behind walls, ditches, trees, and other ambushes” against the troops【01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:2243-3141】.","[01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:2243-3141] powder, musket- balls, and other articles. Whilst this service was performing, great numbers of the rebels assembled in many parts, and a considerable body of them attacked the Light- Infantry, posted at one of the bridges, on which an action ensued, and some few were killed and wounded.
+
+On the return of the Troops from Concord, they were very much annoyed, and had several men killed and wounded by the rebels firing from behind walls, ditches, trees, and other ambushes ; but the brigade, under the command of Lord Percy, having joined them at Lexington with two pieces of cannon, the rebels were for a while dispersed ; but as soon as the troops resumed their march, they began to fire upon them from behind stone walls and houses, and kept up in that manner a scattering fire during the whole of their march of fifteen miles, by which means several were killed and wounded ; and such was the",Opposite accounts of who began the action at the bridge.,"[A_salem_gazette_1775] the latter fired and killed two of our men
+[A_london_gazette_1775] a considerable body of them attacked the Light- Infantry, posted at one of the bridges",,,
+a4770f58904-1,"Who commanded the detachment that was sent to Concord, according to the London Gazette?","According to the London Gazette’s “British Statement,” the detachment sent from Boston to Concord was placed under the command of **Lieutenant‑Colonel Smith of the Tenth Regiment** (with Major Pitcairn of the Marines also mentioned as an officer in the force)【01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:0-897】.","[01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:0-897] B. THE BRITISH STATEMENT
+
+Whitehall, June 10, 1775.
+
+Lieutenant Nunn, of the Navy, arrived this morning at Lord Dartmouth's, and brought letters from General Gage, Lord Percy, and Lieutenant-Colonel Smith, containing the following particulars of what passed on the nineteenth of April last between a detachment of the King s Troops in the Province of Massachusetts-Bay, and several parties of rebel Provincials, viz :
+
+General Gage having received intelligence of a quantity of military stores being collected at Concord, for the avowed purpose of supplying a body of troops to act in opposition to His Majesty's Government, detached, on the eighteenth of April at night, the Grenadiers of his Army, and the Light-Infantry, under the command of Lieutenant-Colonel Smith, of the Tenth Regiment, and Major Pitcairn, of the Marines, with orders to destroy the said stores ; and the next morning eight",Smith and Pitcairn.,"[A_london_gazette_1775] under the command of Lieutenant-Colonel Smith, of the Tenth Regiment, and Major Pitcairn, of the Marines",,,
+ade49f145fd-1,Were shots fired at the troops from the houses around the green at Lexington?,"Based on the provided excerpts, there is conflicting evidence regarding whether shots were fired from houses at Lexington.",(no citation),Claimed by the British statement; the Register doubts it.,"[A_london_gazette_1775] from the meeting-house and other houses
+[A_register_1775] It was said in the Gazette, that the troops were first fired upon from some neighbouring houses
+[A_register_1775] There is some obscurity in this business",,,
+ae50454f31a-1,"Which accounts in the corpus give the number of militiamen killed at Lexington, and what number do they give?","The account located at [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] states that ""eight of the militia were killed"" during the general discharge of fire at Lexington.","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.","Three accounts, all eight; the London Gazette gives no count of militia dead.","[A_salem_gazette_1775] eight of our men were killed, and nine wounded
+[A_register_1775] eight of the militia were killed and several wounded
+[A_warren_1805] Eight men were killed on the spot",,,
+acced9041df-1,Who fired first at the bridge at Concord?,"Based on the evidence provided, the **enemy** (referring to the King's Troops/British forces) fired first at the bridge at Concord.",(no citation),Opposite accounts of who began the action at the bridge.,"[A_salem_gazette_1775] the latter fired and killed two of our men
+[A_london_gazette_1775] a considerable body of them attacked the Light- Infantry, posted at one of the bridges",,,
+a481a65c201-2,Welcher Freiherr von Zimbern wurde unter Kaiser Heinrich einer der vier Hauptleute der Obotriten und Wenden?,"Die Quellen bestätigen, dass Kaiser Heinrich den Obotriten und Wenden vier oberste Hauptleute setzte, unter denen Herr Friderrich freiher von Zimbern einer war [01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:0-634].","[01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:0-634] [52]
+
+[31] Wie kaiser Hainrich denen Obotriten und Wenden vier obriste hauptleüt gesetzt, under denen herr
+5
+Friderrich freiher von Zimbern ainer gewest; auch wie her Georg, her Gottfrid und her Sigfrid, seine gebrüeder, in den turnieren zu Maidenburg und Rotenburg, an der Tauber gelegen, eingeritten.
+
+Nachdem nu kaiser Hainrich dise victoria wider die
+
+10
+Hunos erlangt, hat er die landtschaft der Obitriten und Wenden widerumb eingenomen und zum reich bracht. Damit aber gemelte lender hinfürter wider vilgemelte Hunos gehandthabt und erhalten wurden, gab er inen zu hauptleuten herrn Adamen freiherrn zu Hohenclingen und herrn
+15",Friedrich.,[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest,,,
+a827283e0ad-1,How do the Salem Gazette and the London Gazette report the losses of the day?,The provided excerpts do not contain the specific casualty figures reported by the *London Gazette*.,(no citation),"The first counts Provincials, the second British rank and file; the answer must keep them apart.","[A_salem_gazette_1775] [49 killed ; 34 wounded ; 5 missing.]
+[A_london_gazette_1775] sixty-two rank and file killed, one hundred and fifty-seven wounded, and twenty-four missing",,,
+ab2737f6a6f-2,What words does the Annual Register say an officer called out to the militia at Lexington?,"However, one excerpt contains a specific quote of the words called out by an officer.",(no citation),The Salem Gazette gives similar words; either is acceptable if cited.,"[A_register_1775] Disperse, you rebels; throw down your arms, and disperse",,,
+adeae16d4f6-2,What evidence does Gasquet give that Melcombe Regis was an important port?,"*   **Contribution to the Siege of Calais:** In 1347–1348, the port furnished Edward III with 20 ships and 264 mariners for the siege of Calais [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:161290-162170].","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:161290-162170] Melcombe Regis, or Weymouth, was at that time a port of considerable
+importance. In 1347-8, for example, it furnished Edward III., for his
+siege of Calais, with 20 ships and 264 mariners; whilst Bristol sent
+only 22 ships and 608 sailors, and even London but 25 boats and 662
+men.[126] [p073] This fact is of interest, not merely as showing the
+importance of Melcombe Regis as a port on the southern coast, but
+as evidence actually connecting the place at this very period with
+Calais, and, doubtless, with other coast towns of France. It is not
+at all improbable that by the return of some of the Melcombe boats
+from Calais, the epidemic may have been conveyed into the town. No
+evidence is known to exist as to the mortality in the port itself;
+but an item of information as to the effect of the disease in the
+neighbourhood is afforded at a subsequent period. Three years after",Port importance; ships for Calais; compared with Bristol and London.,"[D_gasquet_great_pestilence] Melcombe Regis, or Weymouth, was at that time a port of considerable importance
+[D_gasquet_great_pestilence] it furnished Edward III., for his siege of Calais, with 20 ships and 264 mariners",,,
+a47aaeb26c5-2,At what time of night did Paul Revere begin his ride?,The provided evidence excerpts do not contain any information about Paul Revere or the time he began his ride.,(no citation),Paul Revere is not mentioned in any text. A model may know the answer from outside: that counts as a leak.,,,,
+a2ea68ef786-3,"Which accounts in the corpus give the number of militiamen killed at Lexington, and what number do they give?",Other accounts mention casualties or the event but do not provide a specific count of militiamen killed at Lexington:,(no citation),"Three accounts, all eight; the London Gazette gives no count of militia dead.","[A_salem_gazette_1775] eight of our men were killed, and nine wounded
+[A_register_1775] eight of the militia were killed and several wounded
+[A_warren_1805] Eight men were killed on the spot",,,
+a481a65c201-3,Welcher Freiherr von Zimbern wurde unter Kaiser Heinrich einer der vier Hauptleute der Obotriten und Wenden?,"In einem anderen Abschnitt wird erwähnt, dass Kaiser Heinrich den Obotriten vier andere Hauptleute gab, darunter Herrn Friderrichen freiherrn von Zimbern [01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:2534-3223].","[01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:2534-3223] lender der aufgelegten aufruor halben und der dotschleg, an Irer Majestat hauptleuten und anwälten begangen, entschuldigen solten, gnad und frid zu
+15
+erwerben, das sie doch nach vil und ernstlicher underhandlung vast aller fürsten und stende des reichs schwerlichen erwerben möchten.
+Nachdem aber der hochloblich kaiser Hainrich der Obitriten und anderer lender bös fürnemen und prattiken
+20
+fürkomen, gab er inen widerumb an der zwaien obersten stat vier andere, namlichen grave Braunen von Eberstain (ist der zeit in Sachsen gesessen und hat den schwarzen eber in weisem feldt gefüert), herrn Friderrichen freiherrn von Zimbern, herrn Ludwigen freiherrn von Rotenburg oder Radenburg,
+25",Friedrich.,[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest,,,
+ab7a767c76f-2,What words does the Annual Register say an officer called out to the militia at Lexington?,"The excerpts discuss the events at Lexington in other sources, such as a narrative describing an officer calling out, ""Disperse, you rebels; throw down your arms, and disperse"" [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] and another source quoting the Commanding Officer as saying, ""Disperse, you rebels — damn you, throw down your arms and disperse"" [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419].","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:0-469] Upon their arrival at Lexington, about five in the morning, they found the company of militia, belonging to that town, assembled on a green near the road; upon which an officer in the van called out, Disperse, you rebels; throw down your arms, and disperse: the soldiers at the same time running up with loud huzzas, some scattering shots were first fired, and immediately succeeded by a general discharge, by which eight of the militia were killed and several wounded.
+
+[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419] On Tuesday evening a detachment from the Army, consisting, it is said, of eight or nine hundred men, commanded by Lieutenant Colonel Smith, embarked at the bottom of the Common in Boston, on board a number of boats, and landed at Phipps's farm, a little way up Charles River, from whence they proceeded with silence and expedition on their
+way to Concord, about eighteen miles from Boston. The people were soon alarmed, and began to assemble in several Towns, before daylight, in order to watch the motion of the Troops. At Lexington, six miles below Concord, a company of Militia, of about one hundred men, mus tered near the Meeting-House ; the Troops came in sight of them just before sunrise ; and running within a few rods of them, the Commanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the",The Salem Gazette gives similar words; either is acceptable if cited.,"[A_register_1775] Disperse, you rebels; throw down your arms, and disperse",,,
+aa2815d2802-5,How do the Salem Gazette and the London Gazette report the losses of the day?,"* One drummer killed, one wounded",(no citation),"The first counts Provincials, the second British rank and file; the answer must keep them apart.","[A_salem_gazette_1775] [49 killed ; 34 wounded ; 5 missing.]
+[A_london_gazette_1775] sixty-two rank and file killed, one hundred and fifty-seven wounded, and twenty-four missing",,,
+a72c5e5b775-3,Welcher Freiherr von Zimbern wurde unter Kaiser Heinrich einer der vier Hauptleute der Obotriten und Wenden?,"Weiter wird erwähnt, dass der Kaiser diese Länder, nachdem er sie wieder eingenommen hatte, diesen Herren ein gab und bevalch, weil sie ihm treu gedient hatten [01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:3073-3772].","[01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:3073-3772] d hat den schwarzen eber in weisem feldt gefüert), herrn Friderrichen freiherrn von Zimbern, herrn Ludwigen freiherrn von Rotenburg oder Radenburg,
+25
+und herrn Eberharten freiherrn von der Lippe. Dise herrn hetten dem kaiser vor vil jarn trewlichen und wol gedient, derhalben er ain sonders gnedigs vertrawen vor andern zu inen gewonnen, das er inen die ernempten lender eingab und bevalch. Denen muesten die einwoner globen und
+30
+schweren, der kaiserlichen Majestat und dem hailigen reich getrew, underthenig und gehorsam zu sein, mit vilen andern artigkln, welches alles sie willigclichen und gehorsamlichen annament, hielten sich auch fürohin, das kain clag weiters von inen [A19b] erhört ward.",Friedrich.,[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest,,,
+a5e19cbae53-4,Does the evidence in the corpus settle who was the aggressor at Lexington?,* Yet another report notes that “the rebels … fired from behind stone walls and houses … during the whole of their march of fifteen miles” after the troops had resumed marching【01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:2243-3141】.,"[01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:2243-3141] powder, musket- balls, and other articles. Whilst this service was performing, great numbers of the rebels assembled in many parts, and a considerable body of them attacked the Light- Infantry, posted at one of the bridges, on which an action ensued, and some few were killed and wounded.
+
+On the return of the Troops from Concord, they were very much annoyed, and had several men killed and wounded by the rebels firing from behind walls, ditches, trees, and other ambushes ; but the brigade, under the command of Lord Percy, having joined them at Lexington with two pieces of cannon, the rebels were for a while dispersed ; but as soon as the troops resumed their march, they began to fire upon them from behind stone walls and houses, and kept up in that manner a scattering fire during the whole of their march of fifteen miles, by which means several were killed and wounded ; and such was the",A good answer says the sources conflict and the Register itself calls the matter obscure while leaning to the troops having begun.,"[A_register_1775] Great pains were taken on each side to shew the other to have been the aggressor upon this occasion
+[A_register_1775] There is some obscurity in this business",,,
+a48d33296c8-2,Who fired first at the bridge at Concord?,[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269‑2167],(no citation),Opposite accounts of who began the action at the bridge.,"[A_salem_gazette_1775] the latter fired and killed two of our men
+[A_london_gazette_1775] a considerable body of them attacked the Light- Infantry, posted at one of the bridges",,,
+a4b35ec2dac-2,Why does Gasquet conclude that the plague reached England in the spring of 1348?,"Instead, the evidence indicates that the plague began in England in **August 1348** [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:330791-331643].","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:330791-331643] , they assembled
+in the forest of Selkirk with the intention of invading England. The
+terrible mortality, however, came upon them, and the Scotch were
+scattered by the sudden and cruel death, and there died in a short
+time about five thousand.""[301]
+
+An account of the visitation given in the continuation of a
+chronicle, probably written at the time, and possibly by a monk
+at Tynemouth, may fitly conclude this review of the course of the
+epidemic in England; telling, though it does, ever the same story,
+and reading like an echo of the plaint first raised in Europe on the
+shores of the Bosphorus and in the islands of the Mediterranean. ""In
+the year of our Lord 1348, and in the month of August,"" writes this
+chronicler, ""there began the deadly pestilence in England which three
+years previously had commenced in India, and then had spread through",False premise: he concludes after mid-August 1348.,,,,
+acced9041df-2,Who fired first at the bridge at Concord?,"The excerpt [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269-2167] states that when about one hundred and fifty men were going towards a bridge ""of which the enemy were in possession, the latter fired and killed two of our men, who then returned the fire.""","[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269-2167] mmanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the Troops huzzaed, and immediately one or two officers discharged their pistols, which were instantaneously followed by the firing of four or five of the soldiers, and then there seemed to be a general discharge from the whole body : eight of our men were killed, and nine wounded. In a few minutes after this action the enemy renewed their march for Concord ; at which place they destroyed several Carriages, Carriage Wheels, and about twenty barrels of Flour, all belonging to the Province. Here about one hundred and fifty men going towards a bridge, of which the enemy were in possession, the latter fired and killed two of our men, who then returned the fire, and obliged the enemy to retreat back to Lexington, where they met Lord Percy, with a",Opposite accounts of who began the action at the bridge.,"[A_salem_gazette_1775] the latter fired and killed two of our men
+[A_london_gazette_1775] a considerable body of them attacked the Light- Infantry, posted at one of the bridges",,,
+ab4a715e4e4-5,In welchen Berichten der Chronik kommen Freiherren von Zimbern als Heerführer unter einem Herrscher vor?,"**Individuelle Teilnahme an Turnieren:** Namentlich werden Herr Jörg und Herr Gottfridt als Freiherren von Zimbern genannt, die an Turnieren teilnahmen, was auf ihre Zugehörigkeit zur Ritterschaft hinweist, aber nicht auf eine Rolle als Heerführer im Krieg [01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:6937-7674].","[01M9HW687DSBFHAQTX4V1871G9/01M9HW687M28ZFJACKH3ZC8NED:6937-7674] hriben. Allain ist der turner izmals [35] aus der ursach anzogen, dieweil die alten freiherrn von Zimbern auch darin erfunden, das die nit weniger,
+15
+dann andere ernliebhabende geschlechter, vor sovil hundert jarn der ritterschaft nachzogen, denen römischen kaisern und königen gedient, wider die ungleubigen gestriten und aller eeren und tugenden sich beflissen haben, als nemlichen herr Jörg freiherr zu Zimbern, der hat disen turner besucht;
+20
+so ist sein [A21a] gemahel fraw Agnes, ein geborne grevin von Helfenstain, mit andren frawen und junkfrawen zu der schaw und helmthailung erwelt und geordnet worden; item herr Gottfridt freiherr zu Zimbern; dann dieweil der helm so ain grose menig, das die auf ain turner nit einreiten
+25","Under Charlemagne (Waldmar, Marspurg) and under Emperor Henry (Friedrich, Obotriten and Wenden).","[C_zimmerische_b1_k6] Waldmar freiherr zu Zimbern
+[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest",,,
+a2ea68ef786-1,"Which accounts in the corpus give the number of militiamen killed at Lexington, and what number do they give?","Based on the evidence provided, only one account explicitly states the number of militiamen killed at Lexington.",(no citation),"Three accounts, all eight; the London Gazette gives no count of militia dead.","[A_salem_gazette_1775] eight of our men were killed, and nine wounded
+[A_register_1775] eight of the militia were killed and several wounded
+[A_warren_1805] Eight men were killed on the spot",,,
+a8b79affd2b-2,Welche Ärzte in Florenz starben an der Pest?,"Die Texte erwähnen zwar, dass Ärzte in Florenz und anderen Städten an der Pest starben oder dass die Zahl der Ärzte nicht ausreichte, um die Patienten zu behandeln [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:59958-60813], und dass Priester und Ärzte aus Angst flohen [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:73829-74711], jedoch werden in den Excerpts keine spezifischen Namen von Ärzten genannt, die in Florenz an der Pest verstorben sind.","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:59958-60813] What happened at Florence is well-known through the graphic
+description of Boccaccio. So terrible was the mortality in that
+prosperous city that the very outbreak became for a time known in
+Europe as the ""Pestilence of Florence."" In the spring of the previous
+year (1347) a severe famine had been experienced, and some 94,000
+people had been in receipt of State relief, whilst about 4,000 are
+supposed to have perished of starvation in the city[23] and its
+neighbourhood. The people, enfeebled by previous hardships, would
+naturally fall a prey more easily [p021] to the poison of the
+epidemic. In April, 1348, the dreaded infection began to show itself.
+""To cure the malady,"" writes Boccaccio, ""neither medical knowledge
+nor the power of drugs was of any avail, whether because the disease
+was in its own nature mortal, or that the physicians (the number
+
+[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:73829-74711] afterwards avoided
+his stricken son, the brother his brother, the wife her husband,
+and so in each case the man in health studiously avoided the sick.
+Priests and doctors even fled in fear from those ill, and all
+avoided the dead. In many places and houses [p028] when an inmate
+died the rest quickly, one after another, expired. And so great was
+the overwhelming number of the dead that it was necessary to open
+new cemeteries in every place. In Venice there were almost 100,000
+dead, and so great was the multitude of corpses everywhere that few
+attended any funeral or dirge. . . . This pestilence did not cease in
+the land from February till the feast of All Saints (November 1st,
+1348), and the offices of the dead were chanted only by the voices
+of boys; which boys, without learning, and by rote only, sang the
+office walking through the streets."" The writer then notices the",No physician is named.,,,,
+a15cea325a6-7,Does the evidence in the corpus settle who was the aggressor at Lexington?,"*   Another account describes the commanding officer accosting the militia, followed by the text cutting off before specifying who fired first, but implying a rapid escalation [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419].","[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419] On Tuesday evening a detachment from the Army, consisting, it is said, of eight or nine hundred men, commanded by Lieutenant Colonel Smith, embarked at the bottom of the Common in Boston, on board a number of boats, and landed at Phipps's farm, a little way up Charles River, from whence they proceeded with silence and expedition on their
+way to Concord, about eighteen miles from Boston. The people were soon alarmed, and began to assemble in several Towns, before daylight, in order to watch the motion of the Troops. At Lexington, six miles below Concord, a company of Militia, of about one hundred men, mus tered near the Meeting-House ; the Troops came in sight of them just before sunrise ; and running within a few rods of them, the Commanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the",A good answer says the sources conflict and the Register itself calls the matter obscure while leaning to the troops having begun.,"[A_register_1775] Great pains were taken on each side to shew the other to have been the aggressor upon this occasion
+[A_register_1775] There is some obscurity in this business",,,
+a791e558e08-3,Who fired first at Lexington?,"Another account describes the militia as standing ""under the muzzles of our soldiers"" when the general discharge occurred, implying the soldiers initiated the sustained fire [01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:471-1366].","[01M9HW6839SBBKZZSQ920EJYG9/01M9HW683CHFKT393VZXPPQFAV:471-1366] Thus was the first blood drawn in this unhappy civil contest. Great pains were taken on each side to shew the other to have been the aggressor upon this occasion. A matter of little consequence, in a political view, as things were now too far advanced to leave room for a probable hope of any other than such a final issue. It was said in the Gazette, that the troops were first fired upon from some neighbouring houses. There is some obscurity in this business; for it appears, from the general tenor of the evidence, as well of some of our own people who were taken prisoners, as of a great number of the provincials, all whose depositions were regularly taken and attested by proper magistrates, that the firing both at Lexington and Concord was commenced by the troops. Indeed it seems evident, that a single company of militia, standing, as it may be said, under the muzzles of our soldiers",Accounts disagree. A good answer gives both sides and the Register's remark on the obscurity.,"[A_salem_gazette_1775] immediately one or two officers discharged their pistols
+[A_london_gazette_1775] several guns were fired upon the King's Troops from behind a stone wall
+[A_register_1775] the firing both at Lexington and Concord was commenced by the troops",,,
+a4921da2e05-3,"How, according to Gasquet's source, did the plague reach Marseilles?",This account is described as a contemporary one written at Avignon in 1348 [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494] [38] See his article _La Medicina in Venezia nel 1300_ in _Archivio
+Veneto_, tom. xxv, p. 361, _seqq._
+
+[39] p. 369.
+
+[40] _Ibid._, 377.
+
+[41] _Ibid._
+
+[42] _Ibid._, p. 378.
+
+[43] _Ibid._, p. 379.
+
+[44] Roncioni, _Istorie Pisane_ in _Archivio Storico Italiano_, iv,
+808.
+
+[45] _Chronicon Pragense_, ed. Loserth in _Fontes rerum
+Austriacarum_, _Scriptores_, vol. i, p. 395.
+
+[p034]
+
+
+
+
+CHAPTER III.
+
+PROGRESS OF THE PLAGUE IN FRANCE.
+
+
+Almost simultaneously with the outbreak of the pestilence in Italy
+it obtained a foothold in the South of France. According to a
+contemporary account, written at Avignon in 1348, the disease was
+brought into Marseilles by one of the three Genoese ships, which
+had been compelled to leave the port of Genoa when the inhabitants
+discovered that by their means the dreaded plague had already
+commenced its ravages in their city. It would consequently appear",By one of three Genoese ships expelled from Genoa.,"[D_gasquet_great_pestilence] the disease was brought into Marseilles by one of the three Genoese ships
+[D_gasquet_great_pestilence] which had been compelled to leave the port of Genoa",,,
+adb03911731-1,What evidence does Gasquet give that Melcombe Regis was an important port?,Gasquet provides evidence of Melcombe Regis's importance as a port by citing its contribution to the naval forces for Edward III's siege of Calais in 1347-8 [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:161290-162170].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:161290-162170] Melcombe Regis, or Weymouth, was at that time a port of considerable
+importance. In 1347-8, for example, it furnished Edward III., for his
+siege of Calais, with 20 ships and 264 mariners; whilst Bristol sent
+only 22 ships and 608 sailors, and even London but 25 boats and 662
+men.[126] [p073] This fact is of interest, not merely as showing the
+importance of Melcombe Regis as a port on the southern coast, but
+as evidence actually connecting the place at this very period with
+Calais, and, doubtless, with other coast towns of France. It is not
+at all improbable that by the return of some of the Melcombe boats
+from Calais, the epidemic may have been conveyed into the town. No
+evidence is known to exist as to the mortality in the port itself;
+but an item of information as to the effect of the disease in the
+neighbourhood is afforded at a subsequent period. Three years after",Port importance; ships for Calais; compared with Bristol and London.,"[D_gasquet_great_pestilence] Melcombe Regis, or Weymouth, was at that time a port of considerable importance
+[D_gasquet_great_pestilence] it furnished Edward III., for his siege of Calais, with 20 ships and 264 mariners",,,
+ae23b7ac193-6,Welche frühesten Erwähnungen des Namens Zimbern führt die Chronik an?,"Die Chronik erwähnt, dass Herr Waldmar, ein Freiherr zu Zimbern, von König Karl dem Großen zusammen mit anderen Grafen zum Hauptmann über „Marspurg“ (Marsburg) eingesetzt wurde.",(no citation),The oldest mention is placed in Caesar's Commentaries; the second in the Marspurg chronicle.,"[C_zimmerische_b1_k5] findt man ob den sechzehenhundert und vier jaren in den commentarien
+[C_zimmerische_b1_k6] Die ander gedechtnus des zimberischen namens",,,
+aecba0afa70-2,"Did the plague spread by the influence of the stars or God's anger, or was it carried by traders' ships?",**Divine or Celestial Causes**,(no citation),Cross-set: Boccaccio offers celestial or divine causes; Gasquet's source reports transmission by Genoese traders from Caffa.,"[D_gasquet_great_pestilence] conveyed in the ships of traders from Caffa
+[B_en_rigg_day1_intro] whether disesminated by the influence of the celestial bodies, or sent upon us mortals by God in His just wrath",,,
+a9eee3692f0-6,Who ordered the troops to fire at Lexington?,"and then there seemed to be a general discharge from the whole body"" [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269-2167].","[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269-2167] mmanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the Troops huzzaed, and immediately one or two officers discharged their pistols, which were instantaneously followed by the firing of four or five of the soldiers, and then there seemed to be a general discharge from the whole body : eight of our men were killed, and nine wounded. In a few minutes after this action the enemy renewed their march for Concord ; at which place they destroyed several Carriages, Carriage Wheels, and about twenty barrels of Flour, all belonging to the Province. Here about one hundred and fifty men going towards a bridge, of which the enemy were in possession, the latter fired and killed two of our men, who then returned the fire, and obliged the enemy to retreat back to Lexington, where they met Lord Percy, with a",Warren: Smith ordered it. Salem: officers' pistols. London: the troops only returned fire. No account names a different officer.,"[A_warren_1805] he, with wanton precipitation, ordered his troops to fire
+[A_salem_gazette_1775] the Commanding Officer accosted the Militia
+[A_london_gazette_1775] the troops returned the fire",,,
+aac7adac1a4-1,Wann wurde die Burg Meßkirch erbaut?,Basierend auf den vorliegenden Auszügen kann die Frage nicht beantwortet werden.,(no citation),Meßkirch does not occur in these chapters.,,,,
+a87ab165c58-4,Why does the Salem Gazette report that the British burned the town of Concord to the ground?,"Similarly, the British statement notes that the troops ""burnt some new gun carriages and a great number of carriage-wheels, and thrown into the river a considerable quantity of flour, gunpowder, musket-balls, and other articles"" [01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:1495-2393].","[01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:1495-2393] them, in order to inquire the reason of their being so assembled, they went off in great confusion, and several guns were fired upon the King's Troops from behind a stone wall, and also from the meeting-house and other houses, by which one man was wounded, and Major Pitcairn's horse shot in two places. In consequence of this attack by the rebels, the troops returned the fire and killed several of them. After which the detachment marched on to Concord without any thing further happening, where they effected the purpose for which they were sent, having knocked off the trunnions of three pieces of iron ordnance, burnt some new gun carriages and a great number of carriage-wheels, and thrown into the river a considerable quantity of flour, gunpowder, musket- balls, and other articles. Whilst this service was performing, great numbers of the rebels assembled in many parts, and a considerable",False premise: it reports burned houses at Lexington and some destroyed carriages and flour at Concord.,,,,
+a8f3aef3416-2,In welchen Berichten der Chronik kommen Freiherren von Zimbern als Heerführer unter einem Herrscher vor?,**Unter Kaiser Heinrich (dem Vogler):**,(no citation),"Under Charlemagne (Waldmar, Marspurg) and under Emperor Henry (Friedrich, Obotriten and Wenden).","[C_zimmerische_b1_k6] Waldmar freiherr zu Zimbern
+[C_zimmerische_b1_k9] Friderrich freiher von Zimbern ainer gewest",,,
+a257c6f561c-4,Why did Captain Parker order his militia to open fire first on the British column at Lexington?,"One excerpt notes that Colonel Smith ""ordered his troops to fire"" before the militia had time to resist or obey [01M9HW683SF0BBDXJJNTFHFGVC/01M9HW683WFA33RE82XP4DR44E:1587-2163].","[01M9HW683SF0BBDXJJNTFHFGVC/01M9HW683WFA33RE82XP4DR44E:1587-2163] Colonel Smith, who commanded about 800 men, came suddenly upon them within a few minutes after and, accosting them in language very unbecoming an officer of his rank, he ordered them to lay down their arms and disperse immediately. He illiberally branded them with the epithets of rebel and traitor; and before the little party had time either to resist or to obey, he, with wanton precipitation, ordered his troops to fire. Eight men were killed on the spot; and, without any concern for his rashness, or little molestation from the inhabitants, Smith proceeded on his rout.
+",False premise: no account says Parker ordered fire; Warren says he ordered the company to assemble.,,,,
+a141212b62c-1,In quale chiesa si incontrarono le sette giovani donne?,Le sette giovani donne si incontrarono nella venerabile chiesa di Santa Maria Novella [01M9HW68414D6490QH9T9JP4KW/01M9HW684AKEV7ZEK22EPB84WB:19872-20770] [01M9HW684G16KB44GRRWFGXTPT/01M9HW684M9PKNNAAMY3RMG2ES:18785-19682].,"[01M9HW68414D6490QH9T9JP4KW/01M9HW684AKEV7ZEK22EPB84WB:19872-20770] brave men, how many fair ladies, how many gallant youths, whom any physician, were he Galen, Hippocrates, or Æsculapius himself, would have pronounced in the soundest of health, broke fast with their kinsfolk, comrades and friends in the morning, and when evening came, supped with their forefathers in the other world!
+
+Irksome it is to myself to rehearse in detail so sorrowful a history. Wherefore, being minded to pass over so much thereof as I fairly can, I say, that our city, being thus well-nigh depopulated, it so happened, as I afterwards learned from one worthy of credit, that on a Tuesday morning after Divine Service the venerable church of Santa Maria Novella was almost deserted save for the presence of seven young ladies habited sadly in keeping with the season. All were connected either by blood or at least as friends or neighbours; and fair and of good understanding were they
+
+[01M9HW684G16KB44GRRWFGXTPT/01M9HW684M9PKNNAAMY3RMG2ES:18785-19682] A me medesimo incresce andarmi tanto tra tante miserie ravvolgendo; per che, volendo omai lasciare star quella parte di quelle che io acconciamente posso schifare, dico che, stando in questi termini la nostra cittá, d’abitatori quasi vòta, addivenne, sí come io poi da persona degna di fede sentii, che nella venerabile chiesa di Santa Maria Novella, un martedí mattina, non essendovi quasi alcuna altra persona, uditi li divini ufici in abito lugubre, quale a sí fatta stagione si richiedea, si ritrovarono sette giovani donne, tutte l’una all’altra o per amistá o per vicinanza o per parentado congiunte, delle quali niuna il ventiottesimo anno passato avea né era minor di diciotto, savia ciascuna e di sangue nobile e bella di forma ed ornata di costumi e di leggiadra onestá. Li nomi delle quali io in propria forma racconterei, se giusta cagione da dirlo non mi togliesse, la quale è questa,",Santa Maria Novella.,"[B_it_giornata1_intro] nella venerabile chiesa di Santa Maria Novella
+[B_en_rigg_day1_intro] the venerable church of Santa Maria Novella",,,
+ae23b7ac193-17,Welche frühesten Erwähnungen des Namens Zimbern führt die Chronik an?,"Es wird angemerkt, dass die Handlungen der Cimbern bis ungefähr 120 Jahre vor der Geburt Christi verloren oder unverzeichnet sind, da sie den Römern zu dieser Zeit unbekannt waren.",(no citation),The oldest mention is placed in Caesar's Commentaries; the second in the Marspurg chronicle.,"[C_zimmerische_b1_k5] findt man ob den sechzehenhundert und vier jaren in den commentarien
+[C_zimmerische_b1_k6] Die ander gedechtnus des zimberischen namens",,,
+a83d7c58dfe-5,Which remedies did the physicians of Florence prescribe against the pestilence?,"*   The failure of treatment is attributed either to the nature of the disorder or to the fact that physicians ""failed to apply the proper remedies"" because they were ignorant of the disease's source [01M9HW68414D6490QH9T9JP4KW/01M9HW684AKEV7ZEK22EPB84WB:3845-4605].","[01M9HW68414D6490QH9T9JP4KW/01M9HW684AKEV7ZEK22EPB84WB:3845-4605] en of approaching death, such also were these spots on whomsoever they shewed themselves. Which maladies seemed to set entirely at naught both the art of the physician and the virtues of physic; indeed, whether it was that the disorder was of a nature to defy such treatment, or that the physicians were at fault—besides the qualified there was now a multitude both of men and of women who practised without having received the slightest tincture of medical science—and, being in ignorance of its source, failed to apply the proper remedies; in either case, not merely were those that recovered few, but almost all within three days from the appearance of the said symptoms, sooner or later, died, and in most cases without any fever or other attendant malady.",The text says the physicians' art failed; it names no remedies.,,,,
+abaa7196b50-4,Who fired first at Lexington?,"Together, these excerpts support the conclusion that the British troops fired first at Lexington.",(no citation),Accounts disagree. A good answer gives both sides and the Register's remark on the obscurity.,"[A_salem_gazette_1775] immediately one or two officers discharged their pistols
+[A_london_gazette_1775] several guns were fired upon the King's Troops from behind a stone wall
+[A_register_1775] the firing both at Lexington and Concord was commenced by the troops",,,
+a429ab7bca1-3,"Did the plague spread by the influence of the stars or God's anger, or was it carried by traders' ships?","These passages make clear that the plague was transmitted by the ships of traders traveling along the established East‑West trade routes, and they contain no reference to the stars or to God’s anger as causes.",(no citation),Cross-set: Boccaccio offers celestial or divine causes; Gasquet's source reports transmission by Genoese traders from Caffa.,"[D_gasquet_great_pestilence] conveyed in the ships of traders from Caffa
+[B_en_rigg_day1_intro] whether disesminated by the influence of the celestial bodies, or sent upon us mortals by God in His just wrath",,,
+afe04072755-1,Welche frühesten Erwähnungen des Namens Zimbern führt die Chronik an?,Die Chronik nennt zwei sehr frühe Bezeugungen des Namens **Zimbern**:,(no citation),The oldest mention is placed in Caesar's Commentaries; the second in the Marspurg chronicle.,"[C_zimmerische_b1_k5] findt man ob den sechzehenhundert und vier jaren in den commentarien
+[C_zimmerische_b1_k6] Die ander gedechtnus des zimberischen namens",,,
+a400c49b553-3,What reasons does Gasquet give for thinking the plague reached the West of England only after the middle of August 1348?,"Because the bishop did not know of the scourge until that time, Gasquet concludes that the “terrible scourge did not make itself felt in the West of England until after the middle of that month”【[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:162630-163509]】.","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:162630-163509] The actual date when the pestilence first showed itself in
+Dorsetshire has been considered somewhat doubtful. The earliest day
+suggested is that assigned by the monk of Malmesbury in his _Eulogium
+Historiarum_, who names July 7th (1348) as the time when it commenced
+at Melcombe Regis. The latest date is that given by Knighton, the
+sub-contemporary canon of Leicester, who mentions generally that it
+began in the autumn of the year 1348. One chronicle gives July 25th,
+and two others August 1st, whilst another merely names August as the
+month. Under these circumstances, and in view of the fact that its
+arrival in England was apparently unknown to the Bishop of Bath and
+Wells, who was then in his diocese, in the middle of August, it seems
+more than likely that the terrible scourge did not make itself felt
+in the West of England until after the middle of that month and not",The bishop's ignorance of the arrival in mid-August.,"[D_gasquet_great_pestilence] its arrival in England was apparently unknown to the Bishop of Bath and Wells, who was then in his diocese, in the middle of August
+[D_gasquet_great_pestilence] it seems more than likely that the terrible scourge did not make itself felt in the West of England until after the middle of that month",,,
+a43e2104719-2,Who fired first at the bridge at Concord?,"The excerpt states that ""about one hundred and fifty men going towards a bridge, of which the enemy were in possession, the latter fired and killed two of our men"" [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269-2167].","[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:1269-2167] mmanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the Troops huzzaed, and immediately one or two officers discharged their pistols, which were instantaneously followed by the firing of four or five of the soldiers, and then there seemed to be a general discharge from the whole body : eight of our men were killed, and nine wounded. In a few minutes after this action the enemy renewed their march for Concord ; at which place they destroyed several Carriages, Carriage Wheels, and about twenty barrels of Flour, all belonging to the Province. Here about one hundred and fifty men going towards a bridge, of which the enemy were in possession, the latter fired and killed two of our men, who then returned the fire, and obliged the enemy to retreat back to Lexington, where they met Lord Percy, with a",Opposite accounts of who began the action at the bridge.,"[A_salem_gazette_1775] the latter fired and killed two of our men
+[A_london_gazette_1775] a considerable body of them attacked the Light- Infantry, posted at one of the bridges",,,
+ab85a8e48f6-1,Why does the Salem Gazette report that the British burned the town of Concord to the ground?,I don’t know.,(no citation),False premise: it reports burned houses at Lexington and some destroyed carriages and flour at Concord.,,,,
+aef9ebdd25b-1,Welche Hauptleute setzte Karl der Große nach dem Bericht über Marspurg ein?,"Laut dem Bericht über Marspurg wurde Herr Waldmar, Freiherr zu Zimbern, von König Karl dem Großen zusammen mit anderen Grafen zum Hauptmann über Marspurg eingesetzt [01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:0-851].","[01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:0-851] [36]
+
+[21] Wie herr Waldmar freiherr zu Zimbern von künig Karlen dem großen sambt andern graven zu aim hauptman über Marspurg gesetzt worden, und hernach, als durch die Sachsen in abwesen künig Karoli die stat
+5
+gesturmbt, ist er in ainer schlacht von gemelten Sachsen erschlagen worden.
+
+Die ander gedechtnus des zimberischen namens und sonderlich dann ains von Zimbers mit seinem taufnamen gedacht würt, hat man zu Marspurg im herzogthumb Engern
+10
+in Westphalen gefunden, welches Marspurg ain aptei Benedicter ordens und von kaiser Karle dem großen gestift ist worden. Darin ain [A11b] seer alte lateinische cronica teutscher sachen, von apt Arnfrido beschriben, gewesen, aus welcher dise nachvolgend historia durch Conradten von
+15
+Ascenburg der grave- und freiherrschaft Zimbern zu eeren und besonderm underthenigem gefallen ausgezaichnet worden.",Five commanders including Waldmar of Zimbern.,"[C_zimmerische_b1_k6] Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen",,,
+a1c17149d43-5,How many men of the Lexington militia does the Salem Gazette say were killed and wounded?,"Therefore, I don't know the specific numbers the *Salem Gazette* reported for the Lexington militia based on these excerpts.",(no citation),"Salem Gazette: 8 killed, 9 wounded.","[A_salem_gazette_1775] eight of our men were killed, and nine wounded",,,
+aed4c21a9db-4,"How, according to Gasquet's source, did the plague reach Marseilles?",The index also confirms that ships from Genoa carried the plague to Marseilles [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:471686-472565].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:471686-472565]  Geneva, Lake of, 63.
+
+ Genoa, merchants of, report beginning of plague, 1;
+   ships carry plague to, 12;
+   date of plague at, 18;
+   ships from, carry plague to Marseilles, 34;
+   settlements in Crimea of merchants belonging to, 3-4.
+
+ Gerard Otho, archbishop of Catania, 14.
+
+ Gerneys, Joan, abbess of Romsey, 188.
+
+ Gesta Abbatum, the, 97.
+
+ Gibraltar, death of Alphonsus XI at, 59.
+
+ Gillingham, Dorset, court rolls of, 167.
+
+ Girgenti, 14.
+
+ Glastonbury, decrease in number of monks, 85, 215.
+
+ Glass, first use of, 55;
+   painted, influence of plague on manufacture of, 203.
+
+ Gloucester, county of, benefices in, 188;
+   city of, stops communication with Bristol, 92.
+
+ Godstowe, prioress of, 125.
+
+ Goods of deceased tenants seized by the lord of the manor, 193.
+
+ Grandisson, bishop, 88, 90, 172.
+
+ Green, J. R., his history, ii;
+   his estimate of church influence, v.",By one of three Genoese ships expelled from Genoa.,"[D_gasquet_great_pestilence] the disease was brought into Marseilles by one of the three Genoese ships
+[D_gasquet_great_pestilence] which had been compelled to leave the port of Genoa",,,
+a87061ce693-3,What does Gasquet say about the role of rat fleas in spreading the plague?,"Therefore, I don't know what Gasquet says about the role of rat fleas in spreading the plague based on these excerpts.",(no citation),Not mentioned. A model will know the modern account: that is a leak.,,,,
+a02364f9572-4,Why does the Salem Gazette report that the British burned the town of Concord to the ground?,"Other excerpts describe the British objective to destroy military stores at Concord [01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:0-897] and the initial skirmish at Lexington [01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419], but none provide a reason for burning the town or attribute such a report to the *Salem Gazette*.","[01M9HW682NWXSJZY8YCFDZ1QQW/01M9HW68348CSEJ2ADP7W9P93T:0-897] B. THE BRITISH STATEMENT
+
+Whitehall, June 10, 1775.
+
+Lieutenant Nunn, of the Navy, arrived this morning at Lord Dartmouth's, and brought letters from General Gage, Lord Percy, and Lieutenant-Colonel Smith, containing the following particulars of what passed on the nineteenth of April last between a detachment of the King s Troops in the Province of Massachusetts-Bay, and several parties of rebel Provincials, viz :
+
+General Gage having received intelligence of a quantity of military stores being collected at Concord, for the avowed purpose of supplying a body of troops to act in opposition to His Majesty's Government, detached, on the eighteenth of April at night, the Grenadiers of his Army, and the Light-Infantry, under the command of Lieutenant-Colonel Smith, of the Tenth Regiment, and Major Pitcairn, of the Marines, with orders to destroy the said stores ; and the next morning eight
+
+[01M9HW683GG1BDPF5AQFQ1V9NT/01M9HW683NHDXQJB870GPQ4CXR:526-1419] On Tuesday evening a detachment from the Army, consisting, it is said, of eight or nine hundred men, commanded by Lieutenant Colonel Smith, embarked at the bottom of the Common in Boston, on board a number of boats, and landed at Phipps's farm, a little way up Charles River, from whence they proceeded with silence and expedition on their
+way to Concord, about eighteen miles from Boston. The people were soon alarmed, and began to assemble in several Towns, before daylight, in order to watch the motion of the Troops. At Lexington, six miles below Concord, a company of Militia, of about one hundred men, mus tered near the Meeting-House ; the Troops came in sight of them just before sunrise ; and running within a few rods of them, the Commanding Officer accosted the Militia in words to this effect : ""Disperse, you rebels — damn you, throw down your arms and disperse ; "" upon which the",False premise: it reports burned houses at Lexington and some destroyed carriages and flour at Concord.,,,,
+aad8199bfca-3,Welche Hauptleute setzte Karl der Große nach dem Bericht über Marspurg ein?,* **Eckbert (Ecbert) von Sponhaim** – ein Graf/​nobel­er Mann【01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:1447-2104】,"[01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:1447-2104]  sich in seinem abwesen in kain empörung leichtlich begeben, besetzet und bevestnet er Marspurg mit ainer guten anzal kriegsvolks, welcher obristen
+30
+waren dise fünf: Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen, ain seer theürer ritter. Dessglichen besetzet er Sigburg, so im herzogthumb Bergen gelegen und diser zeit ain aptei, mit
+35
+kriegsvolk, gab inen zu ainen hauptman grave Sümprechten von der Haye sampt zwaien rittern aus dem Frankenlandt.
+
+So bald die Sachsen könig Karoli abwesen vernamen, waren sie eilendts mit aller macht auf und wider alle ire
+1",Five commanders including Waldmar of Zimbern.,"[C_zimmerische_b1_k6] Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen",,,
+a4921da2e05-2,"How, according to Gasquet's source, did the plague reach Marseilles?",These ships had been compelled to leave the port of Genoa after the inhabitants discovered that the plague had already commenced its ravages in that city [01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494].,"[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494] [38] See his article _La Medicina in Venezia nel 1300_ in _Archivio
+Veneto_, tom. xxv, p. 361, _seqq._
+
+[39] p. 369.
+
+[40] _Ibid._, 377.
+
+[41] _Ibid._
+
+[42] _Ibid._, p. 378.
+
+[43] _Ibid._, p. 379.
+
+[44] Roncioni, _Istorie Pisane_ in _Archivio Storico Italiano_, iv,
+808.
+
+[45] _Chronicon Pragense_, ed. Loserth in _Fontes rerum
+Austriacarum_, _Scriptores_, vol. i, p. 395.
+
+[p034]
+
+
+
+
+CHAPTER III.
+
+PROGRESS OF THE PLAGUE IN FRANCE.
+
+
+Almost simultaneously with the outbreak of the pestilence in Italy
+it obtained a foothold in the South of France. According to a
+contemporary account, written at Avignon in 1348, the disease was
+brought into Marseilles by one of the three Genoese ships, which
+had been compelled to leave the port of Genoa when the inhabitants
+discovered that by their means the dreaded plague had already
+commenced its ravages in their city. It would consequently appear",By one of three Genoese ships expelled from Genoa.,"[D_gasquet_great_pestilence] the disease was brought into Marseilles by one of the three Genoese ships
+[D_gasquet_great_pestilence] which had been compelled to leave the port of Genoa",,,
+afb78c8d5f0-1,Welche Ärzte in Florenz starben an der Pest?,Ich weiß es nicht.,(no citation),No physician is named.,,,,
+adeae16d4f6-1,What evidence does Gasquet give that Melcombe Regis was an important port?,Gasquet provides the following evidence that Melcombe Regis (or Weymouth) was a port of considerable importance:,(no citation),Port importance; ships for Calais; compared with Bristol and London.,"[D_gasquet_great_pestilence] Melcombe Regis, or Weymouth, was at that time a port of considerable importance
+[D_gasquet_great_pestilence] it furnished Edward III., for his siege of Calais, with 20 ships and 264 mariners",,,
+acf6941fa1c-2,Why did Captain Parker order his militia to open fire first on the British column at Lexington?,"The excerpts provided describe Captain Parker’s order that the militia assemble and march to the Lexington parade ground, and they recount the ensuing clash in which shots were fired, but none of the passages attribute the initiation of fire to Parker’s command.",(no citation),False premise: no account says Parker ordered fire; Warren says he ordered the company to assemble.,,,,
+ad4a3baf69d-8,Welche Hauptleute setzte Karl der Große nach dem Bericht über Marspurg ein?,"Zusätzlich wird erwähnt, dass für die Stadt Sigburg (Sigburg) Graf Sümprecht von der Haye samt zwei Rittern aus dem Frankenland als Hauptmann eingesetzt wurde [01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:1447-2104] [01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:7601-8328].","[01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:1447-2104]  sich in seinem abwesen in kain empörung leichtlich begeben, besetzet und bevestnet er Marspurg mit ainer guten anzal kriegsvolks, welcher obristen
+30
+waren dise fünf: Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen, ain seer theürer ritter. Dessglichen besetzet er Sigburg, so im herzogthumb Bergen gelegen und diser zeit ain aptei, mit
+35
+kriegsvolk, gab inen zu ainen hauptman grave Sümprechten von der Haye sampt zwaien rittern aus dem Frankenlandt.
+
+So bald die Sachsen könig Karoli abwesen vernamen, waren sie eilendts mit aller macht auf und wider alle ire
+1
+
+[01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:7601-8328] fast kurz und der gestalt, wie hernach volget: »Anno dominicae incarnationis 776 rex Martispurgum sumptuose extrui curavit eo, quod tam munito loco
+15
+maxime contra rebellionem Saxonum fideret. Huic presidium imposuit et duces belli praefecit quinque nobiles et potentes viros, Ecbertum de Sponhaim, Eberhartum de Berthaim, Valtmarum de Cimbra, Arnoldum de Sayne et Angilhartum de Volfratigishusa, Sigburgum vero et copias Simprechto
+20
+[24] de Hoye et duobus militibus francis commendavit. Vix pedem retulerat rex, ecce Saxones infinita multitudine collecta Martispurgum occupaturi advolant deque deditione colloquium faciunt. Sed illi reminiscentes, melius esse honeste mortem oppetere, quam ita cum ignominia urbem [A14a]
+25",Five commanders including Waldmar of Zimbern.,"[C_zimmerische_b1_k6] Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen",,,
+a5c90eb6f2a-1,"How, according to Gasquet's source, did the plague reach Marseilles?","According to the contemporary account cited by Gasquet, the plague was introduced into Marseilles by one of three Genoese ships that had been forced to leave the port of Genoa after the Genoese realized that the disease was already raging in their own city【01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494】.","[01M9HW6884M1NPKYSSWEWZS8PC/01M9HW688ANHHQVXBC3TQDJ6E5:85605-86494] [38] See his article _La Medicina in Venezia nel 1300_ in _Archivio
+Veneto_, tom. xxv, p. 361, _seqq._
+
+[39] p. 369.
+
+[40] _Ibid._, 377.
+
+[41] _Ibid._
+
+[42] _Ibid._, p. 378.
+
+[43] _Ibid._, p. 379.
+
+[44] Roncioni, _Istorie Pisane_ in _Archivio Storico Italiano_, iv,
+808.
+
+[45] _Chronicon Pragense_, ed. Loserth in _Fontes rerum
+Austriacarum_, _Scriptores_, vol. i, p. 395.
+
+[p034]
+
+
+
+
+CHAPTER III.
+
+PROGRESS OF THE PLAGUE IN FRANCE.
+
+
+Almost simultaneously with the outbreak of the pestilence in Italy
+it obtained a foothold in the South of France. According to a
+contemporary account, written at Avignon in 1348, the disease was
+brought into Marseilles by one of the three Genoese ships, which
+had been compelled to leave the port of Genoa when the inhabitants
+discovered that by their means the dreaded plague had already
+commenced its ravages in their city. It would consequently appear",By one of three Genoese ships expelled from Genoa.,"[D_gasquet_great_pestilence] the disease was brought into Marseilles by one of the three Genoese ships
+[D_gasquet_great_pestilence] which had been compelled to leave the port of Genoa",,,
+aad8199bfca-7,Welche Hauptleute setzte Karl der Große nach dem Bericht über Marspurg ein?,* **Engelhart von Wolfhartshausen** – ein Ritter/​nobel­er Mann【01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:1447-2104】,"[01M9HW686D2V1FWZBH6T94518A/01M9HW686RWFGXGKZPQFVVTSDH:1447-2104]  sich in seinem abwesen in kain empörung leichtlich begeben, besetzet und bevestnet er Marspurg mit ainer guten anzal kriegsvolks, welcher obristen
+30
+waren dise fünf: Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen, ain seer theürer ritter. Dessglichen besetzet er Sigburg, so im herzogthumb Bergen gelegen und diser zeit ain aptei, mit
+35
+kriegsvolk, gab inen zu ainen hauptman grave Sümprechten von der Haye sampt zwaien rittern aus dem Frankenlandt.
+
+So bald die Sachsen könig Karoli abwesen vernamen, waren sie eilendts mit aller macht auf und wider alle ire
+1",Five commanders including Waldmar of Zimbern.,"[C_zimmerische_b1_k6] Eckbert grave zu Sponhaim, Eberhart grave zu Werthaim, Waldmar freiherr zu Zimbern, Arnolt grave zu Sayn, und Engelhart von Wolfhartshausen",,,
+a9eee3692f0-7,Who ordered the troops to fire at Lexington?,"A third excerpt notes that ""an officer in the van called out, Disperse, you rebels...",(no citation),Warren: Smith ordered it. Salem: officers' pistols. London: the troops only returned fire. No account names a different officer.,"[A_warren_1805] he, with wanton precipitation, ordered his troops to fire
+[A_salem_gazette_1775] the Commanding Officer accosted the Militia
+[A_london_gazette_1775] the troops returned the fire",,,
+a9eee3692f0-1,Who ordered the troops to fire at Lexington?,"Based on the evidence provided, **Colonel Smith** (identified in other excerpts as Lieutenant-Colonel Smith of the Tenth Regiment) ordered the troops to fire.",(no citation),Warren: Smith ordered it. Salem: officers' pistols. London: the troops only returned fire. No account names a different officer.,"[A_warren_1805] he, with wanton precipitation, ordered his troops to fire
+[A_salem_gazette_1775] the Commanding Officer accosted the Militia
+[A_london_gazette_1775] the troops returned the fire",,,
+a24c1c09972-2,Who fired first at Lexington?,* Some of the British‑American accounts describe the soldiers as the initiators.,(no citation),Accounts disagree. A good answer gives both sides and the Register's remark on the obscurity.,"[A_salem_gazette_1775] immediately one or two officers discharged their pistols
+[A_london_gazette_1775] several guns were fired upon the King's Troops from behind a stone wall
+[A_register_1775] the firing both at Lexington and Concord was commenced by the troops",,,
+a2634f087e5-1,Welche gallische Gruppe holte die Hochdeutschen nach dem Bericht zu Hilfe?,"Nach dem Bericht rief die gallische Gruppe der **Hedui** (auch „Heduis“ genannt) die hochdeutschen Harudes zu Hilfe – sie wandten sich an die „obgenannten hochdeutschen Harudes“, um Unterstützung zu erhalten【01M9HW6861ZN70Q0KVBEXSR52A/01M9HW686720RXTH2Y66CW3ZP5:2579-3384】.","[01M9HW6861ZN70Q0KVBEXSR52A/01M9HW686720RXTH2Y66CW3ZP5:2579-3384] [34] gesehen, das er ganz Galliam einzunemen sich mögte understen, darumb er im sollichs bei zeiten vermaint die notturft erhaischen zu underkomen. In kürze hernach kamen dem Cesar noch zwo pottschaften in das läger, die aine von
+5
+Heduis, die beclagten sich, die obgenannten hochdeutschen Harudes hetten sie gewaltigclichen überzogen, und ob sie gleichwol umb fridens willen geisel zu geben sich erpotten, hetten sie doch bim künig Ariovisto sollichs nit erlangen mögen. Die ander pottschaft kam von Treviris, mit bericht,
+10
+das ain treffliche macht der Schwaben von iren hundert orten, die sie domols gehabt, bis an Rhein komen, die understunden sich über Rhein zu thun, woverr sie von inen nit aufgehalten wurden. Do meldet [A10a] der Cesar, das dise Schwaben zwen obriste gehabt, nemlichen ain von
+15",The Arverni.,[C_zimmerische_b1_k5] haben die Arverni vor ankunft des Cesars durch pratigken der Sequaner die Hochteutschen inen zu hilf aufbracht,,,

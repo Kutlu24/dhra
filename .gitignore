@@ -18,3 +18,6 @@ deploy/vm/certs/
 !deploy/vm/.env.example
 deploy/vm/secrets/
 image-vulnerabilities.ci.json
+
+# blinding keys: keep local, never commit
+eval/hallucination/scoring/*/key.json

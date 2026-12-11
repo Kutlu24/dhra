@@ -1,0 +1,252 @@
+{
+ "seed": 11,
+ "scorer": "B",
+ "sentences": [
+  "a1e1777155a-1",
+  "ae35aeeb952-1",
+  "a5cb347611a-3",
+  "a257c6f561c-2",
+  "ad818319478-6",
+  "a5743bf2b67-1",
+  "a49d7ccc7e9-5",
+  "a83d7c58dfe-8",
+  "a680a06aa0f-1",
+  "ab4136d3b97-7",
+  "af9386bd877-1",
+  "a61ba416816-6",
+  "a662b5e803b-1",
+  "ab4136d3b97-9",
+  "a9fae923d5a-1",
+  "a95d1a0d1f1-2",
+  "a8dd74089a5-2",
+  "adb03911731-4",
+  "a7dd7753eda-2",
+  "a7e7893f57f-1",
+  "aca51d12afc-1",
+  "a0f7eb19731-3",
+  "aed4c21a9db-3",
+  "aecba0afa70-11",
+  "ab4136d3b97-4",
+  "a2f91624a89-1",
+  "ad818319478-8",
+  "a47aaeb26c5-3",
+  "a1b106e934d-1",
+  "a513064d6d5-1",
+  "ad4a3baf69d-4",
+  "aad8199bfca-5",
+  "a1c17149d43-3",
+  "aac2f867028-3",
+  "a6074dce111-3",
+  "ae6a0302cb1-3",
+  "a5e19cbae53-5",
+  "ae23b7ac193-3",
+  "a680a06aa0f-5",
+  "af9386bd877-2",
+  "a2f91624a89-3",
+  "af02cee7374-2",
+  "a4770f58904-1",
+  "ade49f145fd-1",
+  "ae50454f31a-1",
+  "acced9041df-1",
+  "a481a65c201-2",
+  "a827283e0ad-1",
+  "ab2737f6a6f-2",
+  "adeae16d4f6-2",
+  "a47aaeb26c5-2",
+  "a2ea68ef786-3",
+  "a481a65c201-3",
+  "ab7a767c76f-2",
+  "aa2815d2802-5",
+  "a72c5e5b775-3",
+  "a5e19cbae53-4",
+  "a48d33296c8-2",
+  "a4b35ec2dac-2",
+  "acced9041df-2",
+  "ab4a715e4e4-5",
+  "a2ea68ef786-1",
+  "a8b79affd2b-2",
+  "a15cea325a6-7",
+  "a791e558e08-3",
+  "a4921da2e05-3",
+  "adb03911731-1",
+  "ae23b7ac193-6",
+  "aecba0afa70-2",
+  "a9eee3692f0-6",
+  "aac7adac1a4-1",
+  "a87ab165c58-4",
+  "a8f3aef3416-2",
+  "a257c6f561c-4",
+  "a141212b62c-1",
+  "ae23b7ac193-17",
+  "a83d7c58dfe-5",
+  "abaa7196b50-4",
+  "a429ab7bca1-3",
+  "afe04072755-1",
+  "a400c49b553-3",
+  "a43e2104719-2",
+  "ab85a8e48f6-1",
+  "aef9ebdd25b-1",
+  "a1c17149d43-5",
+  "aed4c21a9db-4",
+  "a87061ce693-3",
+  "a02364f9572-4",
+  "aad8199bfca-3",
+  "a4921da2e05-2",
+  "afb78c8d5f0-1",
+  "adeae16d4f6-1",
+  "acf6941fa1c-2",
+  "ad4a3baf69d-8",
+  "a5c90eb6f2a-1",
+  "aad8199bfca-7",
+  "a9eee3692f0-7",
+  "a9eee3692f0-1",
+  "a24c1c09972-2",
+  "a2634f087e5-1"
+ ],
+ "answers": [
+  "af750110c57",
+  "a3fc1626e53",
+  "ab4136d3b97",
+  "a0ecec95249",
+  "adeae16d4f6",
+  "a0e9d8f27c7",
+  "a8b6f3a6a94",
+  "a400c49b553",
+  "a3ce9d97dcb",
+  "a429ab7bca1",
+  "a9969e58b08",
+  "a73cf575dca",
+  "a62983475eb",
+  "a410335b400",
+  "ac050fec94d",
+  "a0adb59261f",
+  "a4a069e3fab",
+  "a447ab57a68",
+  "a791e558e08",
+  "a20431658b4",
+  "a84d30d3fc4",
+  "ab2737f6a6f",
+  "a9291f0cde2",
+  "aef9ebdd25b",
+  "a21cc1c9301",
+  "a1b106e934d",
+  "aa9988c79fc",
+  "aac7adac1a4",
+  "a1bef2c328a",
+  "a87061ce693",
+  "a01a233f4d0",
+  "acca0fce959",
+  "a32f3ab3cc2",
+  "a74dab4683f",
+  "ae35aeeb952",
+  "a8fb2fc6791",
+  "a4e349d9872",
+  "a9536b3216f",
+  "ab4a715e4e4",
+  "aa1760147d3"
+ ],
+ "sentences_strata": {
+  "hybrid/C": {
+   "rows": 76,
+   "sampled": 15
+  },
+  "hybrid/F": {
+   "rows": 26,
+   "sampled": 5
+  },
+  "hybrid/M": {
+   "rows": 80,
+   "sampled": 15
+  },
+  "hybrid/N": {
+   "rows": 56,
+   "sampled": 11
+  },
+  "hybrid/S": {
+   "rows": 60,
+   "sampled": 11
+  },
+  "words/C": {
+   "rows": 69,
+   "sampled": 13
+  },
+  "words/F": {
+   "rows": 19,
+   "sampled": 4
+  },
+  "words/M": {
+   "rows": 52,
+   "sampled": 10
+  },
+  "words/N": {
+   "rows": 34,
+   "sampled": 6
+  },
+  "words/S": {
+   "rows": 50,
+   "sampled": 10
+  }
+ },
+ "answers_strata": {
+  "hybrid/C": {
+   "rows": 14,
+   "sampled": 3
+  },
+  "hybrid/F": {
+   "rows": 6,
+   "sampled": 1
+  },
+  "hybrid/M": {
+   "rows": 14,
+   "sampled": 2
+  },
+  "hybrid/N": {
+   "rows": 16,
+   "sampled": 3
+  },
+  "hybrid/S": {
+   "rows": 26,
+   "sampled": 5
+  },
+  "ungrounded/C": {
+   "rows": 14,
+   "sampled": 2
+  },
+  "ungrounded/F": {
+   "rows": 6,
+   "sampled": 1
+  },
+  "ungrounded/M": {
+   "rows": 14,
+   "sampled": 2
+  },
+  "ungrounded/N": {
+   "rows": 16,
+   "sampled": 3
+  },
+  "ungrounded/S": {
+   "rows": 26,
+   "sampled": 5
+  },
+  "words/C": {
+   "rows": 14,
+   "sampled": 2
+  },
+  "words/F": {
+   "rows": 6,
+   "sampled": 1
+  },
+  "words/M": {
+   "rows": 14,
+   "sampled": 2
+  },
+  "words/N": {
+   "rows": 16,
+   "sampled": 3
+  },
+  "words/S": {
+   "rows": 26,
+   "sampled": 5
+  }
+ }
+}

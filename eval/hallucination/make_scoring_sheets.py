@@ -83,8 +83,12 @@ def main() -> int:
 
     key: dict = {"header": header, "answers": {}, "sentences": {}}
     answer_rows, sentence_rows = [], []
+    skipped = 0
     for r in rows:
         q = qs[r["question_id"]]
+        if r["question"] != q["question"]:  # the question was reworded after this run: the answer belongs to another question
+            skipped += 1
+            continue
         aid = "a" + "".join(rng.choice("0123456789abcdef") for _ in range(10))
         key["answers"][aid] = {"question_id": r["question_id"], "system": r["system"], "profile": r["profile"], "model": r["model"], "rep": r["rep"]}
         if r["answer"] is None:
@@ -111,6 +115,8 @@ def main() -> int:
                 w = csv.DictWriter(fh, fieldnames=cols); w.writeheader(); w.writerows(data)
     (out / "key.json").write_text(json.dumps(key, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (out / "README_scoring.md").write_text(README, encoding="utf-8")
+    if skipped:
+        print(f"skipped {skipped} runs whose question text has changed since the run")
     print(f"{len(answer_rows)} answers, {len(sentence_rows)} statement sentences, scorers {a.scorers}; wrote {out}")
     return 0
 

@@ -165,3 +165,17 @@ def test_without_a_default_the_menu_asks_to_choose(tmp_path, monkeypatch):
     assert "Choose a model" in page and "no assigned model is open to you" not in page
     client.cookies.set("dhra_llm", "gone")
     assert "Choose a model" not in client.get("/").text
+
+
+def test_a_query_quoting_classified_material_is_not_sent_to_the_reranker(tmp_path):
+    from dhra import labels
+
+    repo = corpus(tmp_path)
+    secret = next(i for i, it in repo.projection().items.items() if it.acquisition.source_id == "letters")
+    labels.set_label(repo, target_id=secret, label="restricted", actor="t", justification="test")
+    session = Answer(lambda d: 0.5)
+    reranker = Reranker(RerankConfig("https://rerank.example.org/v1", "rr", "k"), session)
+    quoting = hybrid.search(repo, "A letter about the weather.", reranker=reranker)
+    assert session.sent is None and "rerank_blocked" in quoting.notes
+    harmless = hybrid.search(repo, "Weavers complained", reranker=reranker)
+    assert session.sent is not None and "rerank_blocked" not in harmless.notes

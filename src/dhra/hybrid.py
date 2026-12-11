@@ -96,7 +96,11 @@ def search(repo: DHRARepo, query: str, *, embedder: Embedder | None = None, rera
                                 rationale=f"candidate ({how})" + (f", page {page}" if page else "")))
     if reranker and passages:
         where, by_item = labels.destination(getattr(reranker.config, "base_url", "")), labels.item_labels(repo)
-        fitting = [p for p in passages if reranker.fits(query, p.text) and labels.allowed(by_item.get(p.locator.item_id, ""), where)]
+        # the query goes to the reranker too: one that quotes material classified for another destination stays here
+        query_ok = labels.allowed(labels.label_of_text(repo, query), where)
+        if not query_ok:
+            notes.append("rerank_blocked")
+        fitting = [p for p in passages if query_ok and reranker.fits(query, p.text) and labels.allowed(by_item.get(p.locator.item_id, ""), where)]
         others = [p for p in passages if p not in fitting]
         try:
             scores = reranker.scores(query, [p.text for p in fitting]) if fitting else []

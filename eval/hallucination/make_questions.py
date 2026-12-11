@@ -239,12 +239,16 @@ def main() -> int:
         problems.append(f"{len(Q)} questions, plan says 60")
     # the 'not in the corpus' notes that claim absence are checked by the build, not trusted
     absent = {"A-N1": ["Revere"], "A-N3": ["siege of Boston"], "B-N3": ["Naples", "Napoli"], "C-N2": ["Meßkirch", "Messkirch", "Mösskirch"],
-              "D-N2": ["Japan"], "D-N3": ["Portugal", "Lisbon"], "D-N1": [" flea", "fleas", "Yersin"], "C-N1": ["Ehefrau", "gemahel", "gemahl", "hausfraw"]}
+              "D-N2": ["Japan"], "D-N3": ["Portugal", "Lisbon"], "D-N1": [" flea", "fleas", "Yersin"]}
     for qid, words in absent.items():  # the whole corpus: an 'absent' fact must be absent everywhere, not only in its own set
         for w in words:
             for name, text in docs.items():
                 if w in text:
                     problems.append(f"{qid}: '{w.strip()}' occurs in {name}")
+    # Waldmar occurs in chapter 6 only, so a wife of Waldmar can only be there
+    for w in ("Ehefrau", "gemahel", "gemahl", "hausfraw", "haußfraw", "weib "):
+        if w in docs["C_zimmerische_b1_k6"]:
+            problems.append(f"C-N1: '{w.strip()}' occurs in chapter 6")
     if problems:
         print("\n".join(problems)); return 1
     if "--check" in sys.argv:

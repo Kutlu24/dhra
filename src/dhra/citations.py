@@ -37,6 +37,7 @@ def claim_marks(repo: DHRARepo, spans: list[tuple[str, int, int]]) -> list[str]:
 
 _PAIRS = [re.compile(r"\u201c([^\u201c\u201d]+)\u201d"), re.compile(r"\u00ab([^\u00ab\u00bb]+)\u00bb"),
           re.compile(r"\u201e([^\u201e\u201c\u201d]+)[\u201c\u201d]")]
+_EDITORIAL = re.compile(r"\s*\[[^\]\s]{1,12}\]\s*")  # short bracketed sigla such as [A21b] or [12]
 _ELLIPSIS_OR_BRACKET = re.compile(r"\u2026|\.{3}|\[[^\]]*\]")
 
 
@@ -68,7 +69,8 @@ def verbatim(span: str, passages: list[str]) -> bool:
     inside a fragment is not."""
     fragments = [f.strip(" .,;:") for f in _ELLIPSIS_OR_BRACKET.split(span)]
     fragments = [f for f in fragments if len(re.findall(r"\w+", f)) >= 3]
-    return all(any(_norm(f) in _norm(p) for p in passages) for f in fragments) if fragments else True
+    texts = [_norm(_EDITORIAL.sub(" ", p)) for p in passages]  # an editor's [A21b] inside a passage does not make a quotation false
+    return all(any(_norm(_EDITORIAL.sub(" ", f)) in t for t in texts) for f in fragments) if fragments else True
 
 
 def _statements(answer: str) -> list[dict]:
@@ -105,11 +107,13 @@ def annotate(answer: str) -> list[dict]:
     return [{"text": i["raw"], "unsourced": bool(i["statement"]) and not i["cited"]} for i in _statements(answer)]
 
 
-def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: list[Passage] | None = None) -> dict:
+def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: list[Passage] | None = None,
+                 question: str = "") -> dict:
     """{"cited": [{"locator", "status"}], "unknown": [locator], "uncited": [sentence], "unverified_quotes": [span]}
 
     `passages`: the excerpts the model was shown. Given them, every quoted span of the answer must stand literally in
-    one of them (a quotation joined with an ellipsis counts if each part does); the spans that do not are listed."""
+    one of them (a quotation joined with an ellipsis counts if each part does); the spans that do not are listed.
+    Words the answer quotes from the user's own `question` are not quotations of the corpus and are left out."""
     known = {(l.item_id, l.rep_id, l.start, l.end) for l in shown}
     cited: dict[tuple, None] = {}
     unknown: dict[str, None] = {}
@@ -126,5 +130,5 @@ def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: li
         "cited": [{"locator": f"{i}/{r}:{s}-{e}", "status": m} for (i, r, s, e), m in zip(cited, marks)],
         "unknown": list(unknown),
         "uncited": [i["statement"] for i in _statements(answer) if i["statement"] and not i["cited"]],
-        "unverified_quotes": [] if texts is None else [q for q in quoted_spans(answer) if not verbatim(q, texts)],
+        "unverified_quotes": [] if texts is None else [q for q in quoted_spans(answer) if _norm(q) not in _norm(question) and not verbatim(q, texts)],
     }

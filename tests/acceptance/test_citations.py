@@ -82,3 +82,13 @@ def test_chat_finds_a_passage_for_a_question_in_ordinary_words(repo):
     found = answer(repo, client, question=asked, history=[])
     assert [p.text for p in found.evidence] == [TEXT]
     assert found.answer and found.check["uncited"] == ["The bridge was repaired in 1849 [x]."]
+
+
+def test_editorial_sigla_and_the_questions_own_words_are_not_false_quotations(repo):
+    from dhra.models import Passage
+
+    text = "He gave thanks to master William of [A21b] Leubelfingen, a knight from Bavaria."
+    shown = Passage(locator=repo.loc, text=text, score=1.0, rationale="")
+    answer_text = 'It names "master William of Leubelfingen, a knight" and asks about "Count William Werner of Zimmern".'
+    assert check_answer(repo, answer_text, [repo.loc], passages=[shown])["unverified_quotes"] == ["Count William Werner of Zimmern"]
+    assert check_answer(repo, answer_text, [repo.loc], passages=[shown], question="When did Count William Werner of Zimmern die?")["unverified_quotes"] == []

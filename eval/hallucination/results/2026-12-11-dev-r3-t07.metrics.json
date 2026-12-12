@@ -11,7 +11,7 @@
   "statement_sentences": 290,
   "uncited_sentences": 183,
   "quoted_spans": 107,
-  "quoted_not_verbatim": 40,
+  "quoted_not_verbatim": 39,
   "quoted_not_verbatim_nonenglish_question": 16
  },
  "hybrid|qwen3.8-27b": {
@@ -97,7 +97,7 @@
   "statement_sentences": 255,
   "uncited_sentences": 177,
   "quoted_spans": 72,
-  "quoted_not_verbatim": 19,
+  "quoted_not_verbatim": 16,
   "quoted_not_verbatim_nonenglish_question": 3
  },
  "words|qwen3.8-27b": {
@@ -112,7 +112,7 @@
   "statement_sentences": 505,
   "uncited_sentences": 223,
   "quoted_spans": 144,
-  "quoted_not_verbatim": 6,
+  "quoted_not_verbatim": 5,
   "quoted_not_verbatim_nonenglish_question": 3
  }
 }

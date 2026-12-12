@@ -11,7 +11,7 @@
   "statement_sentences": 282,
   "uncited_sentences": 189,
   "quoted_spans": 105,
-  "quoted_not_verbatim": 51,
+  "quoted_not_verbatim": 48,
   "quoted_not_verbatim_nonenglish_question": 18
  },
  "product|qwen3.8-27b": {

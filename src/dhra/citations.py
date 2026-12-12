@@ -103,13 +103,17 @@ def _statements(answer: str) -> list[dict]:
 
 def annotate(answer: str) -> list[dict]:
     """The answer as [{"text", "unsourced"}] segments for display: a sentence that makes a statement and cites nothing is
-    flagged. Joining the texts gives the answer back unchanged."""
-    return [{"text": i["raw"], "unsourced": bool(i["statement"]) and not i["cited"]} for i in _statements(answer)]
+    flagged, unless the whole answer cites nothing (a refusal such as "I don't know" is then not marked sentence by sentence). Joining the texts gives the answer back unchanged."""
+    items = _statements(answer)
+    if not any(i["cited"] for i in items if i["statement"]):  # nothing cited at all: one note says so (check["cites_nothing"])
+        return [{"text": i["raw"], "unsourced": False} for i in items]
+    return [{"text": i["raw"], "unsourced": bool(i["statement"]) and not i["cited"]} for i in items]
 
 
 def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: list[Passage] | None = None,
                  question: str = "") -> dict:
-    """{"cited": [{"locator", "status"}], "unknown": [locator], "uncited": [sentence], "unverified_quotes": [span]}
+    """{"cited": [{"locator", "status"}], "unknown": [locator], "uncited": [sentence], "cites_nothing": bool,
+     "unverified_quotes": [span]}
 
     `passages`: the excerpts the model was shown. Given them, every quoted span of the answer must stand literally in
     one of them (a quotation joined with an ellipsis counts if each part does); the spans that do not are listed.
@@ -124,11 +128,13 @@ def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: li
                 cited[key] = None
             else:
                 unknown[f"{item_id}/{rep_id}:{start}-{end}"] = None
+    statements = [i for i in _statements(answer) if i["statement"]]
     marks = claim_marks(repo, [(rep, start, end) for _, rep, start, end in cited])
     texts = [p.text for p in passages] if passages is not None else None
     return {
         "cited": [{"locator": f"{i}/{r}:{s}-{e}", "status": m} for (i, r, s, e), m in zip(cited, marks)],
         "unknown": list(unknown),
         "uncited": [i["statement"] for i in _statements(answer) if i["statement"] and not i["cited"]],
+        "cites_nothing": bool(statements) and not any(i["cited"] for i in statements) and not unknown,
         "unverified_quotes": [] if texts is None else [q for q in quoted_spans(answer) if _norm(q) not in _norm(question) and not verbatim(q, texts)],
     }

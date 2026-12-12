@@ -50,6 +50,7 @@
               <p>{% if turn.segments %}{% for seg in turn.segments %}{% if seg.unsourced %}<span class="unsourced" title="{{ t('chat.unsourced_title') }}">{{ seg.text }}</span><span class="unsourced-badge">{{ t('chat.unsourced_badge') }}</span>{% else %}{{ seg.text }}{% endif %}{% endfor %}{% else %}{{ turn.text }}{% endif %}</p>
             </div>
             {% endif %}
+            {% if turn.check and turn.check.cites_nothing %}<p class="muted">{{ t('chat.cites_nothing') }}</p>{% endif %}
             {% if turn.check %}
             <div class="{{ 'warning' if turn.check.unknown or turn.check.uncited or turn.check.unverified_quotes else 'muted' }}">
               <p>{{ t('chat.check_note') }}</p>

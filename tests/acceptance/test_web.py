@@ -271,7 +271,7 @@ def test_chat_marks_unsourced_sentences_and_unverified_quotes(repo, client, monk
             pass
 
         def json(self):
-            return {"choices": [{"message": {"content": 'The text says "the bridge was rebuilt in marble by 1850". The governor paid for everything.'}}]}
+            return {"choices": [{"message": {"content": 'The bridge was repaired in 1849 [x/y:0-5]. The text says "the bridge was rebuilt in marble by 1850". The governor paid for everything.'}}]}
 
     monkeypatch.setattr(requests.Session, "post", lambda self, *a, **kw: _FakeResp())
 

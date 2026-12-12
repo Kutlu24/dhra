@@ -92,3 +92,14 @@ def test_editorial_sigla_and_the_questions_own_words_are_not_false_quotations(re
     answer_text = 'It names "master William of Leubelfingen, a knight" and asks about "Count William Werner of Zimmern".'
     assert check_answer(repo, answer_text, [repo.loc], passages=[shown])["unverified_quotes"] == ["Count William Werner of Zimmern"]
     assert check_answer(repo, answer_text, [repo.loc], passages=[shown], question="When did Count William Werner of Zimmern die?")["unverified_quotes"] == []
+
+
+def test_an_answer_that_cites_nothing_gets_one_note_not_a_mark_on_every_sentence(repo):
+    from dhra.citations import annotate
+
+    refusal = "I do not know the answer to this. The excerpts say nothing about the matter."
+    assert not any(s["unsourced"] for s in annotate(refusal))
+    assert check_answer(repo, refusal, [repo.loc])["cites_nothing"] is True
+    l = repo.loc
+    mixed = f"The bridge was repaired after a storm [{l.item_id}/{l.rep_id}:0-{len(TEXT)}]. It was built by the Romans long before."
+    assert any(s["unsourced"] for s in annotate(mixed)) and check_answer(repo, mixed, [l])["cites_nothing"] is False

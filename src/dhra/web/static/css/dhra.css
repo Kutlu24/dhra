@@ -1339,3 +1339,6 @@ aside .wordmark { gap: .5rem; }
 
 .unsourced { background: var(--amber-soft); border-bottom: 2px dotted var(--amber); }
 .unsourced-badge { font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--amber); margin-left: .25rem; white-space: nowrap; }
+
+.danger { border-left: 4px solid var(--red); padding: .6rem 1rem; margin: .8rem 0 .4rem; background: var(--red-soft); color: var(--red); border-radius: 0 var(--radius) var(--radius) 0; font-size: .95rem; }
+.held-back > summary { cursor: pointer; margin: .4rem 0; color: var(--text-muted); }

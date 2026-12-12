@@ -706,3 +706,32 @@ def test_the_stylesheet_address_follows_its_content(tmp_path):
     css = Path(dhra.web.__file__).with_name("static") / "css" / "dhra.css"
     page = TestClient(build_app(DHRARepo(tmp_path))).get("/").text
     assert f"dhra.css?v={hashlib.sha256(css.read_bytes()).hexdigest()[:12]}" in page
+
+
+def test_chat_holds_back_a_strict_models_answer_when_the_check_finds_a_problem(repo, client, monkeypatch):
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
+    monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
+    repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
+
+    import requests
+
+    def reply(content):
+        class _FakeResp:
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                return {"choices": [{"message": {"content": content}}]}
+
+        monkeypatch.setattr(requests.Session, "post", lambda self, *a, **kw: _FakeResp())
+
+    bad = 'The text says "the bridge was rebuilt in marble by 1850".'
+    ask = {"message": "When was the bridge at Tokat repaired?", "history_json": "[]"}
+    reply(bad)
+    plain = client.post("/chat", data=ask).text
+    assert "class=\"danger\"" in plain and "held-back" not in plain  # warned, shown
+    monkeypatch.setenv("DHRA_CHAT_STRICT_PROFILES", "default,glm")
+    held = client.post("/chat", data=ask).text
+    assert "class=\"danger\"" in held and "held-back" in held and "Show the answer anyway" in held
+    reply("The bridge was repaired in 1849.")
+    assert "class=\"danger\"" not in client.post("/chat", data=ask).text

@@ -33,6 +33,10 @@ services:
         sync: false
       - key: DHRA_GLM_MODEL
         sync: false
+      # GLM quotes loosely and sometimes cites places it was never shown (evaluation 2026-12-11), so its answers are held
+      # back behind a warning when the check finds either. Harmless if GLM is not configured.
+      - key: DHRA_CHAT_STRICT_PROFILES
+        value: "default,glm"
       # SearXNG instance for real web search grounding in draft_reading_list
       # (OPEN_QUESTIONS.md #28) -- optional, same "researcher supplies their
       # own infrastructure" framing as GLM above. Not required: reading-list

@@ -38,10 +38,18 @@
             <p class="warning">{{ t('chat.llm_error_prefix') }} ({{ turn.llm_error }})</p>
           {% endif %}
           {% if turn.text %}
+{% if turn.problem %}<div class="danger"><strong>{{ t('chat.problem_banner') }}</strong></div>{% endif %}
+            {% if turn.problem and turn.strict %}<details class="held-back"><summary>{{ t('chat.show_anyway') }}</summary>
             <div class="narrative">
               <div class="badge">{{ t('chat.generated_badge') }}</div>
               <p>{% if turn.segments %}{% for seg in turn.segments %}{% if seg.unsourced %}<span class="unsourced" title="{{ t('chat.unsourced_title') }}">{{ seg.text }}</span><span class="unsourced-badge">{{ t('chat.unsourced_badge') }}</span>{% else %}{{ seg.text }}{% endif %}{% endfor %}{% else %}{{ turn.text }}{% endif %}</p>
             </div>
+            </details>{% else %}
+            <div class="narrative">
+              <div class="badge">{{ t('chat.generated_badge') }}</div>
+              <p>{% if turn.segments %}{% for seg in turn.segments %}{% if seg.unsourced %}<span class="unsourced" title="{{ t('chat.unsourced_title') }}">{{ seg.text }}</span><span class="unsourced-badge">{{ t('chat.unsourced_badge') }}</span>{% else %}{{ seg.text }}{% endif %}{% endfor %}{% else %}{{ turn.text }}{% endif %}</p>
+            </div>
+            {% endif %}
             {% if turn.check %}
             <div class="{{ 'warning' if turn.check.unknown or turn.check.uncited or turn.check.unverified_quotes else 'muted' }}">
               <p>{{ t('chat.check_note') }}</p>

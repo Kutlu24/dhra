@@ -67,7 +67,7 @@ from dhra.accounts import Account, AccountsError, AccountStore
 from dhra.aggregate import aggregate_by_source
 from dhra.annotation import add_annotation, annotations_for
 from dhra.bias import compute_bias_report
-from dhra.chat import answer as chat_answer
+from dhra.chat import answer as chat_answer, is_strict as chat_is_strict
 from dhra.citations import annotate as mark_unsourced
 from dhra.disconfirm import propose_and_run_disconfirmation
 from dhra.drafting import list_drafts
@@ -1017,7 +1017,9 @@ def build_app(
         new_turns = [
             {"role": "user", "text": message},
             {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "check": result.check,
-             "segments": mark_unsourced(result.answer) if result.answer else None},
+             "segments": mark_unsourced(result.answer) if result.answer else None,
+             "problem": bool(result.check and (result.check["unknown"] or result.check["unverified_quotes"])),
+             "strict": chat_is_strict(getattr(_selected_profile(request), "id", "") if client is not None else "")},
         ]
         updated_history = history + new_turns
         return templates.TemplateResponse(

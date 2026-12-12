@@ -14,6 +14,7 @@ else's.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from dhra import hybrid
@@ -50,6 +51,14 @@ def _retrieval_tools() -> tuple[Embedder | None, Reranker | None]:
     configured simply does not take part: the word search always does."""
     embed, rerank = EmbedConfig.from_env(), RerankConfig.from_env()
     return (Embedder(embed) if embed else None), (Reranker(rerank) if rerank else None)
+
+
+def is_strict(profile_id: str, environ: dict[str, str] | None = None) -> bool:
+    """Whether answers of this model are held back behind a warning when the check finds a quotation that is in no
+    excerpt, or a citation that matches none. DHRA_CHAT_STRICT_PROFILES: comma-separated profile ids, or "*" for all."""
+    env = os.environ if environ is None else environ
+    listed = [x.strip() for x in (env.get("DHRA_CHAT_STRICT_PROFILES") or "").split(",") if x.strip()]
+    return bool(profile_id) and ("*" in listed or profile_id in listed)
 
 
 @dataclass(frozen=True)

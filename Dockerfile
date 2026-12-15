@@ -6,10 +6,15 @@ ENV LANG=C.UTF-8 \
     PYTHONIOENCODING=utf-8 \
     PYTHONUNBUFFERED=1
 
-# poppler-utils: pdftotext, used by PdfToTextTranscriber for PDF uploads.
+# poppler-utils: pdftotext, used by PdfToTextTranscriber for PDF uploads; tesseract: image OCR.
+# WITH_CONVERTERS=1 (default; Render and a single-container install) puts them in this image.
+# WITH_CONVERTERS=0 leaves them out: the VM and the home server run them in a separate container
+# (Dockerfile.converter) and set DHRA_CONVERTER_URL; the libraries they pull in are about half of this image's findings.
 # upgrade first: the base image can lag behind Debian's security fixes
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends poppler-utils \
-        tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-ara tesseract-ocr-tur \
+ARG WITH_CONVERTERS=1
+RUN apt-get update && apt-get upgrade -y \
+    && if [ "$WITH_CONVERTERS" = "1" ]; then apt-get install -y --no-install-recommends poppler-utils \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-ara tesseract-ocr-tur; fi \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir --upgrade pip setuptools wheel
 

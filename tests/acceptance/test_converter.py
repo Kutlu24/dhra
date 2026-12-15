@@ -1,0 +1,203 @@
+"""The document converter service: OCR and PDF reading in a separate container. Real poppler and Tesseract, local only."""
+
+import io
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import requests
+
+from dhra import converter, converter_service, local_programs
+from dhra.ocr import OCRError, pdf_page_count, render_pdf_page, tesseract_languages
+from dhra.transcribe import ExtractionTooLarge, PdfToTextTranscriber, TesseractTranscriber, text_budget
+
+pytestmark = pytest.mark.skipif(not (shutil.which("pdftotext") and shutil.which("tesseract")), reason="needs poppler and tesseract")
+
+TOKEN = "t" * 32
+MARK = "ZEBRAMARKER1849"
+
+
+def make_pdf(pages: list[str]) -> bytes:
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>"]
+    kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(len(pages)))
+    objs.append(f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode())
+    for i, text in enumerate(pages):
+        content = f"BT /F1 24 Tf 72 700 Td ({text}) Tj ET".encode()
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {4 + 2 * i} 0 R "
+                    f"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>".encode())
+        objs.append(b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream")
+    out, offsets = io.BytesIO(), []
+    out.write(b"%PDF-1.4\n")
+    for n, body in enumerate(objs, 1):
+        offsets.append(out.tell())
+        out.write(f"{n} 0 obj\n".encode() + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode())
+    for off in offsets:
+        out.write(f"{off:010d} 00000 n \n".encode())
+    out.write(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
+    return out.getvalue()
+
+
+def make_png(text: str) -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("L", (900, 160), 255)
+    ImageDraw.Draw(image).text((20, 30), text, fill=0, font=ImageFont.load_default(size=80))
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+PDF = make_pdf([f"First page {MARK}", "Second page text"])
+
+
+@pytest.fixture(scope="module")
+def service():
+    env = {**os.environ, "PORT": "0", "HOST": "127.0.0.1", "DHRA_CONVERTER_TOKEN": TOKEN}
+    proc = subprocess.Popen([sys.executable, "-m", "dhra.converter_service"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    line = proc.stdout.readline()
+    assert line.startswith("listening on "), line
+    yield {"url": f"http://127.0.0.1:{int(line.split()[-1])}", "proc": proc}
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+@pytest.fixture
+def remote(service, monkeypatch):
+    monkeypatch.setenv("DHRA_CONVERTER_URL", service["url"])
+    monkeypatch.setenv("DHRA_CONVERTER_TOKEN", TOKEN)
+    return service["url"]
+
+
+def test_the_service_refuses_to_start_without_a_token():
+    with pytest.raises(SystemExit):
+        converter_service.make_server("127.0.0.1", 0, "")
+
+
+def test_only_health_is_open_and_a_wrong_token_is_refused(service):
+    assert requests.get(service["url"] + "/health").status_code == 200
+    for headers in ({}, {"X-Converter-Token": "wrong"}):
+        assert requests.get(service["url"] + "/languages", headers=headers).status_code == 401
+        assert requests.post(service["url"] + "/pdf/text", data=PDF, headers=headers).status_code == 401
+
+
+def test_a_pdf_gives_the_same_text_remotely_and_locally(remote, monkeypatch):
+    remote_result = PdfToTextTranscriber().transcribe(PDF)
+    monkeypatch.delenv("DHRA_CONVERTER_URL")
+    local_result = PdfToTextTranscriber().transcribe(PDF)
+    assert MARK in remote_result.text and remote_result.text == local_result.text
+    assert remote_result.producer == "pdftotext" and remote_result.producer_version == local_result.producer_version
+
+
+def test_page_count_and_page_image_work_through_the_converter(remote):
+    assert pdf_page_count(PDF) == 2
+    assert render_pdf_page(PDF, 1).startswith(b"\x89PNG")
+
+
+def test_ocr_reads_an_image_and_reports_confidence(remote):
+    result = TesseractTranscriber(lang="eng").transcribe(make_png("ZEBRA 1849"))
+    assert "ZEBRA" in result.text and result.producer == "tesseract" and result.producer_version
+    assert result.quality.mean_char_confidence is not None and "per-word" in result.quality.notes
+
+
+def test_languages_come_from_the_converter(remote):
+    assert "eng" in tesseract_languages() and tesseract_languages() == local_programs.tesseract_languages()
+
+
+def test_the_application_side_needs_none_of_the_programs_when_a_converter_is_set(remote, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path))  # no pdftotext, no tesseract, no poppler in this process
+    assert shutil.which("pdftotext") is None
+    assert MARK in PdfToTextTranscriber().transcribe(PDF).text
+    assert pdf_page_count(PDF) == 2 and "eng" in tesseract_languages()
+    assert "ZEBRA" in TesseractTranscriber(lang="eng").transcribe(make_png("ZEBRA 1849")).text
+
+
+def test_the_installations_own_text_quota_is_still_applied_to_what_comes_back(remote):
+    def refuse(size):
+        raise ExtractionTooLarge("over this installation's quota")
+
+    with text_budget(refuse), pytest.raises(ExtractionTooLarge):
+        PdfToTextTranscriber().transcribe(PDF)
+
+
+def test_bad_input_is_refused_with_the_same_exception_types(remote):
+    with pytest.raises(ValueError):
+        TesseractTranscriber(lang="eng").transcribe(b"not an image at all")  # refused on this side, before sending
+    with pytest.raises(converter.ConverterError):
+        converter.ocr(make_png("x"), "xx_notinstalled")
+    with pytest.raises(OCRError, match="PDF"):  # a PDF that is not one: the same error as when read locally
+        pdf_page_count(b"this is not a pdf")
+
+
+def test_nothing_of_a_document_is_written_to_the_services_log(service, remote):
+    PdfToTextTranscriber().transcribe(PDF)
+    converter.ocr(make_png("ZEBRA 1849"), "eng")
+    service["proc"].terminate()
+    log = service["proc"].stderr.read()
+    service["proc"].wait(timeout=10)
+    assert "POST /pdf/text" in log and MARK not in log and "ZEBRA" not in log
+
+
+def test_an_unreachable_converter_is_a_plain_error_and_languages_are_just_empty(monkeypatch):
+    monkeypatch.setenv("DHRA_CONVERTER_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("DHRA_CONVERTER_TOKEN", TOKEN)
+    assert tesseract_languages() == []
+    with pytest.raises(converter.ConverterError, match="did not answer"):
+        converter.pdf_pages(PDF)
+    with pytest.raises(OSError):
+        PdfToTextTranscriber().transcribe(PDF)
+
+
+# --- limits, in a server run inside the test so that a slow job can be held ----------------------------------------
+
+
+@pytest.fixture
+def inner(monkeypatch):
+    server = converter_service.make_server("127.0.0.1", 0, TOKEN)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("DHRA_CONVERTER_URL", f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.setenv("DHRA_CONVERTER_TOKEN", TOKEN)
+    yield server
+    server.shutdown()
+
+
+def test_a_body_over_the_limit_is_refused(inner, monkeypatch):
+    monkeypatch.setattr(converter_service, "MAX_BYTES", 50)
+    with pytest.raises(converter.ConverterError, match="413"):
+        converter.pdf_pages(PDF)
+
+
+def test_a_second_document_is_answered_busy_while_the_only_slot_is_taken(inner, monkeypatch):
+    monkeypatch.setattr(converter_service, "JOBS", threading.BoundedSemaphore(1))
+    started, release = threading.Event(), threading.Event()
+
+    def slow(data):
+        started.set()
+        release.wait(10)
+        return 3
+
+    monkeypatch.setattr(local_programs, "pdf_page_count", slow)
+    first = []
+    t = threading.Thread(target=lambda: first.append(converter.pdf_pages(PDF)))
+    t.start()
+    assert started.wait(5)
+    with pytest.raises(converter.ConverterError, match="busy"):
+        converter.pdf_pages(PDF)
+    release.set()
+    t.join(10)
+    assert first == [3]
+
+
+def test_a_program_that_runs_too_long_comes_back_as_the_usual_timeout(inner, monkeypatch):
+    def hang(self, data):
+        raise subprocess.TimeoutExpired("pdftotext", 120)
+
+    monkeypatch.setattr(PdfToTextTranscriber, "transcribe", hang)
+    monkeypatch.setattr(converter_service, "PdfToTextTranscriber", PdfToTextTranscriber)
+    with pytest.raises(subprocess.TimeoutExpired):
+        converter.pdf_text(PDF)

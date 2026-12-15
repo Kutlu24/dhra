@@ -31,6 +31,9 @@ sudo git -C /opt/dhra checkout APPROVED_TAG
 cd /opt/dhra/deploy/vm
 sudo cp .env.example .env && sudo chmod 600 .env && sudo mkdir -p certs secrets
 sudo nano .env          # DHRA_DOMAIN, TLS_SETTING, DHRA_SESSION_SECRET, both GPUStack keys
+# shared secret of the app and the document converter (PDF reading and OCR run in their own container, see below)
+sudo sh -c 'umask 077; openssl rand -hex 32 > secrets/converter.token; chmod 444 secrets/converter.token'
+sudo chmod 700 secrets   # the directory keeps the token away from other users; the containers run as user 1000
 sudo python3 check_config.py .env --gate a
 sudo docker compose up -d --build
 sudo docker compose ps
@@ -251,3 +254,15 @@ Known gaps in the application, as of this writing:
 
 Opening the VM to the internet needs the university's security check. Personal or sensitive research data needs the
 university's data-protection rules to be checked first.
+
+## The document converter
+
+PDF reading and OCR use poppler and Tesseract, and the libraries they pull in account for about half of the application
+image's known vulnerability findings. They therefore run in a container of their own (`converter`, built from
+`Dockerfile.converter`): it has no published port, sits on a network with no way out that holds only the app and the
+converter, keeps no data and holds no key but the shared token in `secrets/converter.token`. The app image is built with
+`WITH_CONVERTERS=0`, so it carries neither program. The converter reads each document confined (Landlock, resource
+ceilings, a time limit), at most `DHRA_CONVERTER_JOBS` (default 2) at a time, and answers "busy" to a further one.
+
+Check it: `sudo docker compose ps` shows `converter` healthy; uploading a PDF and an image in the app both give text.
+If the converter is stopped, PDF and image reading answer with a plain error and everything else keeps working.

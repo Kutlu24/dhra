@@ -1,0 +1,34 @@
+# The document converter (dhra.converter_service): poppler and Tesseract in a container of their own.
+# It holds no store, accounts or keys, keeps nothing between requests and is reachable only from the application
+# container (no published port). Build:  docker build -f Dockerfile.converter -t dhra-converter .
+FROM python:3.11-slim
+
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PYTHONUTF8=1 \
+    PYTHONUNBUFFERED=1
+
+# upgrade first: the base image can lag behind Debian's security fixes
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends poppler-utils \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-ara tesseract-ocr-tur \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip setuptools wheel
+
+RUN useradd -m -u 1000 user
+USER user
+ENV HOME=/home/user \
+    PATH=/home/user/.local/bin:$PATH \
+    PYTHONPATH=/home/user/app/src \
+    PORT=8081
+WORKDIR $HOME/app
+
+# only what reading a document needs: Pillow (checks that an image is one) and defusedxml (imported by dhra.transcribe)
+COPY --chown=user deploy/constraints.txt ./constraints.txt
+RUN pip install --no-cache-dir --user -c constraints.txt pillow defusedxml
+
+# and only these modules of the application, not the application
+COPY --chown=user src/dhra/__init__.py src/dhra/models.py src/dhra/sandbox.py src/dhra/transcribe.py \
+     src/dhra/local_programs.py src/dhra/converter.py src/dhra/converter_service.py ./src/dhra/
+
+EXPOSE 8081
+CMD ["python", "-m", "dhra.converter_service"]

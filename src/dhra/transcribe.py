@@ -35,7 +35,7 @@ from typing import Callable, Iterator, Protocol
 
 from defusedxml.ElementTree import fromstring as parse_xml  # refuses entity declarations and external references
 
-from dhra import sandbox
+from dhra import converter, sandbox
 from dhra.models import Quality
 
 log = logging.getLogger(__name__)
@@ -227,7 +227,9 @@ class PdfToTextTranscriber:
 
     def __init__(self, binary: str = "pdftotext"):
         self.binary = binary
-        self._version = self._detect_version()
+        # with a converter service configured, the programs are not on this machine and the version comes with the answer
+        self._remote = binary == "pdftotext" and converter.enabled()
+        self._version = "" if self._remote else self._detect_version()
 
     def _detect_version(self) -> str:
         proc = subprocess.run([self.binary, "-v"], capture_output=True, text=True)
@@ -235,6 +237,10 @@ class PdfToTextTranscriber:
         return first_line.strip() or "unknown"
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
+        if self._remote:
+            got = converter.pdf_text(data)
+            check_extracted(got["text"])  # this installation's own quota, applied here as for a local read
+            return TranscriptionResult(text=got["text"], producer=got["producer"], producer_version=got["producer_version"])
         with tempfile.TemporaryDirectory() as work:
             src, out = Path(work) / "in.pdf", Path(work) / "out.txt"
             src.write_bytes(data)
@@ -268,7 +274,8 @@ class TesseractTranscriber:
     def __init__(self, binary: str = "tesseract", lang: str = "eng"):
         self.binary = binary
         self.lang = lang
-        self._version = self._detect_version()
+        self._remote = binary == "tesseract" and converter.enabled()
+        self._version = "" if self._remote else self._detect_version()
 
     def _detect_version(self) -> str:
         proc = subprocess.run([self.binary, "--version"], capture_output=True, text=True)
@@ -277,6 +284,12 @@ class TesseractTranscriber:
 
     def transcribe(self, data: bytes) -> TranscriptionResult:
         require_image(data)
+        if self._remote:
+            got = converter.ocr(data, self.lang)
+            check_extracted(got["text"])
+            return TranscriptionResult(
+                text=got["text"], producer=got["producer"], producer_version=got["producer_version"],
+                quality=Quality(mean_char_confidence=got.get("mean_char_confidence"), notes=got.get("notes")))
         with tempfile.NamedTemporaryFile(suffix=".png") as src:
             src.write(data)
             src.flush()

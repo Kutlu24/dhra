@@ -40,9 +40,10 @@ import requests
 
 from dhra.event_watch import is_public_address, EventWatchError, _PinnedTLS, _public_ip
 from dhra.llm import LLMClient, LLMConfig, LLMError
+from dhra import converter, local_programs
+from dhra.local_programs import MAX_LONG_EDGE
 from dhra.transcribe import PROGRAM_TIMEOUT, TesseractTranscriber, limited, parser_env, read_output
 
-MAX_LONG_EDGE = 2576  # larger images only get scaled down by vision models
 MAX_PIXELS = 80_000_000
 MAX_IMAGE_BYTES = 4_500_000  # as sent to a model
 MAX_PAGES = 300
@@ -92,13 +93,8 @@ class Engine(Protocol):
 
 
 def tesseract_languages(binary: str = "tesseract") -> list[str]:
-    """Installed language codes; empty if tesseract is not available."""
-    try:
-        proc = subprocess.run([binary, "--list-langs"], capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    lines = (proc.stdout or proc.stderr).splitlines()[1:]
-    return sorted(line.strip() for line in lines if re.fullmatch(r"[A-Za-z_]+", line.strip()) and line.strip() != "osd")
+    """Installed language codes; empty if tesseract is not available. Asks the converter service when one is configured."""
+    return converter.languages() if converter.enabled() else local_programs.tesseract_languages(binary)
 
 
 class TesseractEngine:
@@ -334,33 +330,17 @@ def _prepare_image(data: bytes) -> tuple[bytes, str]:
 
 
 def pdf_page_count(data: bytes) -> int:
-    with tempfile.NamedTemporaryFile(suffix=".pdf") as src:
-        src.write(data)
-        src.flush()
-        try:
-            proc = subprocess.run(limited(["pdfinfo", src.name], read=(src.name,)), capture_output=True, text=True, errors="replace",
-                                  check=True, timeout=PROGRAM_TIMEOUT, env=parser_env())
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise OCRError("This PDF could not be opened (is poppler installed?).") from exc
-    match = re.search(r"^Pages:\s+(\d+)", proc.stdout, re.MULTILINE)
-    if not match or int(match.group(1)) < 1:
-        raise OCRError("This PDF has no pages.")
-    return int(match.group(1))
+    try:
+        return converter.pdf_pages(data) if converter.enabled() else local_programs.pdf_page_count(data)
+    except (local_programs.ProgramError, converter.ConverterError) as exc:
+        raise OCRError(str(exc)) from exc
 
 
 def render_pdf_page(data: bytes, page: int) -> bytes:
-    with tempfile.TemporaryDirectory() as work:
-        src = Path(work) / "in.pdf"
-        src.write_bytes(data)
-        try:
-            subprocess.run(
-                limited(["pdftoppm", "-png", "-singlefile", "-f", str(page), "-l", str(page), "-scale-to", str(MAX_LONG_EDGE),
-                 str(src), str(Path(work) / "page")], write=(work,)),
-                capture_output=True, check=True, timeout=PROGRAM_TIMEOUT, env=parser_env(),
-            )
-            return read_output(Path(work) / "page.png")
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise OCRError(f"Page {page} of this PDF could not be rendered.") from exc
+    try:
+        return converter.render_page(data, page) if converter.enabled() else local_programs.render_pdf_page(data, page)
+    except (local_programs.ProgramError, converter.ConverterError) as exc:
+        raise OCRError(str(exc) if isinstance(exc, local_programs.ProgramError) else f"Page {page} of this PDF could not be rendered.") from exc
 
 
 def page_numbers(spec: str, total: int) -> list[int]:

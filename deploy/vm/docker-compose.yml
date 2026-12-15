@@ -7,7 +7,11 @@ services:
       context: ../..
       args:
         WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base}
+        WITH_CONVERTERS: "0"   # PDF reading and OCR run in the converter service below, not in this image
     image: dhra:local
+    depends_on: [converter]
+    networks: [default, converter]
+    secrets: [converter_token]
     restart: unless-stopped
     env_file: .env
     environment:
@@ -22,6 +26,8 @@ services:
       DHRA_COOKIE_SECURE: "1"
       DHRA_SEED_DEMO: "0"
       WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base}
+      DHRA_CONVERTER_URL: http://converter:8081
+      DHRA_CONVERTER_TOKEN_FILE: /run/secrets/converter_token
       PORT: "7860"
     volumes:
       - dhra_data:/data   # accounts and all uploads: keep on the VM's own disk, not on a network share
@@ -43,6 +49,34 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "5"}
 
+  # Reads PDFs and page images (poppler, Tesseract) for the app. Its own container, no published port, on a network with
+  # no way out that holds only the app and this service; keeps no data and holds no key but the shared token.
+  converter:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.converter
+    image: dhra-converter:local
+    restart: unless-stopped
+    environment:
+      DHRA_CONVERTER_TOKEN_FILE: /run/secrets/converter_token
+      DHRA_PARSER_SANDBOX: required
+      DHRA_CONVERTER_JOBS: ${DHRA_CONVERTER_JOBS:-2}
+    secrets: [converter_token]
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 256
+    mem_limit: ${DHRA_CONVERTER_MEM_LIMIT:-3g}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: *logging
+    networks: [converter]
+
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -63,6 +97,15 @@ services:
       - ./certs:/certs:ro
       - caddy_data:/data
       - caddy_config:/config
+
+secrets:
+  converter_token:
+    file: ./secrets/converter.token   # one line, shared by the app and the converter; see README
+
+networks:
+  default: {}
+  converter:
+    internal: true   # no route out: the converter reads untrusted documents
 
 volumes:
   dhra_data:

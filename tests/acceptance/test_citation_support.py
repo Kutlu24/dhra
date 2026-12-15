@@ -101,3 +101,13 @@ def test_nothing_of_the_sentence_or_quote_is_stored_and_erasure_takes_the_record
     assert "Grain prices rose" not in log.split("support.proposed")[1]
     erase_item(repo, item_id=rose.item_id, actor="ada")
     assert not [e for e in repo.events.read_all() if e["type"].startswith("support.")]
+
+
+def test_a_classified_passage_is_never_sent_to_an_external_model(repo):
+    from dhra.llm import ClassificationError
+    rose = add(repo, ROSE)
+    repo.events.append("classification.set", target_id=rose.item_id, label="restricted", actor="ada")
+    model = Model(says("supports", "Grain prices rose sharply in Tokat"))
+    with pytest.raises(ClassificationError):
+        check_support(repo, [(SENTENCE, rose)], client=model)
+    assert model.calls == 0

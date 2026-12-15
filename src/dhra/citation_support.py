@@ -19,7 +19,7 @@ import json
 import re
 
 from dhra.citations import verbatim
-from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
+from dhra.llm import DATA_RULE, ClassificationError, LLMClient, LLMError, as_material, log_and_complete
 from dhra.models import Locator
 from dhra.repo import DHRARepo
 
@@ -81,7 +81,8 @@ def decide(repo: DHRARepo, *, sentence: str, locator: Locator, supports: bool, a
 
 def _ask(repo: DHRARepo, client: LLMClient, pairs: list[tuple[str, Locator]], task: str | None) -> dict[int, dict]:
     body = "\n\n".join(f"{n}. SENTENCE: {s}\nPASSAGE: {repo.resolve(l).text}" for n, (s, l) in enumerate(pairs, 1))
-    reply = log_and_complete(client, repo, purpose="citation_support", task=task, max_tokens=800, messages=[
+    reply = log_and_complete(client, repo, purpose="citation_support", task=task, max_tokens=800,
+                             item_ids=tuple(sorted({l.item_id for _s, l in pairs})), messages=[
         {"role": "system", "content": _PROMPT + DATA_RULE}, {"role": "user", "content": as_material(body)}])
     match = re.search(r"\[.*\]", reply, re.DOTALL)
     try:
@@ -115,6 +116,8 @@ def check_support(repo: DHRARepo, pairs: list[tuple[str, Locator]], *, shown: li
     if to_ask and client is not None:
         try:
             answers = _ask(repo, client, [pairs[i] for i in to_ask], task)
+        except ClassificationError:
+            raise  # a refusal because of classification is shown, not turned into "not assessed"
         except LLMError:
             answers = {}
     for n, i in enumerate(to_ask, 1):

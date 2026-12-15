@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t('flow.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('flow.title') }}</h1>
+<p class="muted">{{ t('flow.lede') }}</p>
+<h2>{{ t('flow.steps') }}</h2>
+<ol class="flow-steps">{% for s in steps %}<li><strong>{{ t('flow.step_' ~ s.step) }}</strong> &mdash; {{ t('flow.state_' ~ s.state) }}</li>{% endfor %}</ol>
+{% if problem %}<p class="alert">{{ t('flow.inconsistent') }} {{ problem }}</p>{% else %}
+<h2>{{ t('flow.status') }}</h2>
+<dl class="status-strip">
+  <div><dt>{{ t('flow.processed') }}</dt><dd>{{ summary.sources_processed }}</dd></div>
+  <div><dt>{{ t('flow.waiting') }}</dt><dd>{{ summary.decisions_waiting }}</dd></div>
+  <div><dt>{{ t('flow.rejected') }}</dt><dd>{{ summary.records_rejected }}</dd></div>
+</dl>
+<h2>{{ t('flow.counts') }}</h2>
+<table>
+  <tr><th>{{ t('flow.identified') }}</th><td>{{ flow.identified }}</td></tr>
+  <tr><th>{{ t('flow.included') }}</th><td>{{ flow.included }}</td></tr>
+  <tr><th>{{ t('flow.excluded') }}</th><td>{{ flow.excluded.total }}{% for r, n in flow.excluded.by_reason.items() %} &middot; {{ r }}: {{ n }}{% endfor %}</td></tr>
+  <tr><th>{{ t('flow.access') }}</th><td>{{ flow.access_issues }}</td></tr>
+  <tr><th>{{ t('flow.assessed') }}</th><td>{{ flow.assessed }}</td></tr>
+  <tr><th>{{ t('flow.queries') }}</th><td>{{ flow.queries }}</td></tr>
+</table>
+<p class="muted">{{ t('flow.sum_note') }}</p>
+<h2>{{ t('flow.screening') }}</h2>
+<table>
+  <tr><th>{{ t('review.decision_include') }}</th><td>{{ flow.screening.include }}</td></tr>
+  <tr><th>{{ t('review.decision_uncertain') }}</th><td>{{ flow.screening.uncertain }}</td></tr>
+  <tr><th>{{ t('review.decision_exclude') }}</th><td>{{ flow.screening.exclude }}{% for r, n in flow.screening.exclude_by_reason.items() %}<br>{{ r }}: {{ n }}{% endfor %}</td></tr>
+  <tr><th>{{ t('review.decision_undecided') }}</th><td>{{ flow.screening.undecided }}</td></tr>
+</table>
+<p class="muted">{{ t('flow.screening_note') }}</p>
+{% endif %}
+<h2>{{ t('flow.package') }}</h2>
+<p>{{ t('flow.package_help') }}</p>
+<p><a class="btn btn-secondary" href="/flow/texts.zip">{{ t('flow.download') }}</a></p>
+{% endblock %}

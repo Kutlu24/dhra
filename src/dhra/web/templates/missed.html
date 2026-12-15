@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% macro row(r) %}<li><span class="locator"><code>{{ r.item_id }}</code> / <code>{{ r.rep_id }}</code> [{{ r.start }}:{{ r.end }}]</span><blockquote>{{ r.text }}</blockquote></li>{% endmacro %}
+{% block title %}{{ t('missed.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('missed.title') }}</h1>
+<p class="muted">{{ t('missed.lede') }}</p>
+<form method="get"><label>{{ t('missed.query') }} <input type="text" name="q" value="{{ q }}" maxlength="300" required></label> <button type="submit">{{ t('missed.go') }}</button></form>
+{% if result %}
+<p class="alert">{{ t('missed.statement') }}</p>
+{% if result.hybrid_notes %}<p class="muted">{{ t('missed.words_only') }}</p>{% endif %}
+{% if result.neither %}<p>{{ t('missed.neither') }}</p>{% endif %}
+<h2>{{ t('missed.only_literal') }} ({{ result.only_literal | length }})</h2>
+{% if result.only_literal %}<ul class="compare-list">{% for r in result.only_literal %}{{ row(r) }}{% endfor %}</ul>{% else %}<p class="muted">{{ t('compare.none_in_group') }}</p>{% endif %}
+<h2>{{ t('missed.only_hybrid') }} ({{ result.only_hybrid | length }})</h2>
+{% if result.only_hybrid %}<ul class="compare-list">{% for r in result.only_hybrid %}{{ row(r) }}{% endfor %}</ul>{% else %}<p class="muted">{{ t('compare.none_in_group') }}</p>{% endif %}
+<h2>{{ t('missed.both') }} ({{ result.both | length }})</h2>
+{% if result.both %}<ul class="compare-list">{% for r in result.both %}{{ row(r.literal) }}{% endfor %}</ul>{% else %}<p class="muted">{{ t('compare.none_in_group') }}</p>{% endif %}
+{% endif %}
+{% endblock %}

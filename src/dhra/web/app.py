@@ -110,6 +110,7 @@ from dhra.needs_review import needs_review
 from dhra.transcribe import text_budget
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
 from dhra.web.discovery_routes import DiscoveryContext, register_discovery_routes
+from dhra.web.workflow_routes import register_workflow_routes
 from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
 from dhra.web.integrity_routes import IntegrityContext, register_integrity_routes
 from dhra.web.import_routes import ImportContext, is_admin, register_import_routes
@@ -1887,6 +1888,11 @@ def build_app(
         llm=_require_llm, llm_available=lambda r: _llm_client_or_none(r) is not None,
     ))
     register_discovery_routes(app, DiscoveryContext(
+        templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
+        who=lambda r: str(_who(r)[0]) if usage is not None else _client_ip(r), llm=lambda r: _require_llm(r, "routine"),
+        readable_upload=_readable_upload, max_upload=security.max_upload_bytes,
+    ))
+    register_workflow_routes(app, DiscoveryContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, writing=_writing, require_room=_require_room, actor=_actor,
         who=lambda r: str(_who(r)[0]) if usage is not None else _client_ip(r), llm=lambda r: _require_llm(r, "routine"),
         readable_upload=_readable_upload, max_upload=security.max_upload_bytes,

@@ -41,6 +41,10 @@
   <p><strong>{{ e.record.title }}</strong></p>
   <p class="muted">{{ e.record.authors | join('; ') }}{% if e.record.year %} &middot; {{ e.record.year }}{% endif %}{% if e.record.doi %} &middot; <code>{{ e.record.doi }}</code>{% endif %}</p>
   <p>{{ t('review.decision_' ~ e.decision) }}{% if e.reason %}: {{ e.reason }}{% endif %}{% if e.topic %} &middot; {{ e.topic }}{% endif %}</p>
+  {% if e.decided_by %}<p class="muted">{{ t('review.decided_by') }} {{ e.decided_by }}</p>{% endif %}
+  {% if e.history %}<details><summary>{{ t('review.history') }} ({{ e.history | length }})</summary><ul>{% for h in e.history %}<li>{{ t('review.decision_' ~ h.decision) }} &middot; {{ h.actor }}: {{ h.reason }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if e.suggestion %}<p class="alert">{{ t('review.suggested') }} <strong>{{ t('review.decision_' ~ e.suggestion.suggestion) }}</strong>: {{ e.suggestion.reason }} <em>({{ t('review.suggestion_note') }})</em></p>{% endif %}
+  <form method="post" action="/review/suggest"><input type="hidden" name="record_id" value="{{ e.record.record_id }}"><button type="submit" class="secondary">{{ t('review.suggest') }}</button></form>
   {% if e.notes %}<ul>{% for n in e.notes %}<li><strong>{{ t('review.field_' ~ n.field) }}</strong> ({{ t('review.basis_' ~ n.basis) }}): {{ n.text }}{% if n.quote %}<blockquote>{{ n.quote }}</blockquote><code>{{ n.locator }}</code>{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if e.record.doi and citations_on %}<p><a href="/citations?doi={{ e.record.doi | urlencode }}">{{ t('citations.title') }} &rarr;</a></p>{% endif %}
   {% if linked.get(e.record.record_id) %}<p>{{ t('fulltext.in_corpus') }} {% for i in linked[e.record.record_id] %}<a href="/item/{{ i }}"><code>{{ i }}</code></a> {% endfor %}</p>{% endif %}

@@ -139,6 +139,20 @@ def register_discovery_routes(app: FastAPI, d: DiscoveryContext) -> None:
         return change(request, lambda repo: review.screen(repo, record_id, decision, reason=reason, topic=topic,
                                                           actor=d.actor(request, actor)), reason + topic)
 
+    @app.post("/review/suggest")
+    def review_suggest(request: Request, record_id: str = Form(...)) -> RedirectResponse:
+        """A model's proposal from the record's metadata; it is recorded apart from decisions and decides nothing."""
+        repo = d.current_repo(request)
+        client = d.llm(request)
+        try:
+            with d.writing(repo):
+                review.suggest(repo, client, record_id)
+        except LLMError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return RedirectResponse("/review", status_code=303)
+
     @app.post("/review/note")
     def review_note(request: Request, record_id: str = Form(...), field: str = Form(...), text: str = Form(...),
                     basis: str = Form(...), locator: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:

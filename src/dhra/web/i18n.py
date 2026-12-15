@@ -3282,6 +3282,54 @@ for _index, _code in enumerate(("en", "de", "fr")):
     TRANSLATIONS[_code].update({key: values[_index] for key, values in _ACCESS_HELP.items()})
 
 
+# --- claim comparison (feature A) --------------------------------------------
+_COMPARE = {
+    'compare.title': ('Why did this assessment change?', 'Warum hat sich diese Bewertung geändert?', 'Pourquoi cette évaluation a-t-elle changé ?'),
+    'compare.link': ('Compare two assessments', 'Zwei Bewertungen vergleichen', 'Comparer deux évaluations'),
+    'compare.lede': ('Read-only: nothing is recorded by looking. Automatic notes are shown apart from what a researcher wrote.', 'Nur lesend: Ansehen speichert nichts. Automatische Notizen stehen getrennt von dem, was Forschende geschrieben haben.', "Lecture seule : consulter n'enregistre rien. Les notes automatiques sont séparées de ce qu'a écrit un chercheur."),
+    'compare.before': ('Earlier assessment', 'Frühere Bewertung', 'Évaluation antérieure'),
+    'compare.after': ('Later assessment', 'Spätere Bewertung', 'Évaluation postérieure'),
+    'compare.go': ('Compare', 'Vergleichen', 'Comparer'),
+    'compare.single': ('This claim has been assessed only once, so there is nothing to compare yet.', 'Diese Aussage wurde erst einmal bewertet; es gibt noch nichts zu vergleichen.', "Cette affirmation n'a été évaluée qu'une fois ; il n'y a encore rien à comparer."),
+    'compare.review': ('This claim should be looked at again:', 'Diese Aussage sollte erneut geprüft werden:', 'Cette affirmation devrait être réexaminée :'),
+    'compare.status_changed': ('The status changed.', 'Der Status hat sich geändert.', 'Le statut a changé.'),
+    'compare.status_same': ('The status is the same; check the evidence and reasoning.', 'Der Status ist gleich; prüfen Sie Belege und Begründung.', 'Le statut est identique ; vérifiez les preuves et la justification.'),
+    'compare.text_changed': ('The wording changed.', 'Die Formulierung hat sich geändert.', 'La formulation a changé.'),
+    'compare.text_same': ('The wording is the same.', 'Die Formulierung ist gleich.', 'La formulation est identique.'),
+    'compare.claim_text': ('Claim', 'Aussage', 'Affirmation'),
+    'compare.status': ('Status', 'Status', 'Statut'),
+    'compare.corpus': ('Corpus version recorded', 'Erfasste Korpusversion', 'Version du corpus enregistrée'),
+    'compare.absence': ('Search scope (not found is not evidence of absence)', 'Suchbereich (nicht gefunden ist kein Beleg für Abwesenheit)', "Portée de la recherche (non trouvé ne prouve pas l'absence)"),
+    'compare.reasoning': ('Reasoning', 'Begründung', 'Justification'),
+    'compare.rule': ('Rule applied', 'Angewandte Regel', 'Règle appliquée'),
+    'compare.rule_version': ('Rule version', 'Regelversion', 'Version de la règle'),
+    'compare.premises': ('Premises', 'Prämissen', 'Prémisses'),
+    'compare.independence': ('Independence verdicts', 'Unabhängigkeitsurteile', "Verdicts d'indépendance"),
+    'compare.judgements': ("Researcher's independence judgements", 'Unabhängigkeitsurteile der Forschenden', "Jugements d'indépendance du chercheur"),
+    'compare.removal_reason': ('Reason for removing evidence', 'Grund für entfernte Belege', 'Raison du retrait de preuves'),
+    'compare.automatic_note': ("Automatic note (not a researcher's reason)", 'Automatische Notiz (keine Begründung von Forschenden)', "Note automatique (pas la raison d'un chercheur)"),
+    'compare.actor': ('Recorded by', 'Erfasst von', 'Enregistré par'),
+    'compare.not_recorded': ('not recorded', 'nicht erfasst', 'non enregistré'),
+    'compare.withdrawn': ('withdrawn', 'zurückgezogen', 'retiré'),
+    'compare.erased': ('erased with its source', 'mit der Quelle gelöscht', 'effacé avec sa source'),
+    'compare.evidence': ('Evidence', 'Belege', 'Preuves'),
+    'compare.no_lineage': ('Passages are matched by exact position only. Across different transcriptions no link is assumed, so a passage may appear as removed and added.', 'Textstellen werden nur nach exakter Position zugeordnet. Zwischen verschiedenen Transkriptionen wird keine Verbindung angenommen; eine Stelle kann daher als entfernt und hinzugefügt erscheinen.', "Les passages ne sont associés que par position exacte. Entre transcriptions différentes, aucun lien n'est supposé : un passage peut donc apparaître retiré puis ajouté."),
+    'compare.added': ('Added', 'Hinzugefügt', 'Ajoutés'),
+    'compare.removed': ('Removed', 'Entfernt', 'Retirés'),
+    'compare.role_changed': ('Role changed at the same place', 'Rolle an derselben Stelle geändert', 'Rôle modifié au même endroit'),
+    'compare.unchanged': ('Unchanged', 'Unverändert', 'Inchangés'),
+    'compare.none_in_group': ('None.', 'Keine.', 'Aucun.'),
+    'compare.unavailable': ('Text not available (the source or its transcription is no longer in this store).', 'Text nicht verfügbar (die Quelle oder ihre Transkription ist nicht mehr in diesem Speicher).', "Texte indisponible (la source ou sa transcription n'est plus dans ce stockage)."),
+    'compare.excluded': ('(source currently excluded)', '(Quelle derzeit ausgeschlossen)', '(source actuellement exclue)'),
+    "runs.version": ("searched against corpus version", "durchsucht in Korpusversion", "recherché dans la version du corpus"),
+    "runs.version_not_recorded": ("corpus version not recorded", "Korpusversion nicht erfasst", "version du corpus non enregistrée"),
+    "compare.chains": ("Recorded transmission chains", "Erfasste Überlieferungsketten", "Chaînes de transmission enregistrées"),
+    "review.decision_uncertain": ("uncertain", "unklar", "incertain"),
+}
+for _index, _code in enumerate(("en", "de", "fr")):
+    TRANSLATIONS[_code].update({key: values[_index] for key, values in _COMPARE.items()})
+
+
 # Italian is complete in its own file rather than a fourth column in the tables above.
 TRANSLATIONS["it"] = IT
 

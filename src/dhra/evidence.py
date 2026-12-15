@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 
+from dhra.corpus import corpus_version_from_projection, scope_id
 from dhra.index import build_index, search_index
 from dhra.models import ExclusionReason, Locator, Passage
 from dhra.repo import DHRARepo
@@ -41,7 +42,8 @@ def search(repo: DHRARepo, query: str, *, task: str | None = None, limit: int = 
     repo.log_tool_invocation(tool="search_evidence", purpose="evidence_search", parameters={"query": query, "variants": variants, "limit": limit}, task=task)
 
     projection = repo.projection()
-    version = repo.corpus_version()
+    version = corpus_version_from_projection(projection)  # the same snapshot as the index; a second read could differ
+    snapshot = {"corpus_seq": version.seq, "corpus_scope": scope_id(version)}
 
     index_path = repo.root / "index" / "fts.db"
     build_index(projection, index_path)
@@ -76,6 +78,7 @@ def search(repo: DHRARepo, query: str, *, task: str | None = None, limit: int = 
             corpus_version=version.manifest_hash,
             absence_note=absence_note,
             variant_expansion=tuple(variants),
+            **snapshot,
         )
 
     return build_response(
@@ -84,6 +87,7 @@ def search(repo: DHRARepo, query: str, *, task: str | None = None, limit: int = 
         trace=trace,
         corpus_version=version.manifest_hash,
         variant_expansion=tuple(variants),
+        **snapshot,
     )
 
 

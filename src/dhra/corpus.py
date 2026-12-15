@@ -48,6 +48,20 @@ def _hash_manifest(manifest_without_hash: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def scope_id(version: CorpusVersion) -> str:
+    """Identifies what content a search ran over: items, representations, exclusions and assertion preferences, in
+    this order of fields, without the sequence number. Two versions that differ only by later events that change none
+    of these (a run step, a draft, an annotation) have the same scope id; the manifest hash does not say that.
+    Not covered: anything the manifest does not hold (the wording of an item's text is fixed by its representation id;
+    labels, claims and drafts are not part of what a search reads)."""
+    return _hash_manifest({
+        "item_ids": list(version.item_ids),
+        "rep_ids": [list(pair) for pair in version.rep_ids],
+        "exclusions": [list(pair) for pair in version.exclusions],
+        "assertion_preferences": [list(triple) for triple in version.assertion_preferences],
+    })
+
+
 def corpus_version_from_projection(projection: Projection) -> CorpusVersion:
     item_ids = tuple(projection.active_item_ids())
     rep_ids = tuple(

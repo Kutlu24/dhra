@@ -401,7 +401,7 @@ Phases 0-2's own sections below are unchanged from before Phase 3.
   12) is enforced without a UI/session layer to sequence it in yet.
 - `src/dhra/disconfirm.py` — `disconfirm_search()`: runs
   caller-supplied refutation-oriented queries through the real search
-  pipeline and reports whether anything refuting turned up. Query
+  pipeline and reports which queries matched a passage (`has_query_matches()`; a match is not a refutation, its relation to the claim is for a researcher to assess). Query
   *generation* is explicitly the model's job (section 10) and isn't
   built here yet — same gap as claim-evidence-finding in
   [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md#open-questions-phase-2) #11.

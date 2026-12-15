@@ -83,6 +83,8 @@ def erase_item(repo: DHRARepo, *, item_id: str, actor: str) -> bool:
     for e in removed:
         if e["type"] == "item.acquired" and e["blob_sha256"] not in still_used:
             repo.blobs.delete(e["blob_sha256"])
+    from dhra.voyant_export import purge_erased
+    purge_erased(repo)  # text packages made earlier for external tools
     (repo.root / "derived.db").unlink(missing_ok=True)  # a rebuildable copy that would still hold the text
     for name in ("fts.db", "vectors.db"):  # likewise: search indexes over the erased text
         (repo.root / "index" / name).unlink(missing_ok=True)

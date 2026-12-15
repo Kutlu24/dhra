@@ -27,7 +27,7 @@ EVENT_TYPES = frozenset(
         "item.restored",
         "claim.assessed",
         "descent.proposed",
-        "independence.asserted", "independence.withdrawn", "bibliography.saved", "bibliography.removed", "review.criteria_set", "review.screened", "review.noted", "bibliography.linked", "debate.opened", "debate.position", "consent.declared", "run.planned", "run.approved", "run.step", "run.cancel_requested", "run.finished", "person.identified",
+        "independence.asserted", "independence.withdrawn", "bibliography.saved", "bibliography.removed", "review.criteria_set", "review.screened", "review.suggested", "review.noted", "bibliography.linked", "debate.opened", "debate.position", "consent.declared", "run.planned", "run.approved", "run.step", "run.cancel_requested", "run.finished", "person.identified",
         "review.resolved",
         "edge.reviewed",  # a person's check of one passage-claim link (Master 4)
         "criticism.recorded",  # source criticism (Master 5): a researcher's own assessment
@@ -61,6 +61,9 @@ EVENT_TYPES = frozenset(
         "event_report.generated",
         "model.invoked",
         "tool.invoked",
+        "table.defined", "table.cell_set", "table.cell_approved",  # structured extraction table
+        "support.proposed",  # a model suggestion that a passage supports a sentence; counts for nothing
+        "support.decided",  # a person's decision about that
         "item.erased",
         "drafts.erased",
     }

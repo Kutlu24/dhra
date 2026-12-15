@@ -105,6 +105,7 @@ from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list, purge_student_drafts, retention_days, student_work_allowed
+from dhra.claim_compare import CompareError, compare_assessments
 from dhra.needs_review import needs_review
 from dhra.transcribe import text_budget
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
@@ -1374,6 +1375,20 @@ def build_app(
                  judgements=repo.claim_judgements(claim_id), stale=claim_id in repo.claims_needing_reassessment(),
                  review_reasons=needs_review(repo)["claims"].get(claim_id, [])),
         )
+
+    @app.get("/claims/{claim_id}/compare", response_class=HTMLResponse)
+    def claim_compare(request: Request, claim_id: str, before: str = "", after: str = "") -> HTMLResponse:
+        """Read-only: writes no event. A claim of another project is simply not found."""
+        repo = _current_repo(request)
+        try:
+            chosen = (int(before) if before.strip() else None, int(after) if after.strip() else None)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="An assessment is chosen by its sequence number.") from None
+        try:
+            result = compare_assessments(repo, claim_id, *chosen)
+        except CompareError as exc:
+            raise HTTPException(status_code=404 if exc.kind == "not_found" else 400, detail=str(exc)) from exc
+        return templates.TemplateResponse(request, "claim_compare.html", _ctx("claims", request, claim_id=claim_id, result=result))
 
     def _parse_locators(repo: DHRARepo, raw: str) -> list[Locator]:
         """One 'item_id,rep_id,start,end' per line -- the plain-text

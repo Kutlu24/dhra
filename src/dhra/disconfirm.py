@@ -42,8 +42,15 @@ class DisconfirmationResult:
     outcomes: tuple[DisconfirmationOutcome, ...]
     corpus_version: str
 
-    def found_refuting_evidence(self) -> bool:
+    def has_query_matches(self) -> bool:
+        """True if at least one counter query matched a passage. A match says only that the words occur;
+        whether the passage contradicts, supports or is unrelated to the claim is for a researcher to assess."""
         return any(o.response.evidence for o in self.outcomes)
+
+    def found_refuting_evidence(self) -> bool:
+        """Deprecated alias of `has_query_matches()`, kept with the same behaviour for existing callers.
+        The name is misleading: a match is not a refutation. Not used in product text or decisions."""
+        return self.has_query_matches()
 
 
 def disconfirm_search(repo: DHRARepo, claim_text: str, negated_queries: list[str], *, task: str | None = None) -> DisconfirmationResult:
@@ -96,22 +103,29 @@ def propose_and_run_disconfirmation(repo: DHRARepo, client: LLMClient, *, claim_
 
     lines = [
         f"Disconfirmation search for: {claim_text}",
-        f"(corpus version {result.corpus_version[:12]})",
-        f"Queries proposed by the model -- verify they're actually refutation-oriented, not just paraphrases:",
+        f"(draft written against corpus version {result.corpus_version[:12]})",
+        "Queries proposed by the model -- verify they are aimed at counter-evidence, not just paraphrases.",
+        "Passages found by a counter query are matches of its words. Their relation to the claim has not been assessed.",
         "",
     ]
     for outcome in result.outcomes:
         lines.append(f"QUERY: {outcome.query}")
+        lines.append(f"  searched against corpus version {outcome.response.corpus_version[:12]} (event {outcome.response.corpus_seq})")
+        lines.append("  search intent: look for material that may contradict or complicate the claim (a proposal, not a finding)")
         if outcome.response.evidence:
             for p in outcome.response.evidence:
-                lines.append(f"  - \"{p.text}\" [{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}]")
+                lines.append(f"  match: \"{p.text}\" [{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}]")
+            lines.append("  researcher's assessment: none recorded")
         else:
-            lines.append("  - no matching evidence found in this corpus")
+            lines.append("  no matching passage in this corpus version; this does not show that nothing contradicts the claim")
         lines.append("")
+    if len({o.response.corpus_scope for o in result.outcomes}) > 1:
+        lines.append("WARNING: the queries were searched against different content (sources changed while they ran). "
+                     "Do not read the results as one search.")
     lines.append(
-        "Refuting-looking evidence was found for at least one query -- check it closely."
-        if result.found_refuting_evidence()
-        else "No refuting-looking evidence turned up for any proposed query in this corpus."
+        "At least one query matched a passage. Read the matches and record your own assessment; nothing was assessed here."
+        if result.has_query_matches()
+        else "No query matched a passage in this corpus version. That is a statement about this search, not about the past."
     )
 
     return create_draft(repo, kind="disconfirmation", text="\n".join(lines), actor=actor, task=task)

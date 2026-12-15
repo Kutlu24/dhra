@@ -83,7 +83,7 @@ def test_new_citations_reach_updates_once(repo):
     from dhra.discovery.citation_explorer import check_new_citations
     from dhra.literature_watch import list_candidates
 
-    review.screen(repo, repo.record.record_id, "include", actor="r")
+    review.screen(repo, repo.record.record_id, "include", reason="on topic", actor="r")
     kw = dict(session=Session(), allowance=Allowance(), limiter=RateLimiter())
     assert check_new_citations(repo, **kw) == (1, "")
     assert check_new_citations(repo, **kw) == (0, "")
@@ -106,7 +106,7 @@ def test_included_publications_reach_the_reading_list(repo):
     from dhra.teaching import draft_reading_list
     from tests.acceptance.test_presentation import _client
 
-    review.screen(repo, repo.record.record_id, "include", actor="r")
+    review.screen(repo, repo.record.record_id, "include", reason="on topic", actor="r")
     draft_reading_list(repo, _client("draft")[0], course_topic="bridges", actor="r")
     draft = [e for e in repo.events.read_all() if e["type"] == "draft.created"][-1]
     assert "On bridges" in str(draft)

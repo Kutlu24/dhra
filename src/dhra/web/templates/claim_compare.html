@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros/cards.html" import status_badge with context %}
+{% macro passage(p, show_role=True) %}
+<li class="compare-passage">
+  <span class="locator"><code>{{ p.locator.item_id }}</code> / <code>{{ p.locator.rep_id }}</code> [{{ p.locator.start }}:{{ p.locator.end }}]{% if p.locator.page %} &middot; {{ p.locator.page }}{% endif %}{% if p.locator.iiif_region %} &middot; {{ p.locator.iiif_region }}{% endif %}</span>
+  {% if show_role %}<span class="stance">{{ p.role }}</span>{% endif %}
+  {% if p.excluded %}<span class="muted">{{ t('compare.excluded') }}</span>{% endif %}
+  {% if p.available %}<blockquote>{{ p.text }}{% if p.truncated %} &hellip;{% endif %}</blockquote>{% else %}<p class="muted">{{ t('compare.unavailable') }}</p>{% endif %}
+</li>
+{% endmacro %}
+{% macro group(title, items, show_role=True) %}
+<h3>{{ title }} ({{ items | length }})</h3>
+{% if items %}<ul class="compare-list">{% for p in items %}{{ passage(p, show_role) }}{% endfor %}</ul>{% else %}<p class="muted">{{ t('compare.none_in_group') }}</p>{% endif %}
+{% endmacro %}
+{% macro value(v) %}{% if v == 'not recorded' %}<span class="muted">{{ t('compare.not_recorded') }}</span>{% else %}{{ v }}{% endif %}{% endmacro %}
+{% macro reasoning(r) %}
+<dl class="compare-reasoning">
+  <dt>{{ t('compare.rule') }}</dt><dd>{{ value(r.rule) }}</dd>
+  <dt>{{ t('compare.rule_version') }}</dt><dd>{{ value(r.rule_version) }}</dd>
+  <dt>{{ t('compare.premises') }}</dt><dd>{% if r.premises %}{% for p in r.premises %}<code>{{ p }}</code> {% endfor %}{% else %}&ndash;{% endif %}</dd>
+  <dt>{{ t('compare.independence') }}</dt>
+  <dd>{% if r.independence == 'not recorded' %}{{ value(r.independence) }}{% elif r.independence %}{% for p in r.independence %}<code>{{ p.a }}</code> / <code>{{ p.b }}</code>: {{ p.verdict }}<br>{% endfor %}{% else %}&ndash;{% endif %}</dd>
+  <dt>{{ t('compare.judgements') }}</dt>
+  <dd>{% if r.judgements == 'not recorded' %}{{ value(r.judgements) }}{% elif r.judgements %}{% for j in r.judgements %}
+    {% if j.available %}<code>{{ j.judgement_id[:8] }}</code> &middot; {{ j.actor }}{% if j.withdrawn %} &middot; <em>{{ t('compare.withdrawn') }}: {{ j.withdrawal_reason }}</em>{% endif %}<blockquote>{{ j.grounds }}</blockquote>
+    {% else %}<code>{{ j.judgement_id[:8] }}</code> <span class="muted">{{ t('compare.erased') }}</span><br>{% endif %}{% endfor %}{% else %}&ndash;{% endif %}</dd>
+  <dt>{{ t('compare.chains') }}</dt>
+  <dd>{% if r.chains == 'not recorded' %}{{ value(r.chains) }}{% elif r.chains %}{% for id, c in r.chains.items() %}{% if c.chain | length > 1 or c.end != 'end of recorded chain' %}<code>{{ c.chain | join(' → ') }}</code> ({{ c.end }})<br>{% endif %}{% endfor %}{% else %}&ndash;{% endif %}</dd>
+  <dt>{{ t('compare.removal_reason') }}</dt><dd>{% if r.removal_reason %}{{ r.removal_reason }}{% else %}&ndash;{% endif %}</dd>
+  <dt>{{ t('compare.automatic_note') }}</dt><dd>{% if r.automatic_note %}{{ r.automatic_note }}{% else %}&ndash;{% endif %}</dd>
+  <dt>{{ t('compare.actor') }}</dt><dd>{{ value(r.actor) }}</dd>
+</dl>
+{% endmacro %}
+{% block title %}{{ t('compare.title') }}: {{ claim_id }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('compare.title') }}</h1>
+<p><a href="/claims/{{ claim_id | urlencode }}">&larr; <code>{{ claim_id }}</code></a></p>
+<p class="muted">{{ t('compare.lede') }}</p>
+{% if result.assessments | length > 1 %}
+<form method="get" class="form-section">
+  <label>{{ t('compare.before') }} <select name="before">{% for a in result.assessments %}<option value="{{ a.seq }}" {% if result.before and a.seq == result.before.seq %}selected{% endif %}>{{ a.seq }} &middot; {{ a.status }} &middot; {{ a.ts[:19] }}</option>{% endfor %}</select></label>
+  <label>{{ t('compare.after') }} <select name="after">{% for a in result.assessments %}<option value="{{ a.seq }}" {% if result.after and a.seq == result.after.seq %}selected{% endif %}>{{ a.seq }} &middot; {{ a.status }} &middot; {{ a.ts[:19] }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t('compare.go') }}</button>
+</form>
+{% endif %}
+{% if result.state == 'single' %}
+<p class="alert">{{ t('compare.single') }}</p>
+{% else %}
+{% if result.review_reasons %}<div class="alert"><strong>{{ t('compare.review') }}</strong><ul>{% for r in result.review_reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
+<p>{% if result.status_changed %}{{ t('compare.status_changed') }}{% else %}{{ t('compare.status_same') }}{% endif %}
+ &middot; {% if result.text_changed %}{{ t('compare.text_changed') }}{% else %}{{ t('compare.text_same') }}{% endif %}</p>
+<div class="compare-sides">
+  {% for key, side in (('before', result.before), ('after', result.after)) %}
+  <section class="compare-side" aria-labelledby="compare-{{ key }}">
+    <h2 id="compare-{{ key }}">{{ t('compare.' ~ key) }} <small>#{{ side.seq }} &middot; {{ side.ts[:19] }}</small></h2>
+    <dl>
+      <dt>{{ t('compare.claim_text') }}</dt><dd>{{ side.claim_text }}</dd>
+      <dt>{{ t('compare.status') }}</dt><dd>{{ status_badge(side.status, lang) }}</dd>
+      <dt>{{ t('compare.corpus') }}</dt><dd><code>{{ side.corpus_version_short or t('compare.not_recorded') }}</code></dd>
+      {% if side.scope_note %}<dt>{{ t('compare.absence') }}</dt><dd>{{ side.scope_note }}</dd>{% endif %}
+    </dl>
+    <h3>{{ t('compare.reasoning') }}</h3>
+    {{ reasoning(result.reasoning[key]) }}
+  </section>
+  {% endfor %}
+</div>
+<h2>{{ t('compare.evidence') }}</h2>
+<p class="muted">{{ t('compare.no_lineage') }}</p>
+{{ group(t('compare.added'), result.evidence.added) }}
+{{ group(t('compare.removed'), result.evidence.removed) }}
+<h3>{{ t('compare.role_changed') }} ({{ result.evidence.role_changed | length }})</h3>
+{% if result.evidence.role_changed %}<ul class="compare-list">{% for p in result.evidence.role_changed %}{{ passage(p, False) }}<li class="muted">{{ p.role_before }} &rarr; {{ p.role_after }}</li>{% endfor %}</ul>{% else %}<p class="muted">{{ t('compare.none_in_group') }}</p>{% endif %}
+{{ group(t('compare.unchanged'), result.evidence.unchanged) }}
+{% endif %}
+{% endblock %}

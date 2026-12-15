@@ -101,7 +101,7 @@ def _for_sharing(events: list[dict], withheld: set[str]) -> list[dict]:
              if e["type"] == "annotation.added" and (e["target_id"] in ids or (e["target_type"] == "claim" and e["target_id"] in claims))}
     kept = []
     for e in events:
-        if e["type"].startswith("draft."):
+        if e["type"].startswith("draft.") or e["type"] == "support.proposed":  # model-made, never passed on
             continue
         if (e.get("claim_id") in claims or e.get("annotation_id") in notes
                 or (ids and any(i in json.dumps(e, ensure_ascii=False) for i in ids))):

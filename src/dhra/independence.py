@@ -86,6 +86,8 @@ def _find_shared_error(text_a: str, text_b: str, outside_texts: list[str], refer
     from the reference lexicon, (b) identical across the pair, (c) at
     positions where texts outside the group differ (or the token is
     simply absent from every outside text)."""
+    if not outside_texts and not reference_texts:
+        return None  # "absent from every text outside" says nothing when there is no outside to compare with
     tokens_a = [t.lower() for t in TOKEN_RE.findall(text_a)]
     tokens_b = set(t.lower() for t in TOKEN_RE.findall(text_b))
     outside_tokens: set[str] = set()

@@ -18,7 +18,7 @@ from dhra.discovery.saved import saved
 from dhra.models import Locator
 from dhra.repo import DHRARepo
 
-DECISIONS = ("undecided", "include", "exclude")
+DECISIONS = ("undecided", "include", "uncertain", "exclude")
 FIELDS = ("finding", "method", "limitation", "disagreement", "question", "note")
 BASES = ("metadata", "abstract", "full_text")
 MAX_CHARS = 4000
@@ -41,6 +41,9 @@ class Entry:
     reason: str = ""
     topic: str = ""
     notes: tuple[Note, ...] = ()
+    decided_by: str = ""
+    history: tuple[dict, ...] = ()  # earlier decisions on this record, oldest first; the last one stands
+    suggestion: dict | None = None  # a model's proposal; it never counts as a decision
 
 
 def _bounded(value: str, what: str) -> str:
@@ -60,13 +63,44 @@ def set_criteria(repo: DHRARepo, text: str, *, actor: str) -> None:
 
 
 def screen(repo: DHRARepo, record_id: str, decision: str, *, reason: str = "", topic: str = "", actor: str) -> None:
+    """A person's decision. Include, uncertain and exclude all need their reason; a record is excluded only by this."""
     _known(repo, record_id)
     reason, topic = _bounded(reason, "The reason"), _bounded(topic, "The topic")
     if decision not in DECISIONS:
         raise ValueError("unknown decision")
-    if decision == "exclude" and not reason:
-        raise ValueError("An exclusion needs its reason.")
+    if decision != "undecided" and not reason:
+        raise ValueError("A decision needs its reason.")
+    if not actor.strip():
+        raise ValueError("A decision needs the person who made it.")
     repo.events.append("review.screened", record_id=record_id, decision=decision, reason=reason, topic=topic, actor=actor)
+
+
+_SUGGEST = ("You help a researcher screen a publication for a literature review. From the metadata only (you have not read "
+            "the text), suggest include, uncertain or exclude with a one-sentence reason. Reply with JSON only: "
+            '{"suggestion": "include"|"uncertain"|"exclude", "reason": "..."}')
+
+
+def suggest(repo: DHRARepo, client, record_id: str, *, criteria: str = "") -> dict:
+    """A model's proposal from the record's metadata. Recorded apart from decisions; it changes no decision."""
+    import json as _json
+    import re as _re
+    from dhra.llm import DATA_RULE, as_material, log_and_complete
+    _known(repo, record_id)
+    record = next(r for r in saved(repo) if r.record_id == record_id)
+    material = _json.dumps({"title": record.title, "authors": list(record.authors), "year": record.year, "container": record.container,
+                            "criteria": criteria or review(repo)[0]}, ensure_ascii=False)
+    reply = log_and_complete(client, repo, purpose="screening_suggestion", max_tokens=300, messages=[
+        {"role": "system", "content": _SUGGEST + DATA_RULE}, {"role": "user", "content": as_material(material)}])
+    match = _re.search(r"\{.*\}", reply, _re.DOTALL)
+    try:
+        data = _json.loads(match.group(0)) if match else {}
+    except ValueError:
+        data = {}
+    if data.get("suggestion") not in ("include", "uncertain", "exclude") or not isinstance(data.get("reason"), str):
+        raise ValueError("The model gave no usable suggestion; screen by hand.")
+    reason = data["reason"].strip()[:MAX_CHARS]
+    repo.events.append("review.suggested", record_id=record_id, suggestion=data["suggestion"], reason=reason, actor="model")
+    return {"suggestion": data["suggestion"], "reason": reason}
 
 
 def add_note(repo: DHRARepo, record_id: str, *, field: str, text: str, basis: str, locator: str = "", actor: str) -> None:
@@ -93,20 +127,26 @@ def review(repo: DHRARepo) -> tuple[str, list[Entry]]:
     """(criteria, entries for everything on the reading list)"""
     criteria = ""
     screened: dict[str, dict] = {}
+    earlier: dict[str, list[dict]] = {}
+    suggested: dict[str, dict] = {}
     notes: dict[str, list[Note]] = {}
     for e in repo.events.read_all():
         if e["type"] == "review.criteria_set":
             criteria = e["text"]
         elif e["type"] == "review.screened":
+            earlier.setdefault(e["record_id"], []).append(e)
             screened[e["record_id"]] = e
+        elif e["type"] == "review.suggested":
+            suggested[e["record_id"]] = {"suggestion": e["suggestion"], "reason": e["reason"]}
         elif e["type"] == "review.noted":
             notes.setdefault(e["record_id"], []).append(
                 Note(e["field"], e["text"], e["basis"], e.get("locator", ""), e.get("quote", ""), e.get("actor", "")))
     entries = []
     for record in saved(repo):
         s = screened.get(record.record_id, {})
+        past = tuple({"decision": x["decision"], "reason": x["reason"], "actor": x["actor"]} for x in earlier.get(record.record_id, [])[:-1])
         entries.append(Entry(record, s.get("decision", "undecided"), s.get("reason", ""), s.get("topic", ""),
-                             tuple(notes.get(record.record_id, ()))))
+                             tuple(notes.get(record.record_id, ())), s.get("actor", ""), past, suggested.get(record.record_id)))
     return criteria, entries
 
 
@@ -134,14 +174,18 @@ def report_markdown(repo: DHRARepo) -> str:
     parts = ["# Literature review", "", f"Corpus version {repo.corpus_version().manifest_hash[:12]}.", "",
              "## Inclusion and exclusion criteria", "", line(criteria) or "None recorded.", "", "## Searches run", ""]
     parts += [f"- {q['ts'][:19]} {line(q['parameters'].get('provider', ''))}: {line(q['parameters'].get('query', ''))}" for q in queries] or ["None."]
-    for decision, heading in (("include", "Included"), ("exclude", "Excluded"), ("undecided", "Not yet screened")):
+    for decision, heading in (("include", "Included"), ("exclude", "Excluded"), ("uncertain", "Uncertain"), ("undecided", "Not yet screened")):
         chosen = [e for e in entries if e.decision == decision]
         parts += ["", f"## {heading} ({len(chosen)})", ""]
         for e in chosen:
             r = e.record
             parts.append(f"- {line('; '.join(r.authors))} ({r.year or 'n.d.'}). {line(r.title)}. {line(r.doi)}")
             if e.reason:
-                parts.append(f"  - Reason: {line(e.reason)}")
+                parts.append(f"  - Reason: {line(e.reason)} (decided by {line(e.decided_by)})")
+            if e.history:
+                parts.append(f"  - Earlier decisions: {line('; '.join(h['decision'] + ' by ' + h['actor'] for h in e.history))}")
+            if e.suggestion:
+                parts.append(f"  - A model suggested {line(e.suggestion['suggestion'])}; this is not a decision")
             if e.topic:
                 parts.append(f"  - Topic: {line(e.topic)}")
             for n in e.notes:

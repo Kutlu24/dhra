@@ -15,6 +15,7 @@ from pathlib import Path
 from dhra.corpus import CorpusVersion, corpus_version_at
 from dhra.independence import DescentCluster, DescentSignal, IndependenceVerdict, PairVerdict, cluster_by_descent, dedupe_by_descent, rule
 from dhra.models import ExclusionReason, Locator, Quality, ResolvedPassage
+from dhra.transmission import transmission_chains
 from dhra.status import ClaimAssessment, Status, assess_claim, check_monotonicity
 from dhra.store.blobs import BlobStore
 from dhra.store.events import EventLog
@@ -398,6 +399,8 @@ class DHRARepo:
         actually run the descent-clustering pipeline over `supporting`
         (see `assess_claim_with_independence` below) -- passing it
         without doing that check is how I6 gets violated."""
+        for locator in [*(supporting or []), *(contradicting or []), *(negating or [])]:
+            self.resolve(locator)  # evidence must be a real passage of a stored representation, never an id made up or taken from a draft
         if not about_literature:
             self._refuse_bibliographic([*(supporting or []), *(contradicting or []), *(negating or [])])
         version = self.corpus_version()
@@ -417,7 +420,11 @@ class DHRARepo:
         )
         if about_literature:
             new = replace(new, about_literature=True, note=f"A claim about the scholarly literature, not about the past. {new.note}".strip())
-        check_monotonicity(previous, new, new_grounds=new_grounds and new.status == Status.CORROBORATED)
+        if new_grounds and new.status == Status.CORROBORATED:
+            new_grounds = self._grounds_are_recorded(claim_id, previous, new, basis)
+        else:
+            new_grounds = False
+        check_monotonicity(previous, new, new_grounds=new_grounds)
         removal_reason = removal_reason.strip()
         removed = previous is not None and not (
             set(previous.contradicting) <= set(new.contradicting) and set(previous.negating) <= set(new.negating))
@@ -431,6 +438,28 @@ class DHRARepo:
 
         self._append_assessment(new, actor=actor, basis=basis, removal_reason=removal_reason if removed else None, task=task)
         return new
+
+    def _grounds_are_recorded(self, claim_id: str, previous: ClaimAssessment | None, new: ClaimAssessment, basis: dict | None) -> bool:
+        """A flag is not a reason. A rise to E2 without new passages needs a standing independence judgement,
+        recorded after the previous assessment, that covers at least two of the supporting sources; the claim
+        must never have been contested and must keep all earlier evidence. Checked here, in the one layer every
+        write goes through. Nothing is recorded by this check."""
+        if previous is None:
+            return False
+        ids = set((basis or {}).get("judgements") or [])
+        if not ids:
+            return False
+        events = list(self.events.read_all())
+        previous_at = max((i for i, e in enumerate(events) if e["type"] == "claim.assessed" and e["claim_id"] == claim_id), default=-1)
+        sources = {loc.item_id for loc in new.supporting}
+        covering = [e for i, e in self._standing_judgements(events)
+                    if e["judgement_id"] in ids and i > previous_at and len(sources & set(e["item_ids"])) >= 2]
+        if not covering:
+            return False
+        keeps_evidence = (set(previous.supporting) <= set(new.supporting) and set(previous.contradicting) <= set(new.contradicting)
+                          and set(previous.negating) <= set(new.negating))
+        never_contested = not any(h.contradicting or h.negating for h in self.claim_history(claim_id))
+        return keeps_evidence and never_contested
 
     def _append_assessment(self, new: ClaimAssessment, *, actor, basis=None, removal_reason=None, task=None) -> None:
         def _loc_dicts(locs: tuple[Locator, ...]) -> list[dict]:
@@ -636,6 +665,7 @@ class DHRARepo:
             new_grounds=same_evidence_or_more and never_contested and any(i > previous_at for i, _ in used.values()),
             actor=actor,
             basis={"items": sorted(rests_on), "judgements": sorted(used), "rule": independence_rule,
+                   "chains": transmission_chains(projection, sorted(texts)),
                    "pairs": [{"a": v.a, "b": v.b, "verdict": v.verdict.value, "similarity": round(v.similarity, 3),
                               "signals": [s.kind for s in v.signals]} for v in verdicts]},
             before_write=before_write,

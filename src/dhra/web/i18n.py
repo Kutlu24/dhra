@@ -3395,6 +3395,8 @@ _COMPARE = {
     "support.human": ("Support confirmed by a person", "Von einer Person bestätigte Unterstützung", "Soutien confirmé par une personne"),
     "support.model": ("Model suggestion: appears to support (not confirmed)", "Modellvorschlag: scheint zu stützen (nicht bestätigt)", "Suggestion du modèle : semble soutenir (non confirmé)"),
     "support.none": ("No support or unclear", "Keine Unterstützung oder unklar", "Pas de soutien ou peu clair"),
+    "support.no_model_asked": ("No model was asked; this is not \"no support\".", "Es wurde kein Modell gefragt; das heißt nicht \"keine Unterstützung\".", "Aucun modèle n'a été interrogé ; ce n'est pas « pas de soutien »."),
+    "support.no_model_configured": ("No model is set up here, so no suggestion could be made. Nothing was recorded.", "Hier ist kein Modell eingerichtet, daher gab es keinen Vorschlag. Nichts wurde gespeichert.", "Aucun modèle n'est configuré ici ; aucune suggestion n'a été faite. Rien n'a été enregistré."),
     "support.not_assessed": ("Not assessed (this is not the same as no support)", "Nicht bewertet (das ist nicht dasselbe wie keine Unterstützung)", "Non évalué (ce n'est pas la même chose que l'absence de soutien)"),
     "support.your_decision": ("Your decision", "Ihr Entscheid", "Votre décision"),
     "support.yes": ("The passage supports the sentence", "Die Stelle stützt den Satz", "Le passage soutient la phrase"),

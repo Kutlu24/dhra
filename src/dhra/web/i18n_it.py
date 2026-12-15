@@ -1165,6 +1165,8 @@ IT: dict[str, str] = {
     "support.human": "Sostegno confermato da una persona",
     "support.model": "Suggerimento del modello: sembra sostenere (non confermato)",
     "support.none": "Nessun sostegno o poco chiaro",
+    "support.no_model_asked": "Nessun modello è stato interrogato; non significa \"nessun sostegno\".",
+    "support.no_model_configured": "Qui non è configurato alcun modello, quindi nessun suggerimento. Non è stato registrato nulla.",
     "support.not_assessed": "Non valutato (non è lo stesso che nessun sostegno)",
     "support.your_decision": "La tua decisione",
     "support.yes": "Il passaggio sostiene la frase",

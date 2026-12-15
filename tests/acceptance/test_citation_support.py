@@ -111,3 +111,20 @@ def test_a_classified_passage_is_never_sent_to_an_external_model(repo):
     with pytest.raises(ClassificationError):
         check_support(repo, [(SENTENCE, rose)], client=model)
     assert model.calls == 0
+
+
+def test_asking_for_a_model_when_none_is_set_up_shows_a_page_not_raw_json(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from dhra.models import Locator
+    from dhra.repo import DHRARepo
+    from dhra.web.app import build_app
+
+    for name in ("DHRA_GLM_BASE_URL", "DHRA_GLM_API_KEY", "DHRA_LLM_MODELS"):
+        monkeypatch.delenv(name, raising=False)
+    repo = DHRARepo(tmp_path / "store")
+    text = "The bridge was repaired in 1849."
+    item, rep = repo.ingest_text(text, source_id="s")
+    client = TestClient(build_app(repo))
+    r = client.post("/support/check", data={"sentence": "It was repaired.", "place": f"{item},{rep},0,{len(text)}", "use_model": "true"})
+    assert "text/html" in r.headers["content-type"]
+    assert "No model is set up here" in r.text

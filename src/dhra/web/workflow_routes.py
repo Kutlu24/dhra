@@ -137,7 +137,10 @@ def register_workflow_routes(app: FastAPI, d: DiscoveryContext) -> None:
         try:
             locator = _locator(place)
             repo.resolve(locator)
-            client = d.llm(request) if use_model else None
+            try:
+                client = d.llm(request) if use_model else None
+            except HTTPException as exc:  # no model set up: say so on the page, not as raw JSON
+                return support_view(request, problem="support.no_model_configured", sentence=sentence, place=place, status=exc.status_code)
             with d.writing(repo):
                 results = check_support(repo, [(sentence, locator)], client=client)
         except ValueError as exc:

@@ -782,10 +782,8 @@ def build_app(
         claims = list(projection.claims.values())
         n_contested = sum(1 for c in claims if c.status == Status.CONTESTED)
         recent = list(reversed(audit_narrative(repo.events)[-8:]))
-        chosen = normalize_role(request.query_params.get("role"))  # an explicit choice made now
+        chosen = normalize_role(request.query_params.get("role"))  # a choice made now: a cookie only, never a write to an account
         user = _current_user(request)
-        if chosen and user is not None and account_store is not None and user.role != chosen:
-            account_store.set_role(user.user_id, chosen)  # kept with the account, so it follows the person
         role = chosen or (user.role if user is not None and user.role else "") or normalize_role(request.cookies.get(ROLE_COOKIE))
         response = templates.TemplateResponse(
             request,
@@ -805,6 +803,20 @@ def build_app(
         )
         if chosen:  # a preference, not a credential: no secure/httponly secret is needed, but it is not readable by scripts
             response.set_cookie(ROLE_COOKIE, chosen, max_age=60 * 60 * 24 * 365, samesite="lax", httponly=True)
+        return response
+
+    @app.post("/role")
+    def set_role(request: Request, role: str = Form(...)) -> RedirectResponse:
+        """Keeps the role with a signed-in account so that it follows the person. A POST, so the origin check that
+        guards every change applies; a link or image on another site cannot make it."""
+        chosen = normalize_role(role)
+        if not chosen:
+            raise HTTPException(status_code=400, detail="unknown role")
+        user = _current_user(request)
+        if user is not None and account_store is not None:
+            account_store.set_role(user.user_id, chosen)
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(ROLE_COOKIE, chosen, max_age=60 * 60 * 24 * 365, samesite="lax", httponly=True)
         return response
 
     @app.get("/", response_class=HTMLResponse)

@@ -1357,3 +1357,7 @@ aside .wordmark { gap: .5rem; }
 .role-path a { font-weight: 600; }
 a.stat-tile { text-decoration: none; color: inherit; }
 a.stat-tile:hover, a.stat-tile:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.inline-form { display: inline; }
+button.role-card { all: unset; cursor: pointer; display: block; width: 100%; }
+button.role-card:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+button.role-card strong, button.role-card span { display: block; }

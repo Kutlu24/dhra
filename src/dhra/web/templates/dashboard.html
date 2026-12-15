@@ -39,12 +39,12 @@
   <h2 id="role-heading">{{ t('roles.your_path') }} <small>({{ t('roles.' ~ role) }})</small></h2>
   <ol class="role-path">{% for url, key in role_path %}<li><a href="{{ url }}">{{ t(key) }}</a></li>{% endfor %}</ol>
   <p class="muted">{{ t('roles.all_pages') }} {{ t('roles.change') }}:
-    {% for r in roles %}{% if r != role %}<a href="/?role={{ r }}">{{ t('roles.' ~ r) }}</a>{% if not loop.last %} &middot; {% endif %}{% endif %}{% endfor %}</p>
+    {% for r in roles %}{% if r != role %}{% if current_user %}<form method="post" action="/role" class="inline-form"><input type="hidden" name="role" value="{{ r }}"><button type="submit" class="secondary">{{ t('roles.' ~ r) }}</button></form>{% else %}<a href="/?role={{ r }}">{{ t('roles.' ~ r) }}</a>{% endif %}{% if not loop.last %} &middot; {% endif %}{% endif %}{% endfor %}</p>
 {% else %}
   <h2 id="role-heading">{{ t('roles.choose') }}</h2>
   <p class="muted">{{ t('roles.choose_help') }}</p>
   <div class="stat-tiles">
-    {% for r in roles %}<a class="stat-tile" href="/?role={{ r }}"><strong>{{ t('roles.' ~ r) }}</strong><p class="muted">{{ t('roles.' ~ r ~ '_help') }}</p></a>{% endfor %}
+    {% for r in roles %}{% if current_user %}<form method="post" action="/role" class="stat-tile"><input type="hidden" name="role" value="{{ r }}"><button type="submit" class="role-card"><strong>{{ t('roles.' ~ r) }}</strong><span class="muted">{{ t('roles.' ~ r ~ '_help') }}</span></button></form>{% else %}<a class="stat-tile" href="/?role={{ r }}"><strong>{{ t('roles.' ~ r) }}</strong><p class="muted">{{ t('roles.' ~ r ~ '_help') }}</p></a>{% endif %}{% endfor %}
   </div>
 {% endif %}
 </section>

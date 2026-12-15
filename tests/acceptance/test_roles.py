@@ -100,15 +100,40 @@ def test_the_role_blocks_are_translated(client, lang):
         assert not re.findall(r"(?<![/\w.])roles\.[a-z_]+\b", client.get(url).text), (lang, url)
 
 
-def test_a_signed_in_account_keeps_its_role_across_devices(tmp_path):
+def _signed_in(tmp_path):
     app = build_app(DHRARepo(tmp_path / "shared"), accounts_dir=tmp_path / "accounts", session_secret="s" * 40, limits=Limits(free_disk_mb=0))
     a = TestClient(app, base_url=SITE, follow_redirects=False)
     assert a.post("/signup", data={"username": "ada", "password": "password-123", "password_confirm": "password-123"}).status_code == 303
-    a.get("/?role=educator")
+    return app, a
+
+
+def test_a_signed_in_account_keeps_its_role_across_devices(tmp_path):
+    app, a = _signed_in(tmp_path)
+    assert a.post("/role", data={"role": "educator"}).status_code == 303
     other_device = TestClient(app, base_url=SITE, follow_redirects=False)
     other_device.post("/login", data={"username": "ada", "password": "password-123"})
-    assert "Your path" in other_device.get("/").text and 'href="/presentation"' in other_device.get("/").text
+    page = other_device.get("/").text
+    assert "Your path" in page and 'href="/presentation"' in page
     assert AccountStore(tmp_path / "accounts").get_by_username("ada").role == "educator"
+
+
+def test_a_get_link_never_writes_to_an_account(tmp_path):
+    app, a = _signed_in(tmp_path)
+    assert "Your path" in a.get("/?role=student").text  # this browser shows it, through the cookie
+    assert AccountStore(tmp_path / "accounts").get_by_username("ada").role == ""  # but nothing was stored
+
+
+def test_changing_the_role_from_another_site_is_refused(tmp_path):
+    app, a = _signed_in(tmp_path)
+    for headers in ({"Origin": "https://evil.example"}, {"Sec-Fetch-Site": "cross-site"}):
+        assert a.post("/role", data={"role": "student"}, headers=headers).status_code in (400, 403)
+    assert AccountStore(tmp_path / "accounts").get_by_username("ada").role == ""
+
+
+def test_the_role_form_refuses_an_unknown_role(tmp_path):
+    app, a = _signed_in(tmp_path)
+    assert a.post("/role", data={"role": "admin"}).status_code == 400
+    assert AccountStore(tmp_path / "accounts").get_by_username("ada").role == ""
 
 
 def test_erasing_the_account_takes_the_role_with_it_and_a_made_up_role_is_refused(tmp_path):
@@ -122,3 +147,11 @@ def test_erasing_the_account_takes_the_role_with_it_and_a_made_up_role_is_refuse
     store.erase(account.user_id)
     assert store.get_by_id(account.user_id) is None
     assert "role" not in (tmp_path / "accounts" / "accounts.jsonl").read_text()
+
+
+def test_a_signed_in_person_chooses_through_a_form_and_a_guest_through_a_link(tmp_path):
+    app, a = _signed_in(tmp_path)
+    page = a.get("/").text
+    assert 'action="/role"' in page and "/?role=student" not in page
+    guest = TestClient(build_app(DHRARepo(tmp_path / "g"))).get("/").text
+    assert "/?role=student" in guest and 'action="/role"' not in guest

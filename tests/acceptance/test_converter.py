@@ -210,7 +210,7 @@ def test_a_program_that_runs_too_long_comes_back_as_the_usual_timeout(inner, mon
 def liar(monkeypatch):
     """A converter that answers whatever the test says, to see what the application does with a bad answer."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    answer = {"status": 200, "type": "application/json", "body": b"{}", "chunks": None}
+    answer = {"status": 200, "type": "application/json", "body": b"{}", "chunks": None, "headers": {}}
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -221,6 +221,8 @@ def liar(monkeypatch):
                 self.rfile.read(int(self.headers.get("Content-Length", 0)))
             self.send_response(answer["status"])
             self.send_header("Content-Type", answer["type"])
+            for name, value in answer["headers"].items():
+                self.send_header(name, value)
             if answer["chunks"] is None:
                 self.send_header("Content-Length", str(len(answer["body"])))
             self.end_headers()
@@ -243,25 +245,53 @@ def liar(monkeypatch):
     server.shutdown()
 
 
-def test_an_answer_with_the_wrong_kind_of_values_is_refused(liar):
-    import json
-    for body in ({"text": 5, "producer": "pdftotext", "producer_version": "1"}, {"text": "x"}, {"text": "x", "producer": "p", "producer_version": ["v"]}):
-        liar["body"] = json.dumps(body).encode()
+def _text_answer(liar, text=b"hello", **headers):
+    liar["type"], liar["body"] = "text/plain; charset=utf-8", text
+    liar["headers"] = {"X-Producer": "pdftotext", "X-Producer-Version": "v1", **headers}
+
+
+def test_a_text_answer_without_its_metadata_or_with_bad_metadata_is_refused(liar):
+    _text_answer(liar)
+    assert converter.pdf_text(PDF) == {"text": "hello", "producer": "pdftotext", "producer_version": "v1"}
+    for headers in ({"X-Producer": ""}, {"X-Producer-Version": "v" * 600}):
+        _text_answer(liar, **headers)
         with pytest.raises(converter.ConverterError, match="unreadable"):
             converter.pdf_text(PDF)
+    _text_answer(liar, text=b"\xff\xfe not utf-8")
+    with pytest.raises(converter.ConverterError, match="unreadable"):
+        converter.pdf_text(PDF)
+    for confidence in ("7", "nan", "-1", "abc"):
+        _text_answer(liar, **{"X-Mean-Confidence": confidence, "X-Producer": "tesseract"})
+        with pytest.raises(converter.ConverterError, match="unreadable"):
+            converter.ocr(make_png("x"), "eng")
+    _text_answer(liar, **{"X-Mean-Confidence": "0.5", "X-Notes": "per-word%20confidence"})
+    assert converter.ocr(make_png("x"), "eng")["notes"] == "per-word confidence"
+
+
+def test_small_answers_are_checked_for_kind_size_and_depth(liar):
+    import json
     liar["body"] = json.dumps({"pages": "many"}).encode()
     with pytest.raises(converter.ConverterError):
         converter.pdf_pages(PDF)
-    liar["body"] = json.dumps({"text": "x", "producer": "tesseract", "producer_version": "5", "mean_char_confidence": 7, "notes": None}).encode()
-    with pytest.raises(converter.ConverterError, match="unreadable"):
-        converter.ocr(make_png("x"), "eng")
     liar["body"] = b'{"languages": "eng"}'
+    assert converter.languages() == []
+    liar["body"] = b'{"pages": 3, "padding": "' + b"x" * 100_000 + b'"}'  # a small answer has a small limit
+    with pytest.raises(converter.ConverterError, match="too large"):
+        converter.pdf_pages(PDF)
+    liar["body"] = b"[" * 20_000 + b"]" * 20_000  # nesting that would exhaust the parser's stack
+    with pytest.raises(converter.ConverterError, match="unreadable"):
+        converter.pdf_pages(PDF)
     assert converter.languages() == []
 
 
+def test_the_text_limit_is_the_applications_own_text_limit():
+    from dhra.transcribe import MAX_EXTRACTED_BYTES
+    assert converter.MAX_TEXT_BYTES == MAX_EXTRACTED_BYTES
+
+
 def test_an_answer_that_is_too_big_is_cut_off_and_never_held_whole(liar, monkeypatch):
-    monkeypatch.setattr(converter, "MAX_JSON_BYTES", 1000)
-    liar["body"] = b'{"text": "' + b"a" * 5000 + b'", "producer": "p", "producer_version": "v"}'  # announced length is over the limit
+    monkeypatch.setattr(converter, "MAX_TEXT_BYTES", 1000)
+    _text_answer(liar, text=b"a" * 5000)  # announced length is over the limit
     with pytest.raises(converter.ConverterError, match="too large"):
         converter.pdf_text(PDF)
     read = []
@@ -279,7 +309,7 @@ def test_an_answer_that_is_too_big_is_cut_off_and_never_held_whole(liar, monkeyp
 
 def test_a_page_image_over_its_limit_is_refused(liar, monkeypatch):
     monkeypatch.setattr(converter, "MAX_PAGE_BYTES", 1000)
-    liar["type"], liar["body"] = "image/png", b"\x89PNG" + b"0" * 5000
+    liar["type"], liar["body"] = "image/png", b"\x89PNG\r\n\x1a\n" + b"0" * 5000
     with pytest.raises(converter.ConverterError, match="too large"):
         converter.render_page(PDF, 1)
     liar["body"] = b"not a png at all"

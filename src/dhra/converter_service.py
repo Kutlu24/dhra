@@ -5,10 +5,10 @@ no store, and keeps nothing: a document arrives in a request, is read under the 
 (`dhra.sandbox`, resource ceilings, a time limit) and the text goes back in the answer. Nothing is written to a log
 but method, path and status.
 
-    POST /pdf/text   body: PDF            -> {"text", "producer", "producer_version"}
+    POST /pdf/text   body: PDF            -> the text (UTF-8); X-Producer, X-Producer-Version
     POST /pdf/info   body: PDF            -> {"pages"}
     POST /pdf/page   body: PDF, ?n=       -> PNG
-    POST /ocr        body: image, ?lang=  -> {"text", "producer", "producer_version", "mean_char_confidence", "notes"}
+    POST /ocr        body: image, ?lang=  -> the text (UTF-8); X-Producer, X-Producer-Version, X-Mean-Confidence, X-Notes
     GET  /languages                       -> {"languages": [...]}
     GET  /health
 
@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from dhra import local_programs
 from dhra.transcribe import ExtractionTooLarge, PdfToTextTranscriber, TesseractTranscriber
@@ -64,6 +64,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _text(self, text: str, producer: str, version: str, confidence: float | None = None, notes: str | None = None) -> None:
+        """The text as the body, so that the application needs no JSON parse of something as large as a document."""
+        safe = " ._-:()/,;+"  # a header value is ASCII; the application unquotes it
+        headers = {"X-Producer": quote(producer, safe=safe), "X-Producer-Version": quote(version, safe=safe)}
+        if confidence is not None:
+            headers["X-Mean-Confidence"] = repr(float(confidence))
+        if notes:
+            headers["X-Notes"] = quote(notes, safe=safe)
+        body = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in headers.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -128,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
     def _route(self, path: str, data: bytes, query: dict[str, list[str]]) -> None:
         if path == "/pdf/text":
             result = PdfToTextTranscriber().transcribe(data)
-            return self._json(200, {"text": result.text, "producer": result.producer, "producer_version": result.producer_version})
+            return self._text(result.text, result.producer, result.producer_version)
         if path == "/pdf/info":
             return self._json(200, {"pages": local_programs.pdf_page_count(data)})
         if path == "/pdf/page":
@@ -146,9 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise _Refused(400, "bad_request", "That language is not installed.")
             result = TesseractTranscriber(lang=lang).transcribe(data)
             quality = result.quality
-            return self._json(200, {
-                "text": result.text, "producer": result.producer, "producer_version": result.producer_version,
-                "mean_char_confidence": quality.mean_char_confidence if quality else None, "notes": quality.notes if quality else None})
+            return self._text(result.text, result.producer, result.producer_version,
+                              quality.mean_char_confidence if quality else None, quality.notes if quality else None)
         self._json(404, {"error": "not found", "code": "not_found"})
 
 

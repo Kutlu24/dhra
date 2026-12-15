@@ -13,10 +13,15 @@ answer is a `ConverterError`, an `OSError`.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 
 CLIENT_TIMEOUT = 150  # seconds; the converter stops a program after 120
+# what an answer may weigh. The converter reads untrusted documents, so a converter that has been taken over must not be
+# able to fill this application's memory: an answer is read in pieces and dropped as soon as it passes its limit.
+MAX_JSON_BYTES = 128 * 1024 * 1024  # text up to 20 MB, as escaped JSON, with room to spare
+MAX_PAGE_BYTES = 64 * 1024 * 1024  # a page image scaled to a long edge of 2576 pixels is far smaller
 
 
 class ConverterError(OSError):
@@ -37,14 +42,15 @@ def _token() -> str:
     return os.environ.get("DHRA_CONVERTER_TOKEN", "").strip()
 
 
-def _raise_for(response) -> None:
-    if response.status_code < 400:
+def _raise_for(status: int, body: bytes) -> None:
+    if status < 400:
         return
     try:
-        body = response.json()
+        parsed = json.loads(body[:65536])
     except ValueError:
-        body = {}
-    code, message = body.get("code", ""), str(body.get("error", ""))[:200]
+        parsed = {}
+    parsed = parsed if isinstance(parsed, dict) else {}
+    code, message = str(parsed.get("code", "")), str(parsed.get("error", ""))[:200]
     if code == "timeout":
         raise subprocess.TimeoutExpired("converter", 120)
     if code == "too_large":
@@ -57,58 +63,87 @@ def _raise_for(response) -> None:
         raise ProgramError(message or "This PDF could not be read.")
     if code == "bad_input":
         raise ValueError(message or "this file is not readable")
-    if response.status_code == 503:
+    if status == 503:
         raise ConverterError("The document converter is busy; try again in a moment.")
-    raise ConverterError(f"The document converter refused the request ({response.status_code}).")
+    raise ConverterError(f"The document converter refused the request ({status}).")
 
 
-def _call(method: str, path: str, data: bytes | None = None, params: dict | None = None):
+def _call(method: str, path: str, data: bytes | None = None, params: dict | None = None, *, limit: int | None = None) -> bytes:
     import requests  # not at the top: the converter service itself imports this module and needs no HTTP client
 
+    limit = MAX_JSON_BYTES if limit is None else limit
     base = os.environ.get("DHRA_CONVERTER_URL", "").strip().rstrip("/")
+    too_large = ConverterError("The document converter's answer is too large.")
     try:
-        response = requests.request(method, base + path, data=data, params=params, timeout=CLIENT_TIMEOUT, allow_redirects=False,
-                                    headers={"X-Converter-Token": _token(), "Content-Type": "application/octet-stream"})
+        with requests.request(method, base + path, data=data, params=params, timeout=CLIENT_TIMEOUT, allow_redirects=False, stream=True,
+                              headers={"X-Converter-Token": _token(), "Content-Type": "application/octet-stream"}) as response:
+            announced = response.headers.get("Content-Length", "")
+            if announced.isdigit() and int(announced) > limit:
+                raise too_large
+            body = bytearray()
+            for piece in response.iter_content(65536):
+                body += piece
+                if len(body) > limit:
+                    raise too_large  # leaving the block closes the connection; nothing more is read
+            status = response.status_code
     except requests.RequestException as exc:
         raise ConverterError("The document converter did not answer.") from exc
-    _raise_for(response)
-    return response
+    _raise_for(status, bytes(body))
+    return bytes(body)
 
 
-def _json(response) -> dict:
+def _fields(body: bytes, **kinds: tuple) -> dict:
+    """The answer as a dict that has every named field with a value of the named type(s); anything else is refused."""
+    unreadable = ConverterError("The document converter gave an unreadable answer.")
     try:
-        body = response.json()
+        parsed = json.loads(body)
     except ValueError as exc:
-        raise ConverterError("The document converter gave an unreadable answer.") from exc
-    if not isinstance(body, dict):
-        raise ConverterError("The document converter gave an unreadable answer.")
-    return body
+        raise unreadable from exc
+    if not isinstance(parsed, dict):
+        raise unreadable
+    for name, accepted in kinds.items():
+        value = parsed.get(name)
+        if isinstance(value, bool) or not isinstance(value, accepted):
+            raise unreadable
+    return parsed
 
 
 def languages() -> list[str]:
     try:
-        found = _json(_call("GET", "/languages")).get("languages", [])
+        found = _fields(_call("GET", "/languages"), languages=(list,))["languages"]
     except ConverterError:
         return []  # like a missing Tesseract: nothing to offer
-    return sorted(str(x) for x in found if isinstance(x, str))
+    return sorted(x for x in found if isinstance(x, str) and len(x) < 40)
 
 
 def pdf_text(data: bytes) -> dict:
     """{"text", "producer", "producer_version"}"""
-    return _json(_call("POST", "/pdf/text", data))
+    got = _fields(_call("POST", "/pdf/text", data), text=(str,), producer=(str,), producer_version=(str,))
+    return {k: got[k] for k in ("text", "producer", "producer_version")}
 
 
 def pdf_pages(data: bytes) -> int:
-    pages = _json(_call("POST", "/pdf/info", data)).get("pages")
-    if not isinstance(pages, int) or pages < 1:
+    pages = _fields(_call("POST", "/pdf/info", data), pages=(int,))["pages"]
+    if not 1 <= pages <= 1_000_000:
         raise ConverterError("The document converter gave an unreadable answer.")
     return pages
 
 
 def render_page(data: bytes, page: int) -> bytes:
-    return _call("POST", "/pdf/page", data, {"n": int(page)}).content
+    image = _call("POST", "/pdf/page", data, {"n": int(page)}, limit=MAX_PAGE_BYTES)
+    if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ConverterError("The document converter gave an unreadable answer.")
+    return image
 
 
 def ocr(data: bytes, lang: str) -> dict:
     """{"text", "producer", "producer_version", "mean_char_confidence", "notes"}"""
-    return _json(_call("POST", "/ocr", data, {"lang": lang}))
+    body = _call("POST", "/ocr", data, {"lang": lang})
+    got = _fields(body, text=(str,), producer=(str,), producer_version=(str,))
+    parsed = json.loads(body)
+    confidence, notes = parsed.get("mean_char_confidence"), parsed.get("notes")
+    if confidence is not None and (isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1):
+        raise ConverterError("The document converter gave an unreadable answer.")
+    if notes is not None and (not isinstance(notes, str) or len(notes) > 2000):
+        raise ConverterError("The document converter gave an unreadable answer.")
+    return {**{k: got[k] for k in ("text", "producer", "producer_version")}, "mean_char_confidence": confidence, "notes": notes}

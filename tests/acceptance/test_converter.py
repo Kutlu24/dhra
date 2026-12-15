@@ -201,3 +201,87 @@ def test_a_program_that_runs_too_long_comes_back_as_the_usual_timeout(inner, mon
     monkeypatch.setattr(converter_service, "PdfToTextTranscriber", PdfToTextTranscriber)
     with pytest.raises(subprocess.TimeoutExpired):
         converter.pdf_text(PDF)
+
+
+# --- the converter is not trusted with the application's memory: its answers are bounded and checked ------------------
+
+
+@pytest.fixture
+def liar(monkeypatch):
+    """A converter that answers whatever the test says, to see what the application does with a bad answer."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    answer = {"status": 200, "type": "application/json", "body": b"{}", "chunks": None}
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _reply(self):
+            if self.command == "POST":
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(answer["status"])
+            self.send_header("Content-Type", answer["type"])
+            if answer["chunks"] is None:
+                self.send_header("Content-Length", str(len(answer["body"])))
+            self.end_headers()
+            try:
+                if answer["chunks"] is None:
+                    self.wfile.write(answer["body"])
+                else:
+                    for chunk in answer["chunks"]():
+                        self.wfile.write(chunk)
+            except OSError:
+                pass  # the client hung up, as it should when the answer is too big
+
+        do_GET = do_POST = _reply
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("DHRA_CONVERTER_URL", f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.setenv("DHRA_CONVERTER_TOKEN", TOKEN)
+    yield answer
+    server.shutdown()
+
+
+def test_an_answer_with_the_wrong_kind_of_values_is_refused(liar):
+    import json
+    for body in ({"text": 5, "producer": "pdftotext", "producer_version": "1"}, {"text": "x"}, {"text": "x", "producer": "p", "producer_version": ["v"]}):
+        liar["body"] = json.dumps(body).encode()
+        with pytest.raises(converter.ConverterError, match="unreadable"):
+            converter.pdf_text(PDF)
+    liar["body"] = json.dumps({"pages": "many"}).encode()
+    with pytest.raises(converter.ConverterError):
+        converter.pdf_pages(PDF)
+    liar["body"] = json.dumps({"text": "x", "producer": "tesseract", "producer_version": "5", "mean_char_confidence": 7, "notes": None}).encode()
+    with pytest.raises(converter.ConverterError, match="unreadable"):
+        converter.ocr(make_png("x"), "eng")
+    liar["body"] = b'{"languages": "eng"}'
+    assert converter.languages() == []
+
+
+def test_an_answer_that_is_too_big_is_cut_off_and_never_held_whole(liar, monkeypatch):
+    monkeypatch.setattr(converter, "MAX_JSON_BYTES", 1000)
+    liar["body"] = b'{"text": "' + b"a" * 5000 + b'", "producer": "p", "producer_version": "v"}'  # announced length is over the limit
+    with pytest.raises(converter.ConverterError, match="too large"):
+        converter.pdf_text(PDF)
+    read = []
+
+    def endless():
+        for _ in range(100_000):  # no Content-Length: only reading it all would show how long it goes on
+            read.append(1)
+            yield b"x" * 1000
+
+    liar["chunks"] = endless
+    with pytest.raises(converter.ConverterError, match="too large"):
+        converter.pdf_text(PDF)
+    assert len(read) < 200  # stopped soon after the limit, not after 100 MB
+
+
+def test_a_page_image_over_its_limit_is_refused(liar, monkeypatch):
+    monkeypatch.setattr(converter, "MAX_PAGE_BYTES", 1000)
+    liar["type"], liar["body"] = "image/png", b"\x89PNG" + b"0" * 5000
+    with pytest.raises(converter.ConverterError, match="too large"):
+        converter.render_page(PDF, 1)
+    liar["body"] = b"not a png at all"
+    with pytest.raises(converter.ConverterError, match="unreadable"):
+        converter.render_page(PDF, 1)

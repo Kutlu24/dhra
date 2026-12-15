@@ -109,6 +109,7 @@ from dhra.claim_compare import CompareError, compare_assessments
 from dhra.needs_review import needs_review
 from dhra.transcribe import text_budget
 from dhra.web.auth_routes import AuthContext, forget_sign_in_flow, public_url_from_env_value, register_auth_routes
+from dhra.roles import PATHS as ROLE_PATHS, ROLES, normalize as normalize_role
 from dhra.web.discovery_routes import DiscoveryContext, register_discovery_routes
 from dhra.web.workflow_routes import register_workflow_routes
 from dhra.web.compliance_routes import ComplianceContext, register_compliance_routes, service_url
@@ -186,6 +187,7 @@ EXCLUSION_DISPLAY_GROUPS: dict[str, tuple[ExclusionReason, ...]] = {
 _REASON_TO_GROUP = {reason: group for group, reasons in EXCLUSION_DISPLAY_GROUPS.items() for reason in reasons}
 
 LANGUAGE_COOKIE = "dhra_lang"
+ROLE_COOKIE = "dhra_role"
 LLM_COOKIE = "dhra_llm"
 
 
@@ -769,13 +771,23 @@ def build_app(
     # now /evidence -- see doc review: the homepage should read as a
     # research workspace, not a bare search box) --------------------------
 
+    def _page_paths() -> set[str]:
+        """The pages this deployment has (the project pages exist only with accounts), so a path never links to a 404."""
+        found = {getattr(r, "path", "") for r in app.routes}
+        return found if account_store is not None else found - {"/projects"}  # the route exists but answers 404 without accounts
+
     def _dashboard_page(request: Request, lang: str | None) -> HTMLResponse:
         repo = _current_repo(request)
         projection = repo.projection()
         claims = list(projection.claims.values())
         n_contested = sum(1 for c in claims if c.status == Status.CONTESTED)
         recent = list(reversed(audit_narrative(repo.events)[-8:]))
-        return templates.TemplateResponse(
+        chosen = normalize_role(request.query_params.get("role"))  # an explicit choice made now
+        user = _current_user(request)
+        if chosen and user is not None and account_store is not None and user.role != chosen:
+            account_store.set_role(user.user_id, chosen)  # kept with the account, so it follows the person
+        role = chosen or (user.role if user is not None and user.role else "") or normalize_role(request.cookies.get(ROLE_COOKIE))
+        response = templates.TemplateResponse(
             request,
             "dashboard.html",
             _ctx(
@@ -786,8 +798,14 @@ def build_app(
                 n_claims=len(claims),
                 n_contested=n_contested,
                 recent=recent,
+                role=role,
+                roles=ROLES,
+                role_path=tuple(step for step in ROLE_PATHS.get(role, ()) if step[0] in _page_paths()),
             ),
         )
+        if chosen:  # a preference, not a credential: no secure/httponly secret is needed, but it is not readable by scripts
+            response.set_cookie(ROLE_COOKIE, chosen, max_age=60 * 60 * 24 * 365, samesite="lax", httponly=True)
+        return response
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request) -> HTMLResponse:

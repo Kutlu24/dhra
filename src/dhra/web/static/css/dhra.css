@@ -1350,3 +1350,10 @@ aside .wordmark { gap: .5rem; }
 .compare-passage { margin: 0 0 .9rem; overflow-wrap: anywhere; }
 .compare-reasoning dt { font-weight: 600; margin-top: .5rem; }
 .compare-reasoning dd { margin: 0; overflow-wrap: anywhere; }
+
+/* role choice and role path on the home page */
+.role-block { margin: 1.4rem 0; }
+.role-path { padding-left: 1.4rem; display: grid; gap: .45rem; }
+.role-path a { font-weight: 600; }
+a.stat-tile { text-decoration: none; color: inherit; }
+a.stat-tile:hover, a.stat-tile:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

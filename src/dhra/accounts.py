@@ -31,7 +31,7 @@ from dhra.ulid import new_ulid
 
 _ACCOUNT_EVENT_TYPES = frozenset(
     {"account.created", "account.password_set", "account.identity_linked", "account.identity_unlinked", "account.erased", "account.session_ended",
-     "account.sessions_revoked", "account.academic_set"}
+     "account.sessions_revoked", "account.academic_set", "account.role_set"}
 )
 _PBKDF2_ITERATIONS = 600_000
 _MAX_USERNAME, _MAX_PASSWORD, _MAX_EMAIL = 64, 1024, 254
@@ -68,6 +68,7 @@ class Account:
     identities: frozenset[tuple[str, str]] = frozenset()  # (provider, that provider's user id)
     sessions_valid_from: float = 0.0  # sessions issued before this are no longer valid
     academic: bool = False  # admitted by the operator to the institution's models
+    role: str = ""  # student, researcher or educator; what the home page puts first, grants nothing
 
 
 def hash_password(password: str) -> str:
@@ -131,6 +132,18 @@ class AccountStore:
                 raise AccountsError("No such account.")
             self.events.append("account.academic_set", user_id=user_id, granted=bool(granted))
 
+    def set_role(self, user_id: str, role: str) -> None:
+        """The person's own choice of role. A presentation preference only: it changes no permission."""
+        from dhra.roles import ROLES
+        if role not in ROLES:
+            raise AccountsError("Unknown role.")
+        with self._write_lock:
+            account = self.get_by_id(user_id)
+            if account is None:
+                raise AccountsError("No such account.")
+            if account.role != role:
+                self.events.append("account.role_set", user_id=user_id, role=role)
+
     def operator_unlink(self, user_id: str, provider: str) -> None:
         """For the operator only: removes a sign-in connection, including a
         membership-checking one that the holder can not remove."""
@@ -183,6 +196,8 @@ class AccountStore:
                     by_id[user_id] = replace(account, identities=account.identities | {(event["provider"], event["subject"])})
                 elif kind == "account.academic_set":
                     by_id[user_id] = replace(account, academic=bool(event["granted"]))
+                elif kind == "account.role_set":
+                    by_id[user_id] = replace(account, role=event["role"])
                 elif kind == "account.sessions_revoked":
                     by_id[user_id] = replace(account, sessions_valid_from=datetime.fromisoformat(event["ts"]).timestamp())
                 elif kind == "account.identity_unlinked":

@@ -34,6 +34,21 @@
   </div>
 </section>
 
+<section class="role-block" aria-labelledby="role-heading">
+{% if role %}
+  <h2 id="role-heading">{{ t('roles.your_path') }} <small>({{ t('roles.' ~ role) }})</small></h2>
+  <ol class="role-path">{% for url, key in role_path %}<li><a href="{{ url }}">{{ t(key) }}</a></li>{% endfor %}</ol>
+  <p class="muted">{{ t('roles.all_pages') }} {{ t('roles.change') }}:
+    {% for r in roles %}{% if r != role %}<a href="/?role={{ r }}">{{ t('roles.' ~ r) }}</a>{% if not loop.last %} &middot; {% endif %}{% endif %}{% endfor %}</p>
+{% else %}
+  <h2 id="role-heading">{{ t('roles.choose') }}</h2>
+  <p class="muted">{{ t('roles.choose_help') }}</p>
+  <div class="stat-tiles">
+    {% for r in roles %}<a class="stat-tile" href="/?role={{ r }}"><strong>{{ t('roles.' ~ r) }}</strong><p class="muted">{{ t('roles.' ~ r ~ '_help') }}</p></a>{% endfor %}
+  </div>
+{% endif %}
+</section>
+
 {% if n_sources == 0 %}
 <p class="muted">{{ t('dashboard.first_visit_cta') | safe }}</p>
 {% endif %}

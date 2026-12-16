@@ -3386,6 +3386,7 @@ _COMPARE = {
     "relations.propose": ("Ask the model for a proposal", "Modell um einen Vorschlag bitten", "Demander une proposition au modèle"),
     "relations.propose_note": ("Sends the passage to the model you chose. The proposal is kept only if its quotation stands literally in the passage.", "Sendet die Stelle an das gewählte Modell. Der Vorschlag wird nur behalten, wenn sein Zitat wörtlich in der Stelle steht.", "Envoie le passage au modèle choisi. La proposition n'est conservée que si sa citation figure littéralement dans le passage."),
     "relations.export": ("Supported sentences that may be passed on (JSON, hashes only)", "Belegte Sätze, die weitergegeben werden dürfen (JSON, nur Hashes)", "Phrases étayées pouvant être transmises (JSON, hachages seulement)"),
+    "relations.export_logged": ("Export and record it in the log", "Exportieren und im Protokoll festhalten", "Exporter et l'enregistrer dans le journal"),
     "relations.no_model": ("No model is set up for this.", "Dafür ist kein Modell eingerichtet.", "Aucun modèle n'est configuré pour cela."),
     "support.target_title": ("What is this sentence about? (optional, needed for denials)", "Wovon handelt dieser Satz? (optional, bei Dementis nötig)", "De quoi parle cette phrase ? (facultatif, nécessaire pour les démentis)"),
     "support.target_event": ("Event", "Ereignis", "Événement"),

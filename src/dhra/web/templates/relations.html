@@ -49,4 +49,5 @@
 {% if model_available %}<form method="post" action="/relations/propose" class="form-section"><p><label>{{ t('support.place') }} <input type="text" name="place" placeholder="item_id,rep_id,start,end" required></label>
   <button type="submit" class="secondary">{{ t('relations.propose') }}</button></p><p class="muted">{{ t('relations.propose_note') }}</p></form>{% endif %}
 <p><a href="/support/export.json">{{ t('relations.export') }}</a></p>
+<form method="post" action="/support/export.json" class="inline"><button type="submit" class="secondary">{{ t('relations.export_logged') }}</button></form>
 {% endblock %}

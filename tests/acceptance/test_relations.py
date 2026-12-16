@@ -261,8 +261,10 @@ def test_the_application_refuses_the_wrong_event_says_why_and_exports_only_the_r
     exported = client.get("/support/export.json").json()
     assert [e["locator"]["item_id"] for e in exported["allowed"]] == [world.romania.item_id] and exported["held_back"] == []
     assert "ROMANIA" not in json.dumps(exported) and ROMANIA not in json.dumps(exported)  # hashes and codes, no source text
+    assert not [e for e in repo.events.read_all() if e["type"] == "support.exported"]  # reading wrote nothing
+    assert client.post("/support/export.json").json() == exported
     event = [e for e in repo.events.read_all() if e["type"] == "support.exported"][-1]
-    assert event["allowed"] == 1
+    assert event["allowed"] == 1 and event["held_back_count"] == 0
     assert all(ROMANIA not in json.dumps(e) for e in repo.events.read_all() if e["type"] in ("support.judged", "support.exported"))
     page = client.get("/relations").text
     assert "Alliance report 1876" in page and "Ottoman embassy" in page

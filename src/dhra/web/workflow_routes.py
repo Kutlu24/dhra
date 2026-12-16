@@ -7,6 +7,7 @@ Every page reads from the event log; the forms that write go through the same ch
 from __future__ import annotations
 
 import io
+import json
 import tempfile
 import zipfile
 from pathlib import Path
@@ -172,13 +173,19 @@ def register_workflow_routes(app: FastAPI, d: DiscoveryContext) -> None:
     @app.get("/support/export.json")
     def support_export_json(request: Request) -> Response:
         """What may be passed on as supported, and what was held back (with reason codes), by the one rule. Sentences appear as
-        hashes; no source text leaves here."""
+        hashes; no source text leaves here. Reading writes nothing: use the POST form to have the export recorded."""
+        return JSONResponse(support_export(d.current_repo(request)))
+
+    @app.post("/support/export.json")
+    def support_export_logged(request: Request) -> Response:
+        """The same export, recorded in the log (a small, bounded summary: counts and at most 50 held-back entries with codes)."""
         repo = d.current_repo(request)
         result = support_export(repo)
+        held = [{"sentence_sha256": h["sentence_sha256"], "locator": h["locator"], "reasons": h["reasons"]} for h in result["held_back"][:50]]
+        d.require_room(request, repo, new_text=len(json.dumps(held).encode()))
         with d.writing(repo):
             repo.events.append("support.exported", rule_version=result["rule_version"], allowed=len(result["allowed"]),
-                               held_back=[{"sentence_sha256": h["sentence_sha256"], "locator": h["locator"], "reasons": h["reasons"]}
-                                          for h in result["held_back"]])
+                               held_back_count=len(result["held_back"]), held_back=held)
         return JSONResponse(result)
 
     # --- who said what about which event --------------------------------------------------------
@@ -225,6 +232,7 @@ def register_workflow_routes(app: FastAPI, d: DiscoveryContext) -> None:
     @app.post("/relations/propose")
     def relations_propose(request: Request, place: str = Form(...), actor: str = Form("researcher")) -> Response:
         repo = d.current_repo(request)
+        d.require_room(request, repo, new_text=4000)  # a proposal stores a short record; the cap is checked before the model is asked
         try:
             client = d.llm(request)
             with d.writing(repo):

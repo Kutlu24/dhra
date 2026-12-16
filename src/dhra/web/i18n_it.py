@@ -1150,6 +1150,7 @@ IT: dict[str, str] = {
     "relations.propose": "Chiedi una proposta al modello",
     "relations.propose_note": "Invia il passaggio al modello scelto. La proposta è conservata solo se la sua citazione compare alla lettera nel passaggio.",
     "relations.export": "Frasi sostenute che si possono trasmettere (JSON, solo hash)",
+    "relations.export_logged": "Esporta e registra nel registro",
     "relations.no_model": "Nessun modello è configurato per questo.",
     "support.target_title": "Di che cosa parla questa frase? (facoltativo, necessario per le smentite)",
     "support.target_event": "Evento",

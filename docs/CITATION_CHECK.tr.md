@@ -29,3 +29,6 @@ Sohbet turunun yanıtsız durumları da ayrıdır: `no_results` (arama çalışt
 - Olay kaydı (`proposal.checked`) yalnız kural sürümünü ve neden kodlarını saklar; yanıt metnini ya da kaynak metnini değil.
 
 Kapsam dışı: bir pasajın cümleyi gerçekten desteklediği ve tarihsel anlamı. Bunlar `citation_support` üzerinden insanın kararıdır.
+
+### Dışa aktarma yolları denetimi (2026-12-16)
+Model metni hiçbir dışa aktarma yolundan geçmiyor: MCP sunucusu yalnızca `search_evidence` ve sürüm bilgisini sunar; `exportable_support` yalnızca araştırmacının hâlâ geçerli `citation_support` kararlarını listeler; ajan raporu model özetini "taslak" olarak işaretler. Sohbet cevabı kaydedilen bir kanıt olmaz.

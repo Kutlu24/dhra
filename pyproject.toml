@@ -8,7 +8,7 @@ version = "0.0.1"
 description = "Digital Humanities Research Assistant -- local-first, provenance-first corpus/evidence system"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp>=1.0",
+    "mcp>=2.0",
     "pyjwt[crypto]>=2.15.0",
     "requests>=2.31",
     "pyyaml>=6.0",

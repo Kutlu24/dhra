@@ -756,3 +756,23 @@ def test_chat_shows_a_one_word_answer_as_a_draft_with_the_note_and_without_an_al
     page = client.post("/chat", data={"message": "Was the bridge at Tokat repaired?", "history_json": "[]"}).text
     assert "This answer cites no excerpt" in page  # it can be shown, and it says where it stands
     assert "class=\"danger\"" not in page and "held-back" not in page  # a one-word answer is not called wrong
+
+
+def test_chat_lists_the_short_statements_it_could_not_check_next_to_a_cited_answer(repo, client, monkeypatch):
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
+    monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
+    item_id, rep_id = repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
+    text = f"The bridge at Tokat was repaired in 1849 [{item_id}/{rep_id}:0-41]. Absolutely true."
+
+    import requests
+
+    class _FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": text}}]}
+
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **kw: _FakeResp())
+    page = client.post("/chat", data={"message": "Was the bridge at Tokat repaired?", "history_json": "[]"}).text
+    assert "too short to check against a source" in page and "Absolutely true." in page

@@ -203,6 +203,7 @@ IT: dict[str, str] = {
     'chat.check_uncited': 'Frasi senza citazione:',
     'chat.search_error': "La ricerca non è riuscita, quindi non è stato consultato nulla. Non è lo stesso che non trovare nulla.",
     'chat.cites_nothing': "Questa risposta non cita alcun estratto, quindi nulla di essa è riconducibile a una fonte.",
+    'chat.short_claims': "Queste affermazioni molto brevi sono troppo corte per essere verificate su una fonte; consideratele non verificate:",
     'chat.problem_banner': "Attenzione: questa risposta cita un punto che non è stato mostrato al modello, o mette tra virgolette parole che non sono in alcun estratto. Non fidarsene senza controllare gli estratti qui sopra.",
     'chat.show_anyway': 'Mostra comunque la risposta',
     'chat.unsourced_badge': 'senza fonte',

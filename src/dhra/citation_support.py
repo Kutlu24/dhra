@@ -69,6 +69,41 @@ def human_decisions(repo: DHRARepo) -> dict[tuple, dict]:
     return found
 
 
+def approval_state(repo: DHRARepo, sentence: str, locator: Locator, decisions: dict[tuple, dict] | None = None) -> tuple[str, str]:
+    """(state, reason) of a researcher's decision about this sentence and place:
+    ("", "") no decision; ("rejected", "") a person said it does not support; ("approved", "") a person said it supports and the
+    place is as it was; ("stale", reason) the decision stays in the log but no longer carries: the item is gone or excluded,
+    the place no longer resolves, its words differ from the ones decided on, or a later representation of the item
+    (a correction, a new reading) was made after it. A stale decision is shown for review again, never passed on."""
+    d = (decisions if decisions is not None else human_decisions(repo)).get(_key(sentence, locator))
+    return ("", "") if d is None else _state_of(repo, d, locator)
+
+
+def _state_of(repo: DHRARepo, d: dict, locator: Locator) -> tuple[str, str]:
+    if d["decision"] != "supports":
+        return "rejected", ""
+    projection = repo.projection()
+    if locator.item_id not in projection.items:
+        return "stale", "item_unavailable"
+    if locator.item_id in projection.active_exclusions:
+        return "stale", "item_excluded"
+    try:
+        text = repo.resolve(locator).text
+    except (ValueError, KeyError):
+        return "stale", "place_unresolvable"
+    if d.get("passage_sha256") and sha(text) != d["passage_sha256"]:
+        return "stale", "passage_changed"
+    for rep_id in projection.reps_by_item.get(locator.item_id, []):
+        if rep_id == locator.rep_id:
+            continue
+        try:
+            if any(r.rep_id == locator.rep_id for r in projection.representation_chain(rep_id)[1:]):
+                return "stale", "representation_superseded"
+        except ValueError:
+            return "stale", "place_unresolvable"
+    return "approved", ""
+
+
 def decide(repo: DHRARepo, *, sentence: str, locator: Locator, supports: bool, actor: str, note: str = "") -> None:
     """A researcher's decision about one sentence and one passage. The latest decision stands; earlier ones stay in the log."""
     passage = repo.resolve(locator)
@@ -107,9 +142,13 @@ def check_support(repo: DHRARepo, pairs: list[tuple[str, Locator]], *, shown: li
         if shown_keys is not None and (locator.item_id, locator.rep_id, locator.start, locator.end) not in shown_keys:
             results[i] = {**base, "category": NOT_ASSESSED, "reason": "this passage was not shown, so nothing is assessed"}
         elif (d := decided.get(_key(sentence, locator))) is not None:
-            ok = d["decision"] == "supports"
-            results[i] = {**base, "category": HUMAN if ok else NONE,
-                          "reason": f"decided by {d['actor']}" + ("" if ok else ": does not support")}
+            state, why = approval_state(repo, sentence, locator, decided)
+            ok = state == "approved"
+            if state == "stale":  # the earlier decision stays in the log; this use needs a new look
+                results[i] = {**base, "category": NOT_ASSESSED, "reason": f"an earlier decision by {d['actor']} no longer applies ({why}); look again"}
+            else:
+                results[i] = {**base, "category": HUMAN if ok else NONE,
+                              "reason": f"decided by {d['actor']}" + ("" if ok else ": does not support")}
         else:
             to_ask.append(i)
     answers: dict[int, dict] = {}
@@ -141,6 +180,15 @@ def check_support(repo: DHRARepo, pairs: list[tuple[str, Locator]], *, shown: li
 
 
 def exportable_support(repo: DHRARepo) -> list[dict]:
-    """What may be passed on as supported: human decisions only, the latest per sentence and passage."""
-    return [{"sentence_sha256": k[0], "locator": e["locator"], "decided_by": e["actor"]}
-            for k, e in sorted(human_decisions(repo).items()) if e["decision"] == "supports"]
+    """What may be passed on as supported: human decisions only, the latest per sentence and passage, and only those still in
+    force (`approval_state`): a decision whose item was erased, excluded or superseded stays in the log but is not listed."""
+    decisions = human_decisions(repo)
+    out = []
+    for k, e in sorted(decisions.items()):
+        if e["decision"] != "supports":
+            continue
+        l = e["locator"]
+        state, _why = _state_of(repo, e, Locator(l["item_id"], l["rep_id"], l["start"], l["end"]))
+        if state == "approved":
+            out.append({"sentence_sha256": k[0], "locator": l, "decided_by": e["actor"]})
+    return out

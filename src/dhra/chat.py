@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from dhra import hybrid
+from dhra import admission, hybrid
 from dhra.citations import check_answer
 from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
 from dhra.evidence import search as evidence_search
@@ -67,7 +67,9 @@ class ChatTurnResult:
     absence_note: str | None
     answer: str | None  # None when there was no evidence to answer from, or the LLM call itself failed
     llm_error: str | None = None  # set only when a call was attempted and the backend failed (rate limit, bad key, timeout, ...)
-    check: dict | None = None  # dhra.citations.check_answer of `answer`
+    check: dict | None = None  # dhra.citations.check_answer of `answer`, with the admission decision under "decision"
+    search_error: str | None = None  # the search itself failed (an error class name, never text of a source)
+    state: str = ""  # dhra.admission.turn_state: draft, not_run, no_results, search_error or model_error
 
 
 def answer(
@@ -95,14 +97,18 @@ def answer(
         response = evidence_search(repo, question, task=task)
         found, absence = response.evidence, response.absence_note
     else:
-        embedder, reranker = _retrieval_tools()
-        found = tuple(hybrid.search(repo, question, embedder=embedder, reranker=reranker, limit=max_passages).passages)
+        try:
+            embedder, reranker = _retrieval_tools()
+            found = tuple(hybrid.search(repo, question, embedder=embedder, reranker=reranker, limit=max_passages).passages)
+        except (OSError, ValueError) as exc:  # a failed search is not "found nothing"
+            return ChatTurnResult(evidence=(), absence_note=None, answer=None, search_error=type(exc).__name__,
+                                  state=admission.turn_state(found=0, asked=False, absence_note=None, llm_error=None, search_error=type(exc).__name__))
         absence = None if found else NO_PASSAGE_NOTE
     if not found:
-        return ChatTurnResult(evidence=(), absence_note=absence, answer=None)
+        return ChatTurnResult(evidence=(), absence_note=absence, answer=None, state=admission.NO_RESULTS)
 
     if client is None:
-        return ChatTurnResult(evidence=found, absence_note=None, answer=None)
+        return ChatTurnResult(evidence=found, absence_note=None, answer=None, state=admission.NOT_RUN)
 
     excerpts = "\n".join(
         f"- [{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}] \"{p.text}\""
@@ -119,10 +125,13 @@ def answer(
     try:
         answer_text = log_and_complete(client, repo, purpose="chat_answer", messages=messages, task=task)
     except LLMError as exc:
-        return ChatTurnResult(evidence=found, absence_note=None, answer=None, llm_error=str(exc))
+        return ChatTurnResult(evidence=found, absence_note=None, answer=None, llm_error=str(exc), state=admission.MODEL_ERROR)
     check = check_answer(repo, answer_text, [p.locator for p in found[:max_passages]],
                          passages=list(found[:max_passages]), question=question)
+    check["decision"] = admission.answer_decision(check)
     repo.events.append("proposal.checked", purpose="chat_citation", profile=client.config.profile or client.config.model,
                        proposed=len(check["cited"]) + len(check["unknown"]), rejected=len(check["unknown"]),
-                       unverified_quotes=len(check["unverified_quotes"]), task=task)
-    return ChatTurnResult(evidence=found, absence_note=None, answer=answer_text, check=check)
+                       unverified_quotes=len(check["unverified_quotes"]), task=task,
+                       rule_version=check["decision"]["rule_version"], reasons=check["decision"]["reasons"],
+                       no_valid_citation=check["no_valid_citation"])
+    return ChatTurnResult(evidence=found, absence_note=None, answer=answer_text, check=check, state=admission.DRAFT)

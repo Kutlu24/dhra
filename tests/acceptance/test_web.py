@@ -735,3 +735,24 @@ def test_chat_holds_back_a_strict_models_answer_when_the_check_finds_a_problem(r
     assert "class=\"danger\"" in held and "held-back" in held and "Show the answer anyway" in held
     reply("The bridge was repaired in 1849.")
     assert "class=\"danger\"" not in client.post("/chat", data=ask).text
+
+
+def test_chat_shows_a_one_word_answer_as_a_draft_with_the_note_and_without_an_alarm(repo, client, monkeypatch):
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
+    monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
+    monkeypatch.setenv("DHRA_CHAT_STRICT_PROFILES", "default,glm")
+    repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="s")
+
+    import requests
+
+    class _FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Yes."}}]}
+
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **kw: _FakeResp())
+    page = client.post("/chat", data={"message": "Was the bridge at Tokat repaired?", "history_json": "[]"}).text
+    assert "This answer cites no excerpt" in page  # it can be shown, and it says where it stands
+    assert "class=\"danger\"" not in page and "held-back" not in page  # a one-word answer is not called wrong

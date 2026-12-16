@@ -201,6 +201,7 @@ IT: dict[str, str] = {
     'chat.check_note': "Controllo delle citazioni eseguito da DHRA, non dal modello: mostra se ogni citazione rimanda a un estratto qui sopra, non se l'estratto sostiene la frase.",
     'chat.check_unknown': 'Citazioni che non corrispondono ad alcun estratto mostrato al modello:',
     'chat.check_uncited': 'Frasi senza citazione:',
+    'chat.search_error': "La ricerca non è riuscita, quindi non è stato consultato nulla. Non è lo stesso che non trovare nulla.",
     'chat.cites_nothing': "Questa risposta non cita alcun estratto, quindi nulla di essa è riconducibile a una fonte.",
     'chat.problem_banner': "Attenzione: questa risposta cita un punto che non è stato mostrato al modello, o mette tra virgolette parole che non sono in alcun estratto. Non fidarsene senza controllare gli estratti qui sopra.",
     'chat.show_anyway': 'Mostra comunque la risposta',

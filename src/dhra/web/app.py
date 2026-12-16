@@ -1049,7 +1049,7 @@ def build_app(
         ]
         new_turns = [
             {"role": "user", "text": message},
-            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "check": result.check,
+            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "search_error": result.search_error, "state": result.state, "check": result.check,
              "segments": mark_unsourced(result.answer) if result.answer else None,
              "problem": bool(result.check and (result.check["unknown"] or result.check["unverified_quotes"])),
              "strict": chat_is_strict(getattr(_selected_profile(request), "id", "") if client is not None else "")},

@@ -45,22 +45,30 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).casefold().replace("\u2019", "'").replace("\u2018", "'")
 
 
+def _quotes(text: str) -> list[tuple[str, int]]:
+    """(quoted words, position in `text`) for every quotation of at least MIN_WORDS words; `text` has no markdown stress."""
+    found: list[tuple[str, int]] = []
+    for pair in _PAIRS:
+        found += [(m.group(1), m.start(1)) for m in pair.finditer(text)]
+    straight = text.split('"')
+    if len(straight) % 2 == 1:  # an even number of straight marks: the odd segments are quoted
+        offset = 0
+        for n, segment in enumerate(straight):
+            if n % 2 == 1:
+                found.append((segment, offset))
+            offset += len(segment) + 1
+    spans = []
+    for raw, pos in found:
+        inner = _CITATION.sub("", raw).strip(" .,;:")
+        if len(re.findall(r"\w+", inner)) >= MIN_WORDS:
+            spans.append((inner, pos))
+    return spans
+
+
 def quoted_spans(answer: str) -> list[str]:
     """Spans of at least MIN_WORDS words inside quotation marks (straight pairs, curly pairs, guillemets),
     markdown stress and citation locators removed."""
-    text = answer.replace("**", "").replace("__", "")
-    found: list[str] = []
-    for pair in _PAIRS:
-        found += pair.findall(text)
-    straight = text.split('"')
-    if len(straight) % 2 == 1:  # an even number of straight marks: the odd segments are quoted
-        found += straight[1::2]
-    spans = []
-    for raw in found:
-        inner = _CITATION.sub("", raw).strip(" .,;:")
-        if len(re.findall(r"\w+", inner)) >= MIN_WORDS:
-            spans.append(inner)
-    return spans
+    return [inner for inner, _pos in _quotes(answer.replace("**", "").replace("__", ""))]
 
 
 def verbatim(span: str, passages: list[str]) -> bool:
@@ -75,7 +83,8 @@ def verbatim(span: str, passages: list[str]) -> bool:
 
 def _statements(answer: str) -> list[dict]:
     """The answer in reading order: {"raw": the text with its trailing whitespace, "statement": the sentence when it counts
-    as one (else ""), "cited": whether it carries a citation}."""
+    as one (else ""), "cited": whether it carries a citation, "locators": the (item, rep, start, end) strings it carries --
+    its own, plus any set after the full stop that follows it, never those of another sentence}."""
     pieces, last = [], 0
     for m in _SENTENCE_END.finditer(answer):
         pieces.append((answer[last:m.start()], m.group()))
@@ -84,16 +93,18 @@ def _statements(answer: str) -> list[dict]:
     items: list[dict] = []
     for part, sep in pieces:
         found = _CITATION.findall(part)
-        item = {"raw": part + sep, "statement": "", "cited": bool(found)}
+        item = {"raw": part + sep, "statement": "", "cited": bool(found), "locators": found}
         lead = _LEADING.match(part)
         if lead:  # a citation set after the full stop belongs to the sentence before
             for earlier in reversed(items):
                 if earlier["statement"]:
                     earlier["cited"] = True
+                    earlier["locators"] = earlier["locators"] + _CITATION.findall(part[:lead.end()])
                     break
             part = part[lead.end():]
             found = _CITATION.findall(part)
             item["cited"] = bool(found)
+            item["locators"] = found
         words = re.findall(r"\w+", _CITATION.sub("", part))
         if len(words) >= MIN_WORDS:
             item["statement"] = part.strip()
@@ -110,31 +121,95 @@ def annotate(answer: str) -> list[dict]:
     return [{"text": i["raw"], "unsourced": bool(i["statement"]) and not i["cited"]} for i in items]
 
 
+def locator_problem(repo: DHRARepo, key: tuple[str, str, int, int], shown: set[tuple[str, str, int, int]]) -> str:
+    """"" when a cited place is one the model was shown and still resolves; else a reason code:
+    reversed_or_empty, unknown_representation, wrong_item, out_of_range, item_excluded, not_shown."""
+    item_id, rep_id, start, end = key
+    if start >= end:
+        return "reversed_or_empty"
+    projection = repo.projection()
+    rep = projection.representations.get(rep_id)
+    if rep is None:
+        return "unknown_representation"
+    if rep.item_id != item_id:
+        return "wrong_item"
+    if end > len(rep.text):
+        return "out_of_range"
+    if item_id in projection.active_exclusions:
+        return "item_excluded"
+    return "" if key in shown else "not_shown"
+
+
+def short_claims(answer: str) -> list[str]:
+    """Sentences too short to count as statements (`MIN_WORDS`) that still end like a sentence: "Yes.", "All agreed.".
+    Headings and list labels do not. They are listed so that a person can look; nothing is concluded from their words."""
+    out = []
+    for i in _statements(answer.replace("**", "").replace("__", "")):
+        if i["statement"]:
+            continue
+        raw = _CITATION.sub("", i["raw"]).strip()
+        words = re.findall(r"\w+", raw)
+        if words and len(words) < MIN_WORDS and raw[-1] in ".!?。！？؟" and not raw.lstrip().startswith("#"):
+            out.append(raw)
+    return out
+
+
 def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: list[Passage] | None = None,
                  question: str = "") -> dict:
     """{"cited": [{"locator", "status"}], "unknown": [locator], "uncited": [sentence], "cites_nothing": bool,
-     "unverified_quotes": [span]}
+     "unverified_quotes": [span], "unknown_reasons": {locator: reason}, "short_claims": [sentence],
+     "no_valid_citation": bool}
+
+    A cited place counts only if the model was shown it and it still resolves (`locator_problem`); every other one is
+    `unknown`, with its reason in `unknown_reasons`. `no_valid_citation` is true when the answer, of whatever length,
+    has no such place at all: then none of it is evidence, a one-word answer included.
 
     `passages`: the excerpts the model was shown. Given them, every quoted span of the answer must stand literally in
-    one of them (a quotation joined with an ellipsis counts if each part does); the spans that do not are listed.
-    Words the answer quotes from the user's own `question` are not quotations of the corpus and are left out."""
+    the passage its own sentence cites (a quotation joined with an ellipsis counts if each part does); a quotation in a
+    sentence that cites nothing may stand in any shown passage. The spans that do not are listed. Words the answer
+    quotes from the user's own `question` are not quotations of the corpus and are left out."""
     known = {(l.item_id, l.rep_id, l.start, l.end) for l in shown}
     cited: dict[tuple, None] = {}
-    unknown: dict[str, None] = {}
+    unknown: dict[str, str] = {}
     for part in _SENTENCE_END.split(answer):
         for item_id, rep_id, start, end in _CITATION.findall(part):
             key = (item_id, rep_id, int(start), int(end))
-            if key in known:
+            problem = locator_problem(repo, key, known)
+            if not problem:
                 cited[key] = None
             else:
-                unknown[f"{item_id}/{rep_id}:{start}-{end}"] = None
+                unknown[f"{item_id}/{rep_id}:{start}-{end}"] = problem
     statements = [i for i in _statements(answer) if i["statement"]]
     marks = claim_marks(repo, [(rep, start, end) for _, rep, start, end in cited])
-    texts = [p.text for p in passages] if passages is not None else None
     return {
         "cited": [{"locator": f"{i}/{r}:{s}-{e}", "status": m} for (i, r, s, e), m in zip(cited, marks)],
         "unknown": list(unknown),
+        "unknown_reasons": dict(unknown),
         "uncited": [i["statement"] for i in _statements(answer) if i["statement"] and not i["cited"]],
         "cites_nothing": bool(statements) and not any(i["cited"] for i in statements) and not unknown,
-        "unverified_quotes": [] if texts is None else [q for q in quoted_spans(answer) if _norm(q) not in _norm(question) and not verbatim(q, texts)],
+        "no_valid_citation": bool(answer.strip()) and not cited,
+        "short_claims": short_claims(answer),
+        "unverified_quotes": [] if passages is None else _unverified_quotes(answer, passages, question, cited),
     }
+
+
+def _unverified_quotes(answer: str, passages: list[Passage], question: str, cited: dict[tuple, None]) -> list[str]:
+    """Quotations that stand in no passage they may stand in: the passages their own sentence cites (cited and valid), or,
+    where that sentence cites none, any shown passage."""
+    clean = answer.replace("**", "").replace("__", "")
+    by_key = {(p.locator.item_id, p.locator.rep_id, p.locator.start, p.locator.end): p.text for p in passages}
+    everything = list(by_key.values())
+    pieces, offset = [], 0
+    for item in _statements(clean):
+        pieces.append((offset, offset + len(item["raw"]), item["locators"]))
+        offset += len(item["raw"])
+    out = []
+    for quote, pos in _quotes(clean):
+        if _norm(quote) in _norm(question):
+            continue
+        end = pos + len(quote)
+        keys = [(i, r, int(s), int(e)) for a, b, found in pieces if a < end and pos < b for i, r, s, e in found]
+        own = [by_key[k] for k in keys if k in cited and k in by_key]
+        if not verbatim(quote, own or everything):
+            out.append(quote)
+    return out

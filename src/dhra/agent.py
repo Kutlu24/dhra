@@ -376,7 +376,9 @@ def report(repo, planned, passages, criticism, publications, summary, check, unv
     if summary:
         lines += ["MODEL SUMMARY (a proposal; check every sentence against its passage)", summary.strip(), "", "CHECKS"]
         lines += [f"  cited {c['locator']}: {c['status']}" for c in check["cited"]]
-        lines += [f"  cites a passage it was never shown: {u}" for u in check["unknown"]]
+        lines += [f"  cites a passage it was never shown: {u} ({check.get('unknown_reasons', {}).get(u, 'not shown')})" for u in check["unknown"]]
+        if check.get("no_valid_citation"):
+            lines.append("  no valid place is cited: none of this summary is evidence; it is a draft")
         lines += [f"  sentence without citation: {u}" for u in check["uncited"]]
         lines += [f"  quotation not found in the passages: {q}" for q in unverified]
         lines.append("")

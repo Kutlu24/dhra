@@ -70,6 +70,12 @@ class Account:
     academic: bool = False  # admitted by the operator to the institution's models
     role: str = ""  # student, researcher or educator; what the home page puts first, grants nothing
 
+    @property
+    def tier(self) -> str:
+        """"academic" or "student": which share of the usage limits this account gets. One fact: admitted to the institution's
+        models (`academic`) or not; the operator sets it with `dhra user-tier`."""
+        return "academic" if self.academic else "student"
+
 
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)

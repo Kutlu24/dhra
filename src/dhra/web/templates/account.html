@@ -28,6 +28,12 @@
 </div>
 
 <h2>{{ t('account.usage_title') }}</h2>
+<p>{{ t('account.tier') }}: <strong>{{ t('account.tier_' ~ snapshot.tier) }}</strong>. <span class="muted">{{ t('account.tier_note') }}</span></p>
+{% for r in snapshot.rows if r.soft %}
+<p class="usage-row" data-state="{{ r.state }}">{{ t(r.key) }}: <strong>{{ r.used }}</strong> / {{ r.soft }}
+  {% if r.state == 'warn' %}<span class="muted">{{ t('usage.warn') }}</span>{% elif r.state == 'slowed' %}<span class="muted">{{ t('usage.slowed') }}</span>{% elif r.state == 'over' %}<span class="muted">{{ t('usage.over') }}</span>{% elif r.state == 'refused' %}<span class="warning">{{ t('usage.refused', time=snapshot.resets) }}</span>{% endif %}</p>
+{% endfor %}
+<p class="muted">{{ t('usage.resets', time=snapshot.resets) }}</p>
 <div class="table-wrap">
 <table>
   {% for key, used, limit in quota %}

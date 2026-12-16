@@ -407,8 +407,9 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
             row("account.usage_text", round(text / MB, 1), limits.text_mb),
             row("account.usage_sources", len(sources), limits.sources),
         ]
+        snapshot = a.usage.snapshot(who, exempt)
         return page(
-            request, "account.html", status, user=user, sources=sources, quota=quota,
+            request, "account.html", status, user=user, sources=sources, quota=quota, snapshot=snapshot,
             n_drafts=sum(1 for e in events if e["type"] == "draft.created"),
             providers=[
                 (pid, a.providers[pid].label if pid in a.providers else pid, any(i[0] == pid for i in user.identities))

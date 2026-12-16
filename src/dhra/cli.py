@@ -575,6 +575,13 @@ def cmd_user_academic(args: argparse.Namespace) -> None:
     print(f"{account.username}: institutional models {'withdrawn' if args.revoke else 'allowed'}")
 
 
+def cmd_user_tier(args: argparse.Namespace) -> None:
+    """The tier of an account: academic (admitted to the institution's models, a larger share of the usage limits) or student."""
+    store, account = _operator_account(args)
+    store.set_academic(account.user_id, args.tier == "academic")
+    print(f"{account.username}: tier {args.tier}")
+
+
 def cmd_user_delete(args: argparse.Namespace) -> None:
     """Deletes an account and all its research data for good (a user's
     deletion request, handled by the operator)."""
@@ -900,6 +907,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--revoke", action="store_true")
     p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
     p.set_defaults(func=cmd_user_academic)
+
+    p = sub.add_parser("user-tier", help="set the tier of an account: academic (institution's models, larger usage share) or student")
+    p.add_argument("username")
+    p.add_argument("tier", choices=("academic", "student"))
+    p.add_argument("--accounts-dir", help="accounts directory (default: $DHRA_ACCOUNTS_DIR)")
+    p.set_defaults(func=cmd_user_tier)
 
     p = sub.add_parser("user-sign-out", help="end every session of an account")
     p.add_argument("username")

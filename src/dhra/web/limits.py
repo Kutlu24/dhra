@@ -23,6 +23,14 @@ Every number can be changed by environment; 0 switches that limit off.
   DHRA_LIMIT_EXEMPT_EMAILS         comma-separated verified addresses without the per-user limits
   DHRA_LIMIT_EXEMPT_USERS          the same by account id, for accounts without an address
 
+Tiers and flexibility. An account is in the "academic" tier when the operator admitted it to the institution's models
+(`dhra user-tier NAME academic`), otherwise in the "student" tier. The per-user numbers above are the soft limits of the
+student tier; the academic tier gets DHRA_LIMIT_ACADEMIC_PERCENT of them (default 300), the student tier
+DHRA_LIMIT_STUDENT_PERCENT (default 100). Nothing is refused at the soft limit: the hard limit is the soft limit times
+DHRA_LIMIT_HARD_PERCENT (default 300). Past the soft limit a request is only slowed, by DHRA_LIMIT_SLOWDOWN_SECONDS
+(default 0: not slowed yet; raise it when demand grows). When all model slots are busy a request waits up to
+DHRA_LIMIT_QUEUE_WAIT_SECONDS (default 20) instead of being turned away. Accounts in the exempt lists have no per-user limits.
+
 Visitors who are not signed in (possible when login is not required) are counted per network address and share a
 separate budget, a tenth of each installation-wide total, so they cannot use up what signed-in users have.
 
@@ -40,7 +48,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, fields
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import ContextManager
 
@@ -72,6 +80,11 @@ class Limits:
     new_accounts_per_day: int = 200
     signup_mails_per_day: int = 500
     signup_mails_per_ip_per_day: int = 100
+    academic_percent: int = 100  # a tier's share of the per-user soft limits; the defaults a deployment gets are set in from_env
+    student_percent: int = 100
+    hard_percent: int = 100  # refusal comes at soft x hard_percent / 100
+    slowdown_seconds: int = 0  # delay of a request past the soft limit; 0 = none
+    queue_wait_seconds: int = 0  # how long a request waits for a free model slot before it is turned away
     exempt_emails: frozenset[str] = frozenset()
     exempt_users: frozenset[str] = frozenset()
 
@@ -90,6 +103,9 @@ class Limits:
                 if not raw.isdigit():  # a typo must not silently mean "no limit" or the default
                     raise ValueError(f"DHRA_LIMIT_{f.name.upper()} must be a whole number (0 = no limit), not {raw!r}")
                 values[f.name] = int(raw)
+        # what a deployment gets when nothing is set: flexible until demand shows what the GPUs carry
+        for name, default in (("academic_percent", 300), ("hard_percent", 300), ("queue_wait_seconds", 20)):
+            values.setdefault(name, default)
         exempt = env.get("DHRA_LIMIT_EXEMPT_EMAILS", "")
         users = env.get("DHRA_LIMIT_EXEMPT_USERS", "")
         return cls(exempt_users=frozenset(u.strip() for u in users.split(",") if u.strip()),
@@ -186,6 +202,63 @@ class Usage:
         self._model_slots = threading.BoundedSemaphore(limits.llm_concurrent) if limits.llm_concurrent else None
         self._store_locks: dict[str, threading.Lock] = {}
         self._store_locks_guard = threading.Lock()
+        self._hourly_by: dict[int, AttemptLimiter | None] = {}
+        self.tier_of: Callable[[str], str] = lambda who: "student"  # set by the application: who -> "academic" | "student"
+
+    # --- tiers: soft limits, hard limits, slowing ------------------------------------------------------
+
+    def tier(self, who: str, exempt: bool = False) -> str:
+        if exempt:
+            return "exempt"
+        return "student" if who.startswith("ip:") else self.tier_of(who)
+
+    def percent(self, who: str, exempt: bool) -> int:
+        tier = self.tier(who, exempt)
+        return 0 if tier == "exempt" else self.limits.academic_percent if tier == "academic" else self.limits.student_percent
+
+    def soft(self, base: int, who: str, exempt: bool) -> int:
+        """The per-user number a tier may use freely; 0 = no limit."""
+        return 0 if not base or exempt else max(1, base * self.percent(who, exempt) // 100)
+
+    def hard(self, base: int, who: str, exempt: bool) -> int:
+        """Where requests are refused; 0 = no limit."""
+        soft = self.soft(base, who, exempt)
+        return soft * max(100, self.limits.hard_percent) // 100 if soft else 0
+
+    def _hourly_for(self, who: str, exempt: bool) -> AttemptLimiter | None:
+        hard = self.hard(self.limits.llm_per_hour, who, exempt)
+        if not hard:
+            return None
+        if hard not in self._hourly_by:
+            self._hourly_by[hard] = AttemptLimiter(hard, 60 * 60)
+        return self._hourly_by[hard]
+
+    def slowdown(self, who: str, exempt: bool) -> float:
+        """Seconds a model request waits before it is sent because its person is past the soft limit of the day (0 = none)."""
+        lim = self.limits
+        if not lim.slowdown_seconds or exempt:
+            return 0.0
+        kind = self._budget("llm", who, 0)[0]
+        token_kind = self._budget("llm_tokens", who, 0)[0]
+        past_requests = (s := self.soft(lim.llm_per_day, who, exempt)) and self.ledger.used(kind, who) >= s
+        past_tokens = (s := self.soft(lim.llm_token_estimate_per_day, who, exempt)) and self.ledger.used(token_kind, who) >= s
+        return float(lim.slowdown_seconds) if past_requests or past_tokens else 0.0
+
+    def snapshot(self, who: str, exempt: bool) -> dict:
+        """What one person has used today against what their tier may use, for the screen that shows it."""
+        lim = self.limits
+        tier = self.tier(who, exempt)
+        rows = []
+        for key, kind, base in (("account.usage_models", "llm", lim.llm_per_day), ("account.usage_tokens", "llm_tokens", lim.llm_token_estimate_per_day),
+                                ("account.usage_speech", "speech", lim.speech_per_day)):
+            used = self.ledger.used(self._budget(kind, who, 0)[0], who)
+            soft, hard = self.soft(base, who, exempt), self.hard(base, who, exempt)
+            rows.append({"key": key, "used": used, "soft": soft, "hard": hard,
+                         "state": "unlimited" if not soft else "refused" if used >= hard else "slowed" if used >= soft and lim.slowdown_seconds
+                         else "over" if used >= soft else "warn" if used * 5 >= soft * 4 else "ok"})
+        return {"tier": tier, "rows": rows, "slowdown_seconds": lim.slowdown_seconds,
+                "resets": (datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+                           + timedelta(days=1)).strftime("%H:%M UTC")}
 
     @staticmethod
     def _budget(kind: str, who: str, total: int) -> tuple[str, int]:
@@ -202,7 +275,8 @@ class Usage:
         if self._model_slots is None:
             yield
             return
-        if not self._model_slots.acquire(blocking=False):
+        wait = self.limits.queue_wait_seconds  # under heavy demand a request waits its turn instead of being turned away
+        if not (self._model_slots.acquire(timeout=wait) if wait else self._model_slots.acquire(blocking=False)):
             raise LimitReached("The model is busy; try again shortly.")
         try:
             yield
@@ -216,13 +290,14 @@ class Usage:
             return Refusal("limit.input_too_long", lim.llm_input_chars)
         estimate = max(1, characters + 1024) if estimated_tokens is None else max(1, estimated_tokens)
         with self._hour_lock:
-            if not exempt and self._hourly is not None and self._hourly.blocked(who):
-                return Refusal("limit.llm_hour", lim.llm_per_hour)
-            per_user = 0 if exempt else lim.llm_per_day
+            hourly = self._hourly_for(who, exempt)
+            if hourly is not None and hourly.blocked(who):
+                return Refusal("limit.llm_hour", hourly.max_attempts)
+            per_user = self.hard(lim.llm_per_day, who, exempt)
             kind, total = self._budget("llm", who, lim.llm_per_day_total)
             if count:
                 token_kind, token_total = self._budget("llm_tokens", who, lim.llm_token_estimate_per_day_total)
-                token_user_limit = 0 if exempt else lim.llm_token_estimate_per_day
+                token_user_limit = self.hard(lim.llm_token_estimate_per_day, who, exempt)
                 token_refusal = self.ledger.take_units(token_kind, who, estimate, per_user=token_user_limit,
                                                        total=token_total)
                 if token_refusal:
@@ -233,8 +308,8 @@ class Usage:
                     self.ledger.give_back_units(token_kind, who, estimate)
                     return Refusal("limit.project_tokens", lim.llm_token_estimate_per_project_day)
                 reached = self.ledger.take(kind, who, per_user=per_user, total=total)
-                if reached is None and not exempt and self._hourly is not None:
-                    self._hourly.record(who)
+                if reached is None and hourly is not None:
+                    hourly.record(who)
                 if reached:
                     self.ledger.give_back_units(token_kind, who, estimate)
                     if project_kind:
@@ -244,7 +319,7 @@ class Usage:
             else:
                 reached = "user" if per_user and self.ledger.used(kind, who) >= per_user else None
         if reached == "user":
-            return Refusal("limit.llm_day", lim.llm_per_day)
+            return Refusal("limit.llm_day", per_user)
         return Refusal("limit.total", total) if reached else None
 
     def counted(self, kind: str, who: str, exempt: bool) -> Refusal | None:
@@ -254,7 +329,8 @@ class Usage:
             "checks": (self.limits.checks_per_day, 0),
         }[kind]
         budget, total = self._budget(kind, who, total)
-        reached = self.ledger.take(budget, who, per_user=0 if exempt else per_user, total=total)
+        per_user = self.hard(per_user, who, exempt)
+        reached = self.ledger.take(budget, who, per_user=per_user, total=total)
         if reached == "user":
             return Refusal(f"limit.{kind}", per_user)
         return Refusal("limit.total", total) if reached else None
@@ -333,12 +409,15 @@ class LimitedLLMClient(LLMClient):
     """Asks before every single model call, however many one page makes."""
 
     def __init__(self, config: LLMConfig, ask: Callable[[int, int], str | None],
-                 slot: Callable[[], ContextManager[None]] | None = None):
+                 slot: Callable[[], ContextManager[None]] | None = None, before: Callable[[], None] | None = None):
         super().__init__(config)
         self._ask = ask
         self._slot = slot
+        self._before = before
 
     def complete(self, messages: list[dict], **kwargs) -> str:
+        if self._before is not None:
+            self._before()  # a person past the soft limit is slowed here, before taking a model slot that others could use
         with self._slot() if self._slot is not None else nullcontext():
             inputs = [str(m.get("content", "")) for m in messages]
             characters = sum(len(item) for item in inputs)

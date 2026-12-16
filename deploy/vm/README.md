@@ -99,6 +99,19 @@ Days are UTC days.
 | `SIGNUP_MAILS_PER_DAY` / `SIGNUP_MAILS_PER_IP_PER_DAY` | 500 / 100 | e-mail sign-up requests, together / from one address |
 | `EXEMPT_EMAILS` / `EXEMPT_USERS` | empty | verified addresses / account ids without the per-user limits; installation-wide totals still apply |
 
+**Tiers and flexibility.** The per-user numbers above are the *soft* limits of the student tier. Nothing is refused at a soft limit; refusal
+comes at the hard limit. Set the tier of an account with `dhra user-tier NAME academic|student` (academic = admitted to the institution's
+models). Users see their tier, their use and when the counts reset on "My account" and under the chat.
+
+| Setting (`DHRA_LIMIT_...`) | Default | What it does |
+|---|---|---|
+| `STUDENT_PERCENT` / `ACADEMIC_PERCENT` | 100 / 300 | a tier's share of the per-user soft limits (requests, estimated tokens, speech, checks) |
+| `HARD_PERCENT` | 300 | refusal at soft limit x this / 100 |
+| `SLOWDOWN_SECONDS` | 0 | past the soft limit of the day, a model request waits this long before it is sent (0 = not slowed; raise it when demand grows) |
+| `QUEUE_WAIT_SECONDS` | 20 | when all model slots are busy a request waits up to this long instead of being turned away |
+
+Start flexible, watch the daily totals, then turn `SLOWDOWN_SECONDS` up (or the percentages down) as demand shows what the GPUs carry.
+
 Interpreter requests that are rejected without being processed do not count. If login is not required, visitors who
 are not signed in share a separate tenth of the daily totals.
 

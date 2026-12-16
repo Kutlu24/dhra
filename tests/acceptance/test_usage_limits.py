@@ -306,3 +306,117 @@ def test_simultaneous_uploads_cannot_pass_the_source_limit_together(tmp_path, mo
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert sorted(codes) == [303, 413, 413, 413, 413]
+
+
+# --- tiers, soft limits, slowing, waiting for a slot, the panel --------------------------------------------------------------
+
+
+def test_product_defaults_are_flexible_and_the_library_defaults_stay_strict(monkeypatch):
+    for var in [v for v in __import__("os").environ if v.startswith("DHRA_LIMIT_")]:
+        monkeypatch.delenv(var)
+    deployed = Limits.from_env()
+    assert (deployed.academic_percent, deployed.student_percent, deployed.hard_percent) == (300, 100, 300)
+    assert deployed.queue_wait_seconds == 20 and deployed.slowdown_seconds == 0
+    assert Limits().hard_percent == 100 and Limits().queue_wait_seconds == 0  # code that builds Limits by hand is unchanged
+    monkeypatch.setenv("DHRA_LIMIT_SLOWDOWN_SECONDS", "8")
+    monkeypatch.setenv("DHRA_LIMIT_HARD_PERCENT", "200")
+    assert (Limits.from_env().slowdown_seconds, Limits.from_env().hard_percent) == (8, 200)
+
+
+def test_the_academic_tier_gets_a_larger_share_and_the_student_tier_can_pass_its_soft_limit_up_to_the_hard_one(tmp_path):
+    usage = Usage(Limits(llm_per_day=2, llm_per_hour=0, hard_percent=200, academic_percent=300, free_disk_mb=0), Ledger(tmp_path / "u.json"))
+    usage.tier_of = lambda who: "academic" if who == "u:prof" else "student"
+    student = [usage.llm("u:stu", False, characters=10) for _ in range(5)]
+    assert [r is None for r in student] == [True, True, True, True, False]  # soft 2, hard 4: refused only at the hard one
+    prof = [usage.llm("u:prof", False, characters=10) for _ in range(13)]
+    assert [r is None for r in prof].count(True) == 12  # soft 6, hard 12
+    assert usage.llm("u:free", True, characters=10) is None  # exempt: no per-person limit
+
+
+def test_past_the_soft_limit_a_request_is_slowed_only_when_the_operator_set_a_delay(tmp_path):
+    ledger = Ledger(tmp_path / "u.json")
+    flexible = Usage(Limits(llm_per_day=2, llm_per_hour=0, hard_percent=300, free_disk_mb=0), ledger)
+    for _ in range(3):
+        flexible.llm("u:anna", False, characters=10)
+    assert flexible.slowdown("u:anna", False) == 0.0  # flexible: nothing yet
+    slowing = Usage(Limits(llm_per_day=2, llm_per_hour=0, hard_percent=300, slowdown_seconds=7, free_disk_mb=0), ledger)
+    assert slowing.slowdown("u:anna", False) == 7.0 and slowing.slowdown("u:ben", False) == 0.0 and slowing.slowdown("u:anna", True) == 0.0
+
+
+def test_the_client_is_slowed_before_it_takes_a_model_slot(tmp_path):
+    order = []
+
+    class Probe(LimitedLLMClient):
+        def complete(self, messages, **kw):  # the real class, with the network call replaced below
+            return super().complete(messages, **kw)
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def slot():
+        order.append("slot")
+        yield
+
+    client = Probe(LLMConfig(base_url="https://m.example/v1", api_key="k", model="m"), lambda c, e: None, slot, lambda: order.append("slowed"))
+    LLMClient.complete, original = (lambda self, messages, **kw: "ok"), LLMClient.complete
+    try:
+        assert client.complete([{"role": "user", "content": "hi"}]) == "ok"
+    finally:
+        LLMClient.complete = original
+    assert order == ["slowed", "slot"]
+
+
+def test_a_busy_model_makes_a_request_wait_its_turn_instead_of_turning_it_away(tmp_path):
+    def run(wait):
+        usage = Usage(Limits(llm_concurrent=1, queue_wait_seconds=wait, free_disk_mb=0), Ledger(tmp_path / f"u{wait}.json"))
+        gate = threading.Event()
+        def hold():
+            with usage.model_slot():
+                gate.wait(2)
+
+        holder = threading.Thread(target=hold)
+        holder.start()
+        time.sleep(0.2)
+        threading.Timer(0.4, gate.set).start()
+        try:
+            with usage.model_slot():
+                return "served"
+        except LimitReached:
+            return "turned away"
+        finally:
+            gate.set()
+            holder.join()
+
+    assert run(0) == "turned away" and run(3) == "served"
+
+
+def test_the_panel_shows_tier_use_and_where_things_stand_on_the_account_and_chat_pages(tmp_path, fake_model):
+    app = app_with(tmp_path, llm_per_day=10, llm_per_hour=0, hard_percent=200)
+    anna = user(app)
+    add(anna)
+    for _ in range(9):
+        ask(anna)
+    page = anna.get("/account").text
+    assert "student" in page and "9" in page and "/ 10" in page and "most of today" in page and "00:00 UTC" in page
+    assert 'data-state="warn"' in page
+    chat = anna.get("/chat").text
+    assert "quota-line" in chat and "9 / 10" in chat
+    ask(anna), ask(anna)  # past the soft limit: still working
+    assert 'data-state="over"' in anna.get("/account").text
+    for _ in range(12):
+        ask(anna)
+    assert 'data-state="refused"' in anna.get("/account").text and "limit is reached" in anna.get("/account").text
+
+
+def test_the_operator_can_set_a_tier_from_the_command_line(tmp_path, capsys, monkeypatch):
+    from dhra.accounts import AccountStore
+    from dhra.cli import main
+
+    app = app_with(tmp_path)
+    user(app, "prof")
+    monkeypatch.setenv("DHRA_ACCOUNTS_DIR", str(tmp_path / "accounts"))
+    main(["user-tier", "prof", "academic"])
+    store = AccountStore(tmp_path / "accounts")
+    assert store.get_by_username("prof").tier == "academic" and "tier academic" in capsys.readouterr().out
+    main(["user-tier", "prof", "student"])
+    assert AccountStore(tmp_path / "accounts").get_by_username("prof").tier == "student"

@@ -94,4 +94,7 @@
   {% endif %}
   <button type="submit">{{ t('chat.send') }}</button>
 </form>
+{% if quota_row %}<p class="muted quota-line" data-state="{{ quota_row.state }}">{{ t('account.usage_models') }}: {{ quota_row.used }} / {{ quota_row.soft }}
+  {% if quota_row.state == 'warn' %}&middot; {{ t('usage.warn') }}{% elif quota_row.state == 'slowed' %}&middot; {{ t('usage.slowed') }}{% elif quota_row.state == 'over' %}&middot; {{ t('usage.over') }}{% elif quota_row.state == 'refused' %}&middot; {{ t('usage.refused', time=quota_row.resets) }}{% endif %}
+  &middot; <a href="/account">{{ t('usage.resets', time=quota_row.resets) }}</a></p>{% endif %}
 {% endblock %}

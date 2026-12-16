@@ -452,6 +452,8 @@ def build_app(
     member_session_max_age = int(member_age_raw)
     # single-user use (no accounts) has no limits
     usage = None if accounts_dir is None else Usage(limits or Limits.from_env(), Ledger(Path(accounts_dir) / "usage.json"))
+    if usage is not None and account_store is not None:
+        usage.tier_of = lambda who: "academic" if (a := account_store.get_by_id(who[2:])) is not None and a.academic else "student"
     _serializer = make_serializer(session_secret or secrets.token_urlsafe(32)) if account_store is not None else None
     _user_repos: dict[str, DHRARepo] = {}
     _project_repos: dict[str, DHRARepo] = {}
@@ -986,7 +988,12 @@ def build_app(
                                 project_id=active[0] if active else None)
             return None if refusal is None else _refusal_text(request, refusal)
 
-        return LimitedLLMClient(profile.config, ask, usage.model_slot)
+        def before() -> None:
+            wait = usage.slowdown(*_who(request))
+            if wait:
+                time.sleep(wait)
+
+        return LimitedLLMClient(profile.config, ask, usage.model_slot, before)
 
     def _websearch_client_or_none() -> WebSearchClient | None:
         try:
@@ -999,9 +1006,19 @@ def build_app(
     # server -- see dhra.chat's module docstring for why a public,
     # accountless demo deployment needs that. ------------------------------
 
+    def _quota_row(request: Request) -> dict | None:
+        """Today's model requests of the signed-in person against their tier's share, for the line under the chat."""
+        if usage is None or _current_user(request) is None:
+            return None
+        who, exempt = _who(request)
+        snapshot = usage.snapshot(who, exempt)
+        row = snapshot["rows"][0]
+        return {**row, "tier": snapshot["tier"], "resets": snapshot["resets"]} if row["soft"] else None
+
     def _chat_page(request: Request, lang: str | None) -> HTMLResponse:
         return templates.TemplateResponse(
-            request, "chat.html", _ctx("chat", request, lang=lang, history=[], history_json="[]", llm_configured=_llm_client_or_none(request) is not None)
+            request, "chat.html", _ctx("chat", request, lang=lang, history=[], history_json="[]", quota_row=_quota_row(request),
+                                       llm_configured=_llm_client_or_none(request) is not None)
         )
 
     @app.get("/chat", response_class=HTMLResponse)
@@ -1062,7 +1079,7 @@ def build_app(
         return templates.TemplateResponse(
             request,
             "chat.html",
-            _ctx("chat", request, history=updated_history, history_json=json.dumps(updated_history), source_roles=source_roles.roles(repo), llm_configured=client is not None or model_error is not None, model_error=model_error, selected_llm_model=llm_model_id),
+            _ctx("chat", request, history=updated_history, history_json=json.dumps(updated_history), quota_row=_quota_row(request), source_roles=source_roles.roles(repo), llm_configured=client is not None or model_error is not None, model_error=model_error, selected_llm_model=llm_model_id),
         )
 
     # --- Ingestion: manual_upload only (real network acquisition, e.g.

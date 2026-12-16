@@ -149,8 +149,14 @@ def register_import_routes(app: FastAPI, c: ImportContext) -> None:
             repo = c.repo_of(account)
             files, text = c.usage.stored(repo)
             sources = len(repo.projection().items)
+            who = f"u:{account.user_id}"
+            snap = c.usage.snapshot(who, c.usage.limits.exempts(account.user_id, account.email))
             rows.append({"account": account, "sources": sources, "files": files / 1048576, "text": text / 1048576,
-                         "llm": c.usage.used_by("llm", f"u:{account.user_id}")})
+                         "llm": c.usage.used_by("llm", who), "tier": snap["tier"], "state": snap["rows"][0]["state"],
+                         "tokens": c.usage.used_by("llm_tokens", who)})
+        order = {"refused": 0, "slowed": 1, "over": 2, "warn": 3}  # who needs attention first
+        rows.sort(key=lambda r: (order.get(r["state"], 4), -r["llm"]))
         disk = shutil.disk_usage(c.account_store.accounts_dir)
         return page(request, "", "admin.html", rows=rows, disk_free=disk.free / 1073741824, disk_total=disk.total / 1073741824,
-                    llm_total=c.usage.ledger.used("llm"), llm_limit=c.usage.limits.llm_per_day_total)
+                    llm_total=c.usage.ledger.used("llm"), llm_limit=c.usage.limits.llm_per_day_total,
+                    overview=c.usage.overview(), accounts_by_tier={t: sum(1 for r in rows if r["tier"] == t) for t in ("academic", "student", "exempt")})

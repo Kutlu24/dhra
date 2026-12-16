@@ -265,6 +265,24 @@ class Usage:
             if self._sleepers is not None:
                 self._sleepers.release()
 
+    def overview(self) -> dict:
+        """Today's totals of the whole installation against its limits and the settings that decide flexibility, for the
+        operator. Counts only; nothing of anybody's content."""
+        lim, used = self.limits, self.ledger.used
+
+        def line(key: str, kind: str, total: int) -> dict:
+            n, anon = used(kind), used(f"{kind}_anonymous")
+            return {"key": key, "used": n, "anonymous": anon, "limit": total,
+                    "percent": round(100 * n / total) if total else None}
+
+        return {"rows": [line("admin.llm_today", "llm", lim.llm_per_day_total),
+                         line("account.usage_tokens", "llm_tokens", lim.llm_token_estimate_per_day_total),
+                         line("account.usage_speech", "speech", lim.speech_per_day_total)],
+                "settings": {"student_percent": lim.student_percent, "academic_percent": lim.academic_percent,
+                             "hard_percent": lim.hard_percent, "slowdown_seconds": lim.slowdown_seconds,
+                             "queue_wait_seconds": lim.queue_wait_seconds, "queue_max_waiting": lim.queue_max_waiting,
+                             "llm_concurrent": lim.llm_concurrent, "llm_per_day": lim.llm_per_day}}
+
     def snapshot(self, who: str, exempt: bool) -> dict:
         """What one person has used today against what their tier may use, for the screen that shows it."""
         lim = self.limits

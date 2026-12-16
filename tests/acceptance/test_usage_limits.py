@@ -471,3 +471,23 @@ def test_only_a_bounded_number_of_requests_wait_for_a_busy_model(tmp_path):
     holder.join()
     first.join()
     assert results == ["busy", "served"]
+
+
+def test_the_operator_sees_demand_tiers_and_who_needs_attention_first(tmp_path, monkeypatch, fake_model):
+    app = app_with(tmp_path, llm_per_day=3, llm_per_hour=0, llm_per_day_total=10, hard_percent=300, slowdown_seconds=4)
+    anna, ben = user(app), user(app, "ben")
+    add(anna), add(ben)
+    for _ in range(4):
+        ask(anna)  # past the soft limit of 3: slowed
+    ask(ben)
+    ids = {p.name: p for p in (tmp_path / "accounts" / "users").iterdir()}
+    assert len(ids) == 2
+    assert anna.get("/admin").status_code == 404  # not an operator
+    monkeypatch.setenv("DHRA_ADMINS", ",".join(ids))
+    page = anna.get("/admin").text
+    assert "Demand today" in page and "5" in page and "slowing" in page and "4 s" in page
+    assert page.index("<td>anna") < page.index("<td>ben")  # the one past the soft limit comes first
+    assert 'data-state="slowed"' in page and "nearly used up" not in page
+    for _ in range(4):
+        ask(ben)
+    assert "nearly used up" in anna.get("/admin").text  # 80% of the installation-wide limit

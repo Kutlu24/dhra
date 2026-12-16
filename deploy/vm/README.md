@@ -101,7 +101,7 @@ Days are UTC days.
 
 **Tiers and flexibility.** The per-user numbers above are the *soft* limits of the student tier. Nothing is refused at a soft limit; refusal
 comes at the hard limit. Set the tier of an account with `dhra user-tier NAME academic|student` (academic = admitted to the institution's
-models). Users see their tier, their use and when the counts reset on "My account" and under the chat.
+models). Users see their tier, their use and when the counts reset on "My account" and under the chat. Operators (`DHRA_ADMINS`) see the day's demand against the installation-wide limits, accounts per tier and the people closest to their limits on `/admin`.
 
 | Setting (`DHRA_LIMIT_...`) | Default | What it does |
 |---|---|---|

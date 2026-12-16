@@ -4,13 +4,27 @@
 {% block content %}
 {{ page_head(t('admin.title')) }}
 <p>{{ t('admin.disk') }}: {{ '%.1f' | format(disk_free) }} / {{ '%.1f' | format(disk_total) }} GB &middot; {{ t('admin.llm_today') }}: {{ llm_total }} / {{ llm_limit or '∞' }}</p>
+<h2>{{ t('admin.demand') }}</h2>
 <div class="table-wrap">
 <table>
-  <tr><th>{{ t('admin.user') }}</th><th>ID</th><th>{{ t('admin.since') }}</th><th>{{ t('admin.sources') }}</th><th>{{ t('admin.files') }}</th><th>{{ t('admin.text') }}</th><th>{{ t('admin.llm_today') }}</th></tr>
+  <tr><th></th><th>{{ t('admin.used') }}</th><th>{{ t('admin.anonymous') }}</th><th>{{ t('admin.limit') }}</th><th>%</th></tr>
+  {% for r in overview.rows %}
+  <tr data-state="{{ 'hot' if r.percent is not none and r.percent >= 80 else 'ok' }}"><td>{{ t(r.key) }}</td><td>{{ r.used }}</td><td>{{ r.anonymous }}</td><td>{{ r.limit or '∞' }}</td><td>{{ r.percent if r.percent is not none else '' }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+<p class="muted">{{ t('admin.tiers') }}: {{ t('account.tier_academic') }} {{ accounts_by_tier.academic }} &middot; {{ t('account.tier_student') }} {{ accounts_by_tier.student }} &middot; {{ t('account.tier_exempt') }} {{ accounts_by_tier.exempt }}.
+  {{ t('admin.settings') }}: {{ overview.settings.student_percent }}% / {{ overview.settings.academic_percent }}% / {{ t('admin.hard') }} {{ overview.settings.hard_percent }}%,
+  {{ t('admin.slowdown') }} {{ overview.settings.slowdown_seconds }} s, {{ t('admin.queue') }} {{ overview.settings.queue_wait_seconds }} s / {{ overview.settings.queue_max_waiting }}, {{ t('admin.slots') }} {{ overview.settings.llm_concurrent }}.</p>
+{% if overview.rows[0].percent is not none and overview.rows[0].percent >= 80 %}<p class="warning">{{ t('admin.hot') }}</p>{% endif %}
+<h2>{{ t('admin.people') }}</h2>
+<div class="table-wrap">
+<table>
+  <tr><th>{{ t('admin.user') }}</th><th>ID</th><th>{{ t('admin.since') }}</th><th>{{ t('admin.sources') }}</th><th>{{ t('admin.files') }}</th><th>{{ t('admin.text') }}</th><th>{{ t('account.tier') }}</th><th>{{ t('admin.llm_today') }}</th><th>{{ t('account.usage_tokens') }}</th></tr>
   {% for r in rows %}
   <tr><td>{{ r.account.username }}{% if r.account.email and r.account.email != r.account.username %}<br><span class="muted">{{ r.account.email }}</span>{% endif %}</td>
     <td class="muted">{{ r.account.user_id }}</td><td>{{ r.account.created_at.date() }}</td><td>{{ r.sources }}</td>
-    <td>{{ '%.1f' | format(r.files) }} MB</td><td>{{ '%.1f' | format(r.text) }} MB</td><td>{{ r.llm }}</td></tr>
+    <td>{{ '%.1f' | format(r.files) }} MB</td><td>{{ '%.1f' | format(r.text) }} MB</td><td>{{ t('account.tier_' ~ r.tier) }}</td><td data-state="{{ r.state }}">{{ r.llm }}</td><td>{{ r.tokens }}</td></tr>
   {% endfor %}
 </table>
 </div>

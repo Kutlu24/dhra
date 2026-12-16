@@ -3137,6 +3137,7 @@ _TEAM = {
     'projects.role_editor': ('editor', 'Mitarbeit', 'éditeur'),
     'projects.role_reader': ('reader', 'Lesen', 'lecteur'),
     'projects.open': ('Work in this project', 'In diesem Projekt arbeiten', 'Travailler dans ce projet'),
+    'projects.open_tab': ('Open in a new tab (this tab only)', 'In neuem Tab öffnen (nur dieser Tab)', 'Ouvrir dans un nouvel onglet (cet onglet seulement)'),
     'projects.who': ('User name or confirmed e-mail of an existing account', 'Benutzername oder E-Mail eines bestehenden Kontos', "Nom d'utilisateur ou e-mail d'un compte existant"),
     'projects.remove': ('remove', 'entfernen', 'retirer'),
     'projects.apply': ('Apply', 'Übernehmen', 'Appliquer'),

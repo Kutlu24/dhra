@@ -78,6 +78,18 @@ def cmd_search(args: argparse.Namespace) -> None:
 # --- ingest --------------------------------------------------------------
 
 
+def _ingest_file(repo: DHRARepo, path: Path, kwargs: dict) -> tuple[str, str]:
+    data = path.read_bytes()
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        return repo.ingest_pdf(data, **kwargs)
+    if suffix in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+        return repo.ingest_image(data, **kwargs)
+    if suffix in (".xml", ".tei"):
+        return repo.ingest_tei(data, **kwargs)
+    return repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
+
+
 def cmd_ingest(args: argparse.Namespace) -> None:
     repo = _repo(args)
     kwargs = dict(
@@ -89,19 +101,61 @@ def cmd_ingest(args: argparse.Namespace) -> None:
     if args.text is not None:
         item_id, rep_id = repo.ingest_text(args.text, **kwargs)
     else:
-        path = Path(args.file)
-        data = path.read_bytes()
-        suffix = path.suffix.lower()
-        if suffix == ".pdf":
-            item_id, rep_id = repo.ingest_pdf(data, **kwargs)
-        elif suffix in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
-            item_id, rep_id = repo.ingest_image(data, **kwargs)
-        elif suffix in (".xml", ".tei"):
-            item_id, rep_id = repo.ingest_tei(data, **kwargs)
-        else:
-            item_id, rep_id = repo.ingest_text(data.decode("utf-8", errors="replace"), **kwargs)
+        item_id, rep_id = _ingest_file(repo, Path(args.file), kwargs)
     print(f"item {item_id}")
     print(f"representation {rep_id}")
+
+
+FOLDER_SUFFIXES = (".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".xml", ".tei")
+
+
+def cmd_ingest_dir(args: argparse.Namespace) -> None:
+    """Add every readable file of a local folder, once. Which files were already added is kept in
+    the store (`folder_imports.json`: content hash and path), so running it again adds only what is new
+    or changed. Hidden files and links are left alone; nothing is deleted from the folder or the store."""
+    import hashlib
+    import json
+
+    repo = _repo(args)
+    folder = Path(args.folder).expanduser()
+    if not folder.is_dir():
+        raise SystemExit(f"not a folder: {folder}")
+    record = repo.root / "folder_imports.json"
+    known: dict[str, dict] = json.loads(record.read_text("utf-8")) if record.exists() else {}
+    by_path = {v["path"]: h for h, v in known.items()}
+    counts = {"added": 0, "changed": 0, "unchanged": 0, "skipped": 0, "failed": 0}
+    walker = folder.rglob("*") if not args.no_recurse else folder.glob("*")
+    for path in sorted(walker):
+        rel = path.relative_to(folder)
+        if any(part.startswith(".") for part in rel.parts) or path.is_symlink() or not path.is_file():
+            continue
+        shown = f"{folder.name}/{rel.as_posix()}"
+        if path.suffix.lower() not in FOLDER_SUFFIXES:
+            counts["skipped"] += 1
+            print(f"skipped (type not read): {shown}")
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest in known:
+            counts["unchanged"] += 1
+            continue
+        change = "changed" if shown in by_path else "added"
+        if args.dry_run:
+            counts[change] += 1
+            print(f"would add ({change}): {shown}")
+            continue
+        try:
+            item_id, _rep = _ingest_file(repo, path, dict(
+                source_id=f"{args.source_prefix}{shown}", access_basis=args.access_basis,
+                licence_id=args.licence_id, original_reference=shown))
+        except Exception as exc:  # noqa: BLE001 - one unreadable file must not stop the rest
+            counts["failed"] += 1
+            print(f"failed: {shown}: {exc}")
+            continue
+        known[digest] = {"path": shown, "item": item_id}
+        counts[change] += 1
+        print(f"{change}: {shown} -> item {item_id}")
+        record.write_text(json.dumps(known, indent=1, sort_keys=True), encoding="utf-8")
+    print(", ".join(f"{n} {k}" for k, n in counts.items()))
 
 
 # --- claims --------------------------------------------------------------
@@ -651,6 +705,15 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--text", help="paste text directly")
     group.add_argument("--file", help="path to a .pdf/.png/.jpg/.tif/.xml/.txt file")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("ingest-dir", help="add every readable file of a local folder, once (run again: only new or changed files)")
+    p.add_argument("folder")
+    p.add_argument("--source-prefix", default="folder:", help="source ids are this prefix + folder/relative path")
+    p.add_argument("--access-basis", default="public_domain")
+    p.add_argument("--licence-id")
+    p.add_argument("--no-recurse", action="store_true", help="only the files directly in the folder")
+    p.add_argument("--dry-run", action="store_true", help="say what would be added, add nothing")
+    p.set_defaults(func=cmd_ingest_dir)
 
     p = sub.add_parser("claims", help="epistemic status")
     claims_sub = p.add_subparsers(dest="claims_command", required=True)

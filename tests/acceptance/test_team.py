@@ -209,3 +209,47 @@ def test_members_are_named_by_user_name_or_proven_address_only(tmp_path):
     for who in (ben_id, "ben@unproven.example", "nobody"):
         assert anna.post(f"/projects/{pid}/members", data={"who": who, "role": "editor"}).status_code == 400, who
     assert anna.post(f"/projects/{pid}/members", data={"who": "Ben", "role": "editor"}).status_code == 303
+
+
+def test_two_tabs_of_one_browser_work_in_two_projects_at_once(tmp_path):
+    app = app_at(tmp_path)
+    anna = user(app, "anna")
+    one, two = new_project(anna, "One"), new_project(anna, "Two")
+    assert anna.post(f"/p/{one}/ingest", data={"source_id": "s", "text": "ZEBRA in one"}).status_code == 303
+    assert anna.post(f"/p/{two}/ingest", data={"source_id": "s", "text": "OKAPI in two"}).status_code == 303
+    assert found(anna, "ZEBRA") is False and "dhra_project" not in anna.cookies  # no cookie was needed or set
+    assert "Evidence (1)" in anna.get(f"/p/{one}/evidence?q=ZEBRA").text
+    assert "Evidence (1)" not in anna.get(f"/p/{one}/evidence?q=OKAPI").text
+    assert "Evidence (1)" in anna.get(f"/p/{two}/evidence?q=OKAPI").text
+    assert "Evidence (1)" not in anna.get(f"/p/{two}/evidence?q=ZEBRA").text
+
+
+def test_a_tab_keeps_its_prefix_on_links_forms_and_redirects(tmp_path):
+    app = app_at(tmp_path)
+    anna = user(app, "anna")
+    pid = new_project(anna)
+    page = anna.get(f"/p/{pid}/ingest").text
+    assert f'action="/p/{pid}/ingest"' in page and f'href="/p/{pid}/evidence"' in page
+    assert "/static/" in page and f"/p/{pid}/static/" not in page  # shared files stay shared
+    done = anna.post(f"/p/{pid}/ingest", data={"source_id": "s", "text": "ZEBRA"})
+    assert done.headers["location"].startswith(f"/p/{pid}/item/")
+
+
+def test_the_address_only_names_a_project_and_membership_and_role_still_decide(tmp_path):
+    app = app_at(tmp_path)
+    anna, ben, eve = (user(app, n) for n in ("anna", "ben", "eve"))
+    pid = new_project(anna)
+    anna.post(f"/p/{pid}/ingest", data={"source_id": "s", "text": "ZEBRA secret"})
+    assert "Evidence (1)" not in eve.get(f"/p/{pid}/evidence?q=ZEBRA").text  # not a member
+    anna.post(f"/projects/{pid}/members", data={"who": "ben", "role": "reader"})
+    assert "Evidence (1)" in ben.get(f"/p/{pid}/evidence?q=ZEBRA").text
+    assert ben.post(f"/p/{pid}/ingest", data={"source_id": "s", "text": "x"}).status_code == 403  # a reader only reads
+    forged = eve.get("/evidence?q=ZEBRA", headers={"x-dhra-project": pid}).text  # the header cannot be sent by hand
+    assert "Evidence (1)" not in forged
+
+
+def test_the_projects_page_offers_a_tab_of_its_own(tmp_path):
+    app = app_at(tmp_path)
+    anna = user(app, "anna")
+    pid = new_project(anna)
+    assert f'href="/p/{pid}/"' in anna.get("/projects").text

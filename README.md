@@ -225,11 +225,16 @@ Everything the web UI does, scriptable, against the same store
 ```bash
 dhra search "your query"
 dhra ingest --source-id "my_archive" --text "..."
+dhra ingest-dir ~/research/tokat-notes   # a local folder, once; run again to add only new or changed files (--dry-run first if unsure)
 dhra claims assess my-claim --text "..." --supporting item_id,rep_id,start,end
 dhra aggregate
 dhra exclusions list
 dhra trace
 ```
+
+Two projects at once: the browser cookie names one active project, so open each project in its own tab from the
+Projects page ("Open in a new tab"); the tab works under `/p/<project id>/` and its links keep that prefix.
+Access and roles are checked as always; the research agent still runs one run at a time per server.
 
 ## Research-assistant features (LLM-backed)
 

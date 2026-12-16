@@ -121,6 +121,7 @@ from dhra.web.limits import Ledger, LimitedLLMClient, Limits, Refusal, Usage
 from dhra.web.mailer import Mailer
 from dhra.web.ocr_routes import OCRContext, register_ocr_routes
 from dhra.web.scholarship_routes import ScholarshipContext, register_scholarship_routes
+from dhra.web.tab_project import HEADER as _TAB_HEADER, TabProjectMiddleware
 from dhra.web.team_routes import PROJECT_COOKIE, TeamContext, register_team_routes
 from dhra.web.work_routes import WorkContext, register_work_routes
 from dhra.web.agent_routes import AgentContext, register_agent_routes
@@ -268,6 +269,7 @@ def _readable_upload() -> Iterator[None]:
 
 _SPEECH_PATH = re.compile(r"^/interpreter/(rooms/[^/]+/speak|tts)$")
 _CHECK_PATHS = frozenset({"/events/check", "/updates/check"})
+PROJECT_HEADER = _TAB_HEADER.decode()
 _ALWAYS_ALLOWED = ("/projects", "/connections", "/jobs", "/account", "/logout", "/login", "/signup", "/password", "/auth", "/lang", "/llm")
 _READER_POSTS = ("/projects", "/account", "/logout", "/login", "/lang", "/llm", "/connections", "/jobs", "/password", "/auth", "/meaning", "/interpreter", "/compliance")
 _INLINE_BLOB_TYPES = frozenset({"image/png", "image/jpeg", "image/tiff", "image/gif", "image/webp",
@@ -348,7 +350,7 @@ def build_app(
 
     @app.middleware("http")
     async def _readers_only_read(request: Request, call_next: Any) -> Response:
-        if request.method not in ("GET", "HEAD", "OPTIONS") and projects is not None and request.cookies.get(PROJECT_COOKIE):
+        if request.method not in ("GET", "HEAD", "OPTIONS") and projects is not None and (request.headers.get(PROJECT_HEADER) or request.cookies.get(PROJECT_COOKIE)):
             active = _active_project(request, _current_user(request))
             if active and active[1] == "reader" and not request.url.path.startswith(_READER_POSTS):
                 return JSONResponse({"detail": "You can only read in this project."}, status_code=403)
@@ -529,7 +531,7 @@ def build_app(
     def _active_project(request: Request, account: Account | None) -> tuple[str, str] | None:
         """(project id, role) the signed-in person is working in. The cookie
         only names a project; membership is checked on every request."""
-        wanted = request.cookies.get(PROJECT_COOKIE, "")
+        wanted = request.headers.get(PROJECT_HEADER) or request.cookies.get(PROJECT_COOKIE, "")  # the tab's address first
         if projects is None or account is None or not wanted:
             return None
         role = projects.role(wanted, account.user_id)
@@ -1849,6 +1851,9 @@ def build_app(
             assigned, models, problem = {}, [], str(translate(resolve_language(request.cookies.get(LANGUAGE_COOKIE)), "models.routing_broken"))
         routed = [(task, assigned.get(task, []), _selected_profile(request, task)) for task in capabilities.TASKS]
         return templates.TemplateResponse(request, "models.html", _ctx("models", request, models=models, routed=routed, problem=problem))
+
+    if accounts_dir is not None:
+        app.add_middleware(TabProjectMiddleware)  # added last: it is the outermost layer
 
     if demo:
         app.add_middleware(ReadOnlyMiddleware, interpreter_enabled=demo_interpreter)

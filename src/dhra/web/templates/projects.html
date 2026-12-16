@@ -9,6 +9,7 @@
   <h2>{{ project.name }}</h2>
   <p>{{ t('projects.your_role') }}: {{ t('projects.role_' ~ role) }}</p>
   <form method="post" action="/projects/switch" class="inline"><input type="hidden" name="project_id" value="{{ project.project_id }}"><button type="submit">{{ t('projects.open') }}</button></form>
+  <a href="/p/{{ project.project_id }}/" target="_blank" rel="noopener">{{ t('projects.open_tab') }}</a>
   <ul>{% for uid, r in project.members.items() %}<li>{{ names.get(uid, uid) }}: {{ t('projects.role_' ~ r) }}</li>{% endfor %}</ul>
   {% if role == 'owner' %}
   <form method="post" action="/projects/{{ project.project_id }}/members">

@@ -968,6 +968,7 @@ IT: dict[str, str] = {
     'projects.role_editor': 'redattore',
     'projects.role_reader': 'lettore',
     'projects.open': 'Lavora in questo progetto',
+    'projects.open_tab': 'Apri in una nuova scheda (solo questa scheda)',
     'projects.who': 'Nome utente o e-mail confermata di un account esistente',
     'projects.remove': 'rimuovi',
     'projects.apply': 'Applica',

@@ -16,6 +16,17 @@
 
 {% if item %}
 <p>{% if is_image or item.media_type == 'application/pdf' %}<a href="/ocr/{{ item.item_id }}">{{ t('ocr.read_link') }}</a> &middot; {% endif %}<a href="/correct/{{ item.item_id }}?rep={{ rep.rep_id if rep else '' }}">{{ t('correct.link') }}</a></p>
+<div class="card">
+  <h3>{{ t('source_role.title') }}</h3>
+  {% if source_role %}<p><span class="source-role">{{ t('source_role.' ~ source_role.role) }}</span>{% if source_role.note %} &mdash; {{ source_role.note }}{% endif %} <span class="muted">({{ source_role.actor }})</span></p>{% else %}<p class="muted">{{ t('source_role.none') }}</p>{% endif %}
+  <form method="post" action="/source-role">
+    <input type="hidden" name="item_id" value="{{ item.item_id }}"><input type="hidden" name="back" value="/locator/{{ locator.item_id }}/{{ locator.rep_id }}/{{ locator.start }}/{{ locator.end }}">
+    <label>{{ t('source_role.title') }} <select name="role"><option value="">{{ t('source_role.clear') }}</option>{% for r in role_names %}<option value="{{ r }}" {{ 'selected' if source_role and source_role.role == r }}>{{ t('source_role.' ~ r) }}</option>{% endfor %}</select></label>
+    <label>{{ t('source_role.note') }} <input type="text" name="note" maxlength="1000" value="{{ source_role.note if source_role else '' }}"></label>
+    <button type="submit" class="secondary">{{ t('source_role.save') }}</button>
+  </form>
+  <p class="muted">{{ t('source_role.explain') }}</p>
+</div>
 {% if llm_profiles %}<form method="post" action="/entities/propose/{{ item.item_id }}"><button type="submit" class="secondary">{{ t('entities.propose') }}</button></form>{% endif %}
 {% endif %}
 

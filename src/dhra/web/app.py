@@ -101,6 +101,7 @@ from dhra.provenance import claim_provenance
 from dhra.repo import DHRARepo
 from dhra.ocr import OCRError, load_ocr_profiles, prepare_image, tesseract_languages
 from dhra.ocr_jobs import JobManager
+from dhra import source_roles
 from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
@@ -1060,7 +1061,7 @@ def build_app(
         return templates.TemplateResponse(
             request,
             "chat.html",
-            _ctx("chat", request, history=updated_history, history_json=json.dumps(updated_history), llm_configured=client is not None or model_error is not None, model_error=model_error, selected_llm_model=llm_model_id),
+            _ctx("chat", request, history=updated_history, history_json=json.dumps(updated_history), source_roles=source_roles.roles(repo), llm_configured=client is not None or model_error is not None, model_error=model_error, selected_llm_model=llm_model_id),
         )
 
     # --- Ingestion: manual_upload only (real network acquisition, e.g.
@@ -1162,8 +1163,22 @@ def build_app(
         return templates.TemplateResponse(
             request,
             "locator.html",
-            _ctx("evidence", request, locator=locator, passage=passage, item=item, rep=rep, is_image=is_image, thread=thread),
+            _ctx("evidence", request, locator=locator, passage=passage, item=item, rep=rep, is_image=is_image, thread=thread,
+                 source_role=source_roles.roles(repo).get(item_id), role_names=source_roles.ROLES),
         )
+
+    @app.post("/source-role")
+    def source_role_set(request: Request, item_id: str = Form(...), role: str = Form(""), note: str = Form(""), back: str = Form(""),
+                        actor: str = Form("researcher")) -> RedirectResponse:
+        repo = _current_repo(request)
+        _require_room(request, repo, new_text=len(note.encode()))
+        try:
+            with _writing(repo):
+                source_roles.set_role(repo, item_id=item_id.strip(), role=role, note=note, actor=_actor(request, actor))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # back to the passage the person was reading; only a local passage address is followed
+        return RedirectResponse(back if re.fullmatch(r"/locator/[A-Za-z0-9]+/[A-Za-z0-9]+/\d+/\d+", back) else "/", status_code=303)
 
     @app.get("/item/{item_id}")
     def item_redirect(request: Request, item_id: str) -> RedirectResponse:

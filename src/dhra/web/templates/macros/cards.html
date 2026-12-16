@@ -1,10 +1,11 @@
-{% macro evidence_card(locator, text, rationale=None, source_label=None, use_as_evidence_url=None, open_source_url=None, stance=None, against=False) %}
+{% macro evidence_card(locator, text, rationale=None, source_label=None, source_role=None, use_as_evidence_url=None, open_source_url=None, stance=None, against=False) %}
 <div class="card evidence-card{% if against %} evidence-card--against{% endif %}">
   {% if stance %}<span class="stance">{{ stance }}</span>{% endif %}
   <blockquote>&ldquo;{{ text }}&rdquo;</blockquote>
   <div class="meta">
     <a class="locator" href="/locator/{{ locator.item_id }}/{{ locator.rep_id }}/{{ locator.start }}/{{ locator.end }}">{{ locator.item_id }} / {{ locator.rep_id }} [{{ locator.start }}:{{ locator.end }}]</a>
     {% if source_label %}<span>{{ source_label }}</span>{% endif %}
+    {% if source_role %}<span class="source-role" title="{{ t('source_role.badge_title') }}">{{ t('source_role.' ~ source_role.role) }}</span>{% endif %}
     {% if rationale %}<span class="rationale">{{ rationale }}</span>{% endif %}
   </div>
   {% if use_as_evidence_url or open_source_url %}

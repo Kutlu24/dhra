@@ -27,7 +27,7 @@
           {% if turn.evidence %}
             <div class="muted">{{ t('chat.evidence_label') }}</div>
             {% for p in turn.evidence %}
-              {{ evidence_card(p.locator, p.text, rationale=p.rationale, source_label=p.source_label,
+              {{ evidence_card(p.locator, p.text, rationale=p.rationale, source_label=p.source_label, source_role=source_roles.get(p.locator.item_id) if source_roles is defined else None,
                  use_as_evidence_url='/claims/new?item_id=' ~ p.locator.item_id ~ '&rep_id=' ~ p.locator.rep_id ~ '&start=' ~ p.locator.start ~ '&end=' ~ p.locator.end) }}
             {% endfor %}
           {% endif %}

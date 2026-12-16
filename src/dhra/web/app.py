@@ -1852,11 +1852,11 @@ def build_app(
         routed = [(task, assigned.get(task, []), _selected_profile(request, task)) for task in capabilities.TASKS]
         return templates.TemplateResponse(request, "models.html", _ctx("models", request, models=models, routed=routed, problem=problem))
 
-    if accounts_dir is not None:
-        app.add_middleware(TabProjectMiddleware)  # added last: it is the outermost layer
-
     if demo:
         app.add_middleware(ReadOnlyMiddleware, interpreter_enabled=demo_interpreter)
+
+    if accounts_dir is not None:
+        app.add_middleware(TabProjectMiddleware)  # added after every other layer, so it is the outermost: they see the stripped path
 
     register_import_routes(app, ImportContext(
         templates=templates, ctx=_ctx, current_repo=_current_repo, current_user=_current_user, who=_who, repo_of=_repo_of,

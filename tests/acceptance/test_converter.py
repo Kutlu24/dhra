@@ -315,3 +315,19 @@ def test_a_page_image_over_its_limit_is_refused(liar, monkeypatch):
     liar["body"] = b"not a png at all"
     with pytest.raises(converter.ConverterError, match="unreadable"):
         converter.render_page(PDF, 1)
+
+
+def test_a_pdf_upload_while_the_converter_is_down_says_so_and_saves_nothing(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from dhra.repo import DHRARepo
+    from dhra.web.app import build_app
+
+    monkeypatch.setenv("DHRA_CONVERTER_URL", "http://127.0.0.1:9")  # nothing listens here
+    monkeypatch.setenv("DHRA_CONVERTER_TOKEN", "t" * 20)
+    repo = DHRARepo(tmp_path / "store")
+    page = TestClient(build_app(repo)).post("/ingest", data={"source_id": "s", "access_basis": "public_domain"},
+                                            files={"file": ("a.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")})
+    assert page.status_code == 503
+    assert "converter is not answering" in page.text
+    assert not repo.projection().active_item_ids()

@@ -105,6 +105,7 @@ from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
 from dhra.status import Status
 from dhra.teaching import assess_paper_against_rubric, draft_exam_questions, draft_reading_list, purge_student_drafts, retention_days, student_work_allowed
+from dhra.converter import ConverterError
 from dhra.claim_compare import CompareError, compare_assessments
 from dhra.needs_review import needs_review
 from dhra.transcribe import text_budget
@@ -1104,8 +1105,11 @@ def build_app(
                     _require_room(request, repo, new_files=len(data), new_text=size, new_source=True)
 
                 if name.endswith(".pdf"):
-                    with text_budget(extracted):
-                        item_id, rep_id = repo.ingest_pdf(data, **kwargs)
+                    try:
+                        with text_budget(extracted):
+                            item_id, rep_id = repo.ingest_pdf(data, **kwargs)
+                    except ConverterError as exc:  # the reading service is down or busy: say so, nothing was stored
+                        raise HTTPException(status_code=503, detail="The document converter is not answering right now, so the PDF was not read. Nothing was saved; try again in a moment.") from exc
                     read_next = not repo.projection().representations[rep_id].text.strip()
                 elif name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
                     transcriber = None

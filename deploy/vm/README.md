@@ -97,6 +97,7 @@ Days are UTC days.
 | `FREE_DISK_MB` | 5000 | nothing can be added below this much free disk |
 | `NEW_ACCOUNTS_PER_DAY` | 200 | accounts created, whole installation |
 | `SIGNUP_MAILS_PER_DAY` / `SIGNUP_MAILS_PER_IP_PER_DAY` | 500 / 100 | e-mail sign-up requests, together / from one address |
+| `EXEMPT_EMAILS` / `EXEMPT_USERS` | empty | verified addresses / account ids without the per-user limits; installation-wide totals still apply |
 
 Interpreter requests that are rejected without being processed do not count. If login is not required, visitors who
 are not signed in share a separate tenth of the daily totals.

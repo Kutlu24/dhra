@@ -395,7 +395,7 @@ def register_auth_routes(app: FastAPI, a: AuthContext) -> None:
         ]
         files, text = a.usage.stored(repo)
         limits, who = a.usage.limits, f"u:{user.user_id}"
-        exempt = user.email in limits.exempt_emails
+        exempt = limits.exempts(user.user_id, user.email)
 
         def row(key: str, used: float, limit: int) -> tuple[str, float, str]:
             return key, used, str(limit) if limit and not exempt else "\u221e"

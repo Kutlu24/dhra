@@ -516,7 +516,7 @@ def build_app(
         account = _current_user(request)
         if account is None:
             return f"ip:{_client_ip(request)}", False
-        return f"u:{account.user_id}", account.email in usage.limits.exempt_emails  # type: ignore[union-attr]
+        return f"u:{account.user_id}", usage.limits.exempts(account.user_id, account.email)  # type: ignore[union-attr]
 
     def _refusal_text(request: Request, refusal: Refusal) -> str:
         lang = resolve_language(request.cookies.get(LANGUAGE_COOKIE))

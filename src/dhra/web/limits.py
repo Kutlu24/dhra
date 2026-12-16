@@ -21,6 +21,7 @@ Every number can be changed by environment; 0 switches that limit off.
                                    (mails about existing accounts, such as password reset, have no daily budget that
                                    strangers could use up; they are only limited per hour and address)
   DHRA_LIMIT_EXEMPT_EMAILS         comma-separated verified addresses without the per-user limits
+  DHRA_LIMIT_EXEMPT_USERS          the same by account id, for accounts without an address
 
 Visitors who are not signed in (possible when login is not required) are counted per network address and share a
 separate budget, a tenth of each installation-wide total, so they cannot use up what signed-in users have.
@@ -72,13 +73,17 @@ class Limits:
     signup_mails_per_day: int = 500
     signup_mails_per_ip_per_day: int = 100
     exempt_emails: frozenset[str] = frozenset()
+    exempt_users: frozenset[str] = frozenset()
+
+    def exempts(self, user_id: str, email: str | None) -> bool:
+        return user_id in self.exempt_users or email in self.exempt_emails
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "Limits":
         env = os.environ if environ is None else environ
         values: dict = {}
         for f in fields(cls):
-            if f.name == "exempt_emails":
+            if f.name.startswith("exempt_"):
                 continue
             raw = env.get(f"DHRA_LIMIT_{f.name.upper()}", "").strip()
             if raw:
@@ -86,7 +91,9 @@ class Limits:
                     raise ValueError(f"DHRA_LIMIT_{f.name.upper()} must be a whole number (0 = no limit), not {raw!r}")
                 values[f.name] = int(raw)
         exempt = env.get("DHRA_LIMIT_EXEMPT_EMAILS", "")
-        return cls(exempt_emails=frozenset(e.strip().lower() for e in exempt.split(",") if e.strip()), **values)
+        users = env.get("DHRA_LIMIT_EXEMPT_USERS", "")
+        return cls(exempt_users=frozenset(u.strip() for u in users.split(",") if u.strip()),
+                   exempt_emails=frozenset(e.strip().lower() for e in exempt.split(",") if e.strip()), **values)
 
 
 class Ledger:

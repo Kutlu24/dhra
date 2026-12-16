@@ -258,6 +258,13 @@ def test_settings_come_from_the_environment_and_typos_are_loud():
             Limits.from_env({"DHRA_LIMIT_LLM_PER_DAY": bad})
 
 
+def test_an_account_without_an_address_can_be_exempted_by_id():
+    limits = Limits.from_env({"DHRA_LIMIT_EXEMPT_USERS": " 01ABC ,"})
+    assert limits.exempts("01ABC", None)
+    assert not limits.exempts("01XYZ", None)
+    assert not Limits.from_env({}).exempts("01ABC", None)
+
+
 def test_without_accounts_there_are_no_limits(tmp_path, fake_model, monkeypatch):
     monkeypatch.setenv("DHRA_LIMIT_LLM_PER_DAY", "1")
     c = TestClient(build_app(DHRARepo(tmp_path / "s")), follow_redirects=False)

@@ -121,6 +121,7 @@ def test_a_get_link_never_writes_to_an_account(tmp_path):
     app, a = _signed_in(tmp_path)
     assert "Your path" in a.get("/?role=student").text  # this browser shows it, through the cookie
     assert AccountStore(tmp_path / "accounts").get_by_username("ada").role == ""  # but nothing was stored
+    assert "dhra_role" not in a.cookies  # and no cookie is left behind that could disagree with the account later
 
 
 def test_changing_the_role_from_another_site_is_refused(tmp_path):

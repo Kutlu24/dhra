@@ -801,7 +801,7 @@ def build_app(
                 role_path=tuple(step for step in ROLE_PATHS.get(role, ()) if step[0] in _page_paths()),
             ),
         )
-        if chosen:  # a preference, not a credential: no secure/httponly secret is needed, but it is not readable by scripts
+        if chosen and user is None:  # signed in, the account decides and a link must not leave a cookie behind; a preference, not a credential: no secure/httponly secret is needed, but it is not readable by scripts
             response.set_cookie(ROLE_COOKIE, chosen, max_age=60 * 60 * 24 * 365, samesite="lax", httponly=True)
         return response
 

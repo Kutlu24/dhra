@@ -29,7 +29,8 @@ student tier; the academic tier gets DHRA_LIMIT_ACADEMIC_PERCENT of them (defaul
 DHRA_LIMIT_STUDENT_PERCENT (default 100). Nothing is refused at the soft limit: the hard limit is the soft limit times
 DHRA_LIMIT_HARD_PERCENT (default 300). Past the soft limit a request is only slowed, by DHRA_LIMIT_SLOWDOWN_SECONDS
 (default 0: not slowed yet; raise it when demand grows). When all model slots are busy a request waits up to
-DHRA_LIMIT_QUEUE_WAIT_SECONDS (default 20) instead of being turned away. Accounts in the exempt lists have no per-user limits.
+DHRA_LIMIT_QUEUE_WAIT_SECONDS (default 20) instead of being turned away; at most DHRA_LIMIT_QUEUE_MAX_WAITING (default 8)
+requests wait, and at most as many are slowed, at the same time, so waiting can never take all the server's workers. Accounts in the exempt lists have no per-user limits.
 
 Visitors who are not signed in (possible when login is not required) are counted per network address and share a
 separate budget, a tenth of each installation-wide total, so they cannot use up what signed-in users have.
@@ -45,6 +46,7 @@ import logging
 import os
 import shutil
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, fields
@@ -85,6 +87,7 @@ class Limits:
     hard_percent: int = 100  # refusal comes at soft x hard_percent / 100
     slowdown_seconds: int = 0  # delay of a request past the soft limit; 0 = none
     queue_wait_seconds: int = 0  # how long a request waits for a free model slot before it is turned away
+    queue_max_waiting: int = 0  # how many requests may wait at once (and, separately, be slowed at once); more are turned away
     exempt_emails: frozenset[str] = frozenset()
     exempt_users: frozenset[str] = frozenset()
 
@@ -104,7 +107,7 @@ class Limits:
                     raise ValueError(f"DHRA_LIMIT_{f.name.upper()} must be a whole number (0 = no limit), not {raw!r}")
                 values[f.name] = int(raw)
         # what a deployment gets when nothing is set: flexible until demand shows what the GPUs carry
-        for name, default in (("academic_percent", 300), ("hard_percent", 300), ("queue_wait_seconds", 20)):
+        for name, default in (("academic_percent", 300), ("hard_percent", 300), ("queue_wait_seconds", 20), ("queue_max_waiting", 8)):
             values.setdefault(name, default)
         exempt = env.get("DHRA_LIMIT_EXEMPT_EMAILS", "")
         users = env.get("DHRA_LIMIT_EXEMPT_USERS", "")
@@ -203,6 +206,9 @@ class Usage:
         self._store_locks: dict[str, threading.Lock] = {}
         self._store_locks_guard = threading.Lock()
         self._hourly_by: dict[int, AttemptLimiter | None] = {}
+        self._waiting = 0
+        self._wait_lock = threading.Lock()
+        self._sleepers = threading.BoundedSemaphore(limits.queue_max_waiting) if limits.queue_max_waiting else None
         self.tier_of: Callable[[str], str] = lambda who: "student"  # set by the application: who -> "academic" | "student"
 
     # --- tiers: soft limits, hard limits, slowing ------------------------------------------------------
@@ -244,6 +250,21 @@ class Usage:
         past_tokens = (s := self.soft(lim.llm_token_estimate_per_day, who, exempt)) and self.ledger.used(token_kind, who) >= s
         return float(lim.slowdown_seconds) if past_requests or past_tokens else 0.0
 
+    def pause(self, who: str, exempt: bool) -> None:
+        """Slows a request of a person past the soft limit. Nothing is waited for by a request that would be refused anyway
+        (checked without counting), and only a bounded number are slowed at once: past that the request is turned away
+        as busy rather than holding yet another worker."""
+        wait = self.slowdown(who, exempt)
+        if not wait or self.llm(who, exempt, count=False) is not None:
+            return
+        if self._sleepers is not None and not self._sleepers.acquire(blocking=False):
+            raise LimitReached("The model is busy; try again shortly.")
+        try:
+            time.sleep(wait)
+        finally:
+            if self._sleepers is not None:
+                self._sleepers.release()
+
     def snapshot(self, who: str, exempt: bool) -> dict:
         """What one person has used today against what their tier may use, for the screen that shows it."""
         lim = self.limits
@@ -275,9 +296,23 @@ class Usage:
         if self._model_slots is None:
             yield
             return
-        wait = self.limits.queue_wait_seconds  # under heavy demand a request waits its turn instead of being turned away
-        if not (self._model_slots.acquire(timeout=wait) if wait else self._model_slots.acquire(blocking=False)):
-            raise LimitReached("The model is busy; try again shortly.")
+        if not self._model_slots.acquire(blocking=False):
+            # under heavy demand a request waits its turn instead of being turned away, but only a bounded number do
+            # (a waiting request holds one of the server's workers), and never longer than the configured time
+            wait, cap = self.limits.queue_wait_seconds, self.limits.queue_max_waiting
+            with self._wait_lock:
+                may_wait = bool(wait) and (not cap or self._waiting < cap)
+                if may_wait:
+                    self._waiting += 1
+            if not may_wait:
+                raise LimitReached("The model is busy; try again shortly.")
+            try:
+                got = self._model_slots.acquire(timeout=wait)
+            finally:
+                with self._wait_lock:
+                    self._waiting -= 1
+            if not got:
+                raise LimitReached("The model is busy; try again shortly.")
         try:
             yield
         finally:

@@ -420,3 +420,54 @@ def test_the_operator_can_set_a_tier_from_the_command_line(tmp_path, capsys, mon
     assert store.get_by_username("prof").tier == "academic" and "tier academic" in capsys.readouterr().out
     main(["user-tier", "prof", "student"])
     assert AccountStore(tmp_path / "accounts").get_by_username("prof").tier == "student"
+
+
+def test_waiting_and_slowing_are_bounded_and_a_refused_request_is_not_slowed_first(tmp_path, monkeypatch):
+    slept = []
+    monkeypatch.setattr("dhra.web.limits.time.sleep", lambda s: slept.append(s))
+    ledger = Ledger(tmp_path / "u.json")
+    usage = Usage(Limits(llm_per_day=1, llm_per_hour=0, hard_percent=300, slowdown_seconds=5, queue_max_waiting=1, free_disk_mb=0), ledger)
+    usage.llm("u:a", False, characters=10)
+    usage.llm("u:a", False, characters=10)  # past the soft limit of 1
+    usage.pause("u:a", False)
+    assert slept == [5.0]
+    usage.llm("u:a", False, characters=10)  # 3 of 3: the hard limit is reached now
+    usage.pause("u:a", False)
+    assert slept == [5.0]  # a request that is refused anyway does not wait first
+    assert usage._sleepers.acquire(blocking=False)  # the one place for a slowed request is taken
+    fresh = Usage(Limits(llm_per_day=1, llm_per_hour=0, hard_percent=300, slowdown_seconds=5, queue_max_waiting=1, free_disk_mb=0),
+                  Ledger(tmp_path / "v.json"))
+    for _ in range(2):
+        fresh.llm("u:b", False, characters=10)
+    assert fresh._sleepers.acquire(blocking=False)
+    with pytest.raises(LimitReached):
+        fresh.pause("u:b", False)  # no place left: turned away as busy, no extra worker is held
+
+
+def test_only_a_bounded_number_of_requests_wait_for_a_busy_model(tmp_path):
+    usage = Usage(Limits(llm_concurrent=1, queue_wait_seconds=2, queue_max_waiting=1, free_disk_mb=0), Ledger(tmp_path / "u.json"))
+    gate, results = threading.Event(), []
+
+    def hold():
+        with usage.model_slot():
+            gate.wait(3)
+
+    def wait_in_line():
+        try:
+            with usage.model_slot():
+                results.append("served")
+        except LimitReached:
+            results.append("busy")
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    time.sleep(0.2)
+    first = threading.Thread(target=wait_in_line)
+    first.start()
+    time.sleep(0.2)
+    wait_in_line()  # the line already has its one waiter: this one is turned away at once
+    assert results == ["busy"]
+    gate.set()
+    holder.join()
+    first.join()
+    assert results == ["busy", "served"]

@@ -988,12 +988,7 @@ def build_app(
                                 project_id=active[0] if active else None)
             return None if refusal is None else _refusal_text(request, refusal)
 
-        def before() -> None:
-            wait = usage.slowdown(*_who(request))
-            if wait:
-                time.sleep(wait)
-
-        return LimitedLLMClient(profile.config, ask, usage.model_slot, before)
+        return LimitedLLMClient(profile.config, ask, usage.model_slot, lambda: usage.pause(*_who(request)))
 
     def _websearch_client_or_none() -> WebSearchClient | None:
         try:

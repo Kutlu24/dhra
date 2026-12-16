@@ -109,6 +109,7 @@ models). Users see their tier, their use and when the counts reset on "My accoun
 | `HARD_PERCENT` | 300 | refusal at soft limit x this / 100 |
 | `SLOWDOWN_SECONDS` | 0 | past the soft limit of the day, a model request waits this long before it is sent (0 = not slowed; raise it when demand grows) |
 | `QUEUE_WAIT_SECONDS` | 20 | when all model slots are busy a request waits up to this long instead of being turned away |
+| `QUEUE_MAX_WAITING` | 8 | at most this many requests wait for a slot, and at most this many are slowed, at the same time; more are turned away as busy (a waiting request holds a server worker) |
 
 Start flexible, watch the daily totals, then turn `SLOWDOWN_SECONDS` up (or the percentages down) as demand shows what the GPUs carry.
 

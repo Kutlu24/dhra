@@ -77,3 +77,27 @@ def test_the_role_shows_on_the_claim_page_next_to_the_passage_it_cites(repo):
     source_roles.set_role(repo, item_id=item, role="secondary_summary", actor="a")
     page = client.get("/claims/bridge").text
     assert 'class="source-role"' in page and "Secondary summary" in page
+
+
+def test_chat_says_when_an_answer_rests_only_on_sources_with_a_recorded_role(repo, monkeypatch):
+    import requests
+
+    monkeypatch.setenv("DHRA_GLM_BASE_URL", "https://glm.example.org/v1")
+    monkeypatch.setenv("DHRA_GLM_API_KEY", "secret")
+    item, rep = repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="almanac")
+    text = f"The bridge at Tokat was repaired in 1849 [{item}/{rep}:0-41]."
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": text}}]}
+
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **kw: _Resp())
+    client = TestClient(build_app(repo))
+    ask = lambda: client.post("/chat", data={"message": "Was the bridge at Tokat repaired?", "history_json": "[]"}).text
+    assert "no first-hand support" not in ask()
+    source_roles.set_role(repo, item_id=item, role="satire", actor="a")
+    page = ask()
+    assert "no first-hand support" in page and "Satire" in page

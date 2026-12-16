@@ -182,7 +182,10 @@ def check_support(repo: DHRARepo, pairs: list[tuple[str, Locator]], *, shown: li
 def exportable_support(repo: DHRARepo) -> list[dict]:
     """What may be passed on as supported: human decisions only, the latest per sentence and passage, and only those still in
     force (`approval_state`): a decision whose item was erased, excluded or superseded stays in the log but is not listed."""
+    from dhra import source_roles
+
     decisions = human_decisions(repo)
+    recorded = source_roles.roles(repo)
     out = []
     for k, e in sorted(decisions.items()):
         if e["decision"] != "supports":
@@ -190,5 +193,6 @@ def exportable_support(repo: DHRARepo) -> list[dict]:
         l = e["locator"]
         state, _why = _state_of(repo, e, Locator(l["item_id"], l["rep_id"], l["start"], l["end"]))
         if state == "approved":
-            out.append({"sentence_sha256": k[0], "locator": l, "decided_by": e["actor"]})
+            role = recorded.get(l["item_id"])  # passed on with the decision, so a reader sees what kind of source it rests on
+            out.append({"sentence_sha256": k[0], "locator": l, "decided_by": e["actor"], "source_role": role.role if role else ""})
     return out

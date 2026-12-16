@@ -54,6 +54,7 @@
             </div>
             {% endif %}
             {% if turn.check and (turn.check.cites_nothing or (turn.check.no_valid_citation and not turn.check.unknown)) %}<p class="muted">{{ t('chat.cites_nothing') }}</p>{% endif %}
+            {% if turn.check and turn.check.role_limited %}<p class="muted">{{ t('chat.role_limited') }} {% for rl in turn.check.role_limited %}<q>{{ rl.sentence }}</q> <span class="source-role">{% for r in rl.roles %}{{ t('source_role.' ~ r) }}{% if not loop.last %}, {% endif %}{% endfor %}</span> {% endfor %}</p>{% endif %}
             {% if turn.check and turn.check.short_claims and not turn.check.cites_nothing %}<p class="muted">{{ t('chat.short_claims') }} {% for c in turn.check.short_claims %}<q>{{ c }}</q> {% endfor %}</p>{% endif %}
             {% if turn.check %}
             <div class="{{ 'warning' if turn.check.unknown or turn.check.uncited or turn.check.unverified_quotes else 'muted' }}">

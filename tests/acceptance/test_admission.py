@@ -238,3 +238,46 @@ def test_the_same_recorded_inputs_give_the_same_decisions(repo):
     first = sentence_decisions(repo, answer, [a, b])
     assert first == sentence_decisions(repo, answer, [a, b])
     assert json.dumps(check_answer(repo, answer, [a, b]), sort_keys=True) == json.dumps(check_answer(repo, answer, [a, b]), sort_keys=True)
+
+
+# --- source roles: what a person recorded about the source a sentence rests on ---------------------------------------
+
+
+def test_a_sentence_resting_only_on_a_source_with_a_recorded_role_is_told_apart(repo):
+    from dhra import source_roles
+
+    one, other = add(repo, A, "almanac"), add(repo, B, "gazette")
+    answer = f"The assembly decided by majority {tag(one)}."
+    assert states(repo, answer, [one]) == [DRAFT_CITED]  # no role recorded: nothing is concluded from the words
+    source_roles.set_role(repo, item_id=one.item_id, role="satire", actor="a")
+    got = sentence_decisions(repo, answer, [one])[0]
+    assert got["state"] == admission.DRAFT_ROLE_LIMITED and got["evidence_eligible"] is False
+    assert got["reasons"] == ["support_unconfirmed", "rests_only_on_satire"] and got["roles"] == ["satire"]
+    mixed = f"The assembly decided by majority {tag(one)} {tag(other)}."  # one place is from a source without a role
+    assert states(repo, mixed, [one, other]) == [DRAFT_CITED]
+    source_roles.set_role(repo, item_id=one.item_id, role="", actor="a")  # taken back
+    assert states(repo, answer, [one]) == [DRAFT_CITED]
+
+
+def test_a_researchers_approval_stands_and_carries_the_role_with_it(repo):
+    from dhra import source_roles
+
+    place = add(repo, A, "almanac")
+    sentence = "The assembly decided by majority after a long debate in the town hall."
+    decide(repo, sentence=sentence, locator=place, supports=True, actor="anna")
+    source_roles.set_role(repo, item_id=place.item_id, role="secondary_summary", actor="anna")
+    assert states(repo, f"{sentence} {tag(place)}", [place]) == [HUMAN_APPROVED]  # the researcher's call is theirs
+    [entry] = exportable_support(repo)
+    assert entry["source_role"] == "secondary_summary" and entry["decided_by"] == "anna"
+
+
+def test_the_answer_decision_names_the_role_in_reason_codes_only(repo):
+    from dhra import source_roles
+
+    place = add(repo, A, "almanac")
+    source_roles.set_role(repo, item_id=place.item_id, role="repeated_report", actor="a")
+    check = check_answer(repo, f"The assembly decided by majority {tag(place)}.", [place])
+    check["role_limited"] = admission.role_limited(repo, f"The assembly decided by majority {tag(place)}.", [place])
+    decision = answer_decision(check)
+    assert decision["reasons"] == ["rests_only_on_repeated_report"] and decision["needs_review"] and decision["evidence_eligible"] is False
+    assert "assembly" not in json.dumps(decision)

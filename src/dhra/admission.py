@@ -14,10 +14,11 @@ import re
 
 from dhra.citation_support import approval_state, human_decisions
 from dhra.citations import _CITATION, _statements, check_answer, locator_problem, short_claims
+from dhra import source_roles
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 
-RULE_VERSION = "admission-1"
+RULE_VERSION = "admission-2"  # 2: a draft that rests only on sources with a recorded role is told apart
 
 # states of a sentence
 HUMAN_APPROVED = "human_approved"      # a person confirmed this sentence against this place, and the place is as it was
@@ -25,6 +26,8 @@ HUMAN_REJECTED = "human_rejected"      # a person said it does not support
 REVIEW_STALE = "review_stale"          # a decision exists but no longer carries; look again
 DRAFT_CITED = "draft_cited"            # model text with a valid place; support not confirmed
 DRAFT_INVALID = "draft_invalid_citation"  # model text whose place is not valid (reason code in `reasons`)
+DRAFT_ROLE_LIMITED = "draft_role_limited"  # model text whose every valid place is in a source a person recorded as satire,
+#                                            a repeated report, a secondary summary or a transcription: not first-hand support
 DRAFT_UNCITED = "draft_uncited"        # model text that cites nothing
 DRAFT_SHORT = "draft_short"            # too short to be a statement; shown as a draft, undecided
 
@@ -36,7 +39,8 @@ MODEL_ERROR = "model_error"    # the model was asked and failed
 DRAFT = "draft"                # a model answer: always a draft
 
 
-def sentence_state(*, valid: bool, problem: str = "", approval: tuple[str, str] = ("", ""), short: bool = False, cited: bool = True) -> dict:
+def sentence_state(*, valid: bool, problem: str = "", approval: tuple[str, str] = ("", ""), short: bool = False, cited: bool = True,
+                   roles: tuple[str, ...] = ()) -> dict:
     """The state of one sentence from facts already established. `approval` is `citation_support.approval_state`."""
     kind, why = approval
     if kind == "approved":
@@ -47,6 +51,9 @@ def sentence_state(*, valid: bool, problem: str = "", approval: tuple[str, str] 
         return {"state": HUMAN_REJECTED, "evidence_eligible": False, "reasons": ["person_decided_no_support"]}
     if cited and not valid:
         return {"state": DRAFT_INVALID, "evidence_eligible": False, "reasons": [problem or "invalid_place"]}
+    if valid and roles:  # `roles`: given only when every valid place is in a source with a recorded role
+        return {"state": DRAFT_ROLE_LIMITED, "evidence_eligible": False,
+                "reasons": ["support_unconfirmed", *(f"rests_only_on_{r}" for r in roles)]}
     if valid:
         return {"state": DRAFT_CITED, "evidence_eligible": False, "reasons": ["support_unconfirmed"]}
     if short:
@@ -68,6 +75,7 @@ def answer_decision(check: dict) -> dict:
         reasons.append("short_claims_without_place")
     if check.get("unverified_quotes"):
         reasons.append("quote_not_in_cited_passage")
+    reasons += sorted({f"rests_only_on_{r}" for rl in check.get("role_limited") or [] for r in rl["roles"]})
     return {"rule_version": RULE_VERSION, "state": DRAFT, "evidence_eligible": False, "reasons": reasons,
             "needs_review": bool(reasons)}
 
@@ -92,6 +100,7 @@ def sentence_decisions(repo: DHRARepo, answer: str, shown: list[Locator], passag
     known = {(l.item_id, l.rep_id, l.start, l.end) for l in shown}
     decisions = human_decisions(repo)
     shorts = set(short_claims(answer))
+    recorded = source_roles.roles(repo)
     out = []
     for item in _statements(answer.replace("**", "").replace("__", "")):
         text = (item["statement"] or item["raw"]).strip()
@@ -108,10 +117,18 @@ def sentence_decisions(repo: DHRARepo, answer: str, shown: list[Locator], passag
                 problems.append(problem)
                 continue
             places.append(f"{item_id}/{rep_id}:{start}-{end}")
-        decided = sentence_state(valid=bool(places), problem=problems[0] if problems else "", approval=approval,
+        used = [p.split("/", 1)[0] for p in places]
+        limited = tuple(sorted({recorded[i].role for i in used})) if used and all(i in recorded for i in used) else ()
+        decided = sentence_state(valid=bool(places), roles=limited, problem=problems[0] if problems else "", approval=approval,
                                  short=any(text.rstrip() == s or _clean(text) == s for s in shorts), cited=bool(item["locators"]))
-        out.append({"sentence": text, "locators": places, **decided})
+        out.append({"sentence": text, "locators": places, "roles": sorted({recorded[i].role for i in used if i in recorded}), **decided})
     return out
+
+
+def role_limited(repo: DHRARepo, answer: str, shown: list[Locator]) -> list[dict]:
+    """[{"sentence", "roles"}]: the sentences of a model answer that rest only on sources with a recorded role."""
+    return [{"sentence": d["sentence"], "roles": d["roles"]} for d in sentence_decisions(repo, answer, shown)
+            if d["state"] == DRAFT_ROLE_LIMITED]
 
 
 def _clean(sentence: str) -> str:

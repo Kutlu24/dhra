@@ -1423,7 +1423,7 @@ def build_app(
         sources = sorted({l.item_id for l in repo.independence_inputs(claim_id)})
         return templates.TemplateResponse(
             request, "claim_detail.html",
-            _ctx("claims", request, assessment=assessment, history=history, provenance=provenance, clusters=clusters, sources=sources,
+            _ctx("claims", request, assessment=assessment, history=history, provenance=provenance, source_roles=source_roles.roles(repo), clusters=clusters, sources=sources,
                  judgements=repo.claim_judgements(claim_id), stale=claim_id in repo.claims_needing_reassessment(),
                  review_reasons=needs_review(repo)["claims"].get(claim_id, [])),
         )

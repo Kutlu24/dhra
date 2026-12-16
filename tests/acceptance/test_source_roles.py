@@ -65,3 +65,15 @@ def test_the_role_shows_on_the_evidence_card_in_chat(repo, monkeypatch):
     source_roles.set_role(repo, item_id=item, role="satire", actor="a")
     page = TestClient(build_app(repo)).post("/chat", data={"message": "bridge at Tokat", "history_json": "[]"}).text
     assert "Tokat was repaired" in page and 'class="source-role"' in page and ">Satire<" in page
+
+
+def test_the_role_shows_on_the_claim_page_next_to_the_passage_it_cites(repo):
+    from dhra.models import Locator
+
+    item, rep = repo.ingest_text("The bridge at Tokat was repaired in 1849.", source_id="almanac")
+    repo.assess_claim(claim_id="bridge", claim_text="The bridge was repaired in 1849.", supporting=[Locator(item, rep, 0, 41)])
+    client = TestClient(build_app(repo))
+    assert 'class="source-role"' not in client.get("/claims/bridge").text
+    source_roles.set_role(repo, item_id=item, role="secondary_summary", actor="a")
+    page = client.get("/claims/bridge").text
+    assert 'class="source-role"' in page and "Secondary summary" in page

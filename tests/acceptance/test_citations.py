@@ -3,7 +3,7 @@
 import pytest
 
 from dhra.chat import answer
-from dhra.citations import check_answer
+from dhra.citations import annotate, check_answer
 from dhra.llm import load_profiles
 from dhra.models import Locator
 from dhra.repo import DHRARepo
@@ -103,3 +103,13 @@ def test_an_answer_that_cites_nothing_gets_one_note_not_a_mark_on_every_sentence
     l = repo.loc
     mixed = f"The bridge was repaired after a storm [{l.item_id}/{l.rep_id}:0-{len(TEXT)}]. It was built by the Romans long before."
     assert any(s["unsourced"] for s in annotate(mixed)) and check_answer(repo, mixed, [l])["cites_nothing"] is False
+
+
+def test_a_lead_in_that_ends_with_a_colon_is_not_a_statement_but_its_list_items_still_are(repo):
+    l = repo.loc
+    good = f"[{l.item_id}/{l.rep_id}:0-{len(TEXT)}]"
+    answer = f"Based on the provided evidence, the sources state the following about the bridge:\n* The bridge was repaired in 1849 {good}.\n* It was paid for by the governor himself."
+    check = check_answer(repo, answer, [l])
+    assert check["uncited"] == ["* It was paid for by the governor himself."]  # the lead-in is not listed; an uncited item still is
+    assert [s["unsourced"] for s in annotate(answer)] == [False, False, True]
+    assert check_answer(repo, "The sources state the following:", [l])["short_claims"] == []

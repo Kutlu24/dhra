@@ -106,7 +106,8 @@ def _statements(answer: str) -> list[dict]:
             item["cited"] = bool(found)
             item["locators"] = found
         words = re.findall(r"\w+", _CITATION.sub("", part))
-        if len(words) >= MIN_WORDS:
+        lead_in = part.rstrip().endswith((":", "\uff1a"))  # "The sources state the following:" announces a list; it claims nothing itself
+        if len(words) >= MIN_WORDS and not lead_in:
             item["statement"] = part.strip()
         items.append(item)
     return items

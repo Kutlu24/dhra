@@ -12,11 +12,12 @@ import zipfile
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from dhra import extraction_table as table
+from dhra import relations
 from dhra import usability
-from dhra.citation_support import HUMAN, MODEL, NONE, NOT_ASSESSED, check_support, decide
+from dhra.citation_support import HUMAN, MODEL, NONE, NOT_ASSESSED, Refused, check_support, decide, support_export
 from dhra.flow import FlowInconsistent, build_flow
 from dhra.llm import LLMError
 from dhra.missed import miss_audit
@@ -120,9 +121,11 @@ def register_workflow_routes(app: FastAPI, d: DiscoveryContext) -> None:
     # --- citation support ------------------------------------------------------------------------
 
     def support_view(request: Request, results: list | None = None, problem: str = "", sentence: str = "", place: str = "",
-                     status: int = 200) -> Response:
+                     status: int = 200, refusal: dict | None = None) -> Response:
+        repo = d.current_repo(request)
         return d.templates.TemplateResponse(request, "support.html", d.ctx(
-            "support", request, results=results, problem=problem, sentence=sentence, place=place,
+            "support", request, results=results, problem=problem, sentence=sentence, place=place, refusal=refusal,
+            occurrences=relations.occurrences(repo), target_types=relations.TARGET_TYPES,
             labels={HUMAN: "support.human", MODEL: "support.model", NONE: "support.none", NOT_ASSESSED: "support.not_assessed"}),
             status_code=status)
 
@@ -151,6 +154,83 @@ def register_workflow_routes(app: FastAPI, d: DiscoveryContext) -> None:
 
     @app.post("/support/decide")
     def support_decide(request: Request, sentence: str = Form(...), place: str = Form(...), supports: str = Form(...),
-                       note: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
-        return write(request, lambda repo: decide(repo, sentence=sentence, locator=_locator(place), supports=supports == "yes",
-                                                  actor=d.actor(request, actor), note=note), sentence + note, "/support")
+                       note: str = Form(""), actor: str = Form("researcher"), target_occurrence_id: str = Form(""),
+                       target_type: str = Form(""), target_speaker: str = Form(""), relation_id: str = Form("")) -> Response:
+        repo = d.current_repo(request)
+        d.require_room(request, repo, new_text=len((sentence + note).encode()))
+        try:
+            with d.writing(repo):
+                decide(repo, sentence=sentence, locator=_locator(place), supports=supports == "yes", actor=d.actor(request, actor),
+                       note=note, target_occurrence_id=target_occurrence_id.strip(), target_type=target_type.strip(),
+                       target_speaker=target_speaker, relation_id=relation_id.strip())
+        except Refused as exc:  # said on the page, in the reader's language, with the next step
+            return support_view(request, sentence=sentence, place=place, status=409, refusal=exc.verdict)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return RedirectResponse("/support", status_code=303)
+
+    @app.get("/support/export.json")
+    def support_export_json(request: Request) -> Response:
+        """What may be passed on as supported, and what was held back (with reason codes), by the one rule. Sentences appear as
+        hashes; no source text leaves here."""
+        repo = d.current_repo(request)
+        result = support_export(repo)
+        with d.writing(repo):
+            repo.events.append("support.exported", rule_version=result["rule_version"], allowed=len(result["allowed"]),
+                               held_back=[{"sentence_sha256": h["sentence_sha256"], "locator": h["locator"], "reasons": h["reasons"]}
+                                          for h in result["held_back"]])
+        return JSONResponse(result)
+
+    # --- who said what about which event --------------------------------------------------------
+
+    def _model_available(request: Request) -> bool:
+        try:
+            d.llm(request)
+        except HTTPException:
+            return False
+        return True
+
+    def relations_view(request: Request, status: int = 200, problem: str = "") -> Response:
+        repo = d.current_repo(request)
+        return d.templates.TemplateResponse(request, "relations.html", d.ctx(
+            "relations", request, occurrences=relations.occurrences(repo), recorded=list(relations.current(repo).values()),
+            proposed=relations.proposals(repo), types=relations.TYPES, certainties=relations.CERTAINTY, acts=relations.SPEECH_ACTS,
+            target_types=relations.TARGET_TYPES, problem=problem, model_available=_model_available(request)), status_code=status)
+
+    @app.get("/relations", response_class=HTMLResponse)
+    def relations_page(request: Request) -> Response:
+        return relations_view(request)
+
+    @app.post("/relations/occurrence")
+    def relations_occurrence(request: Request, label: str = Form(...), date_from: str = Form(""), date_to: str = Form(""),
+                             place_label: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
+        return write(request, lambda repo: relations.define_occurrence(repo, label=label, date_from=date_from, date_to=date_to,
+                                                                      place_label=place_label, actor=d.actor(request, actor)),
+                     label + place_label, "/relations")
+
+    @app.post("/relations/record")
+    def relations_record(request: Request, place: str = Form(...), type: str = Form(...), relation_id: str = Form(""), speaker: str = Form(""),
+                         publication: str = Form(""), occurrence_id: str = Form(""), report_date: str = Form(""), speech_act: str = Form(""),
+                         proposition: str = Form(""), certainty: str = Form(""), actor: str = Form("researcher")) -> RedirectResponse:
+        return write(request, lambda repo: relations.record_relation(
+            repo, locator=_locator(place), relation_id=relation_id.strip(), speaker=speaker, publication=publication,
+            occurrence_id=occurrence_id.strip(), report_date=report_date, speech_act=speech_act, proposition=proposition,
+            certainty=certainty, type=type, actor=d.actor(request, actor)), speaker + publication + proposition, "/relations")
+
+    @app.post("/relations/withdraw")
+    def relations_withdraw(request: Request, relation_id: str = Form(...), actor: str = Form("researcher")) -> RedirectResponse:
+        return write(request, lambda repo: relations.withdraw_relation(repo, relation_id=relation_id.strip(), actor=d.actor(request, actor)),
+                     relation_id, "/relations")
+
+    @app.post("/relations/propose")
+    def relations_propose(request: Request, place: str = Form(...), actor: str = Form("researcher")) -> Response:
+        repo = d.current_repo(request)
+        try:
+            client = d.llm(request)
+            with d.writing(repo):
+                relations.propose(repo, client, _locator(place), actor=d.actor(request, actor))
+        except HTTPException as exc:
+            return relations_view(request, exc.status_code, "relations.no_model")
+        except (ValueError, LLMError) as exc:
+            return relations_view(request, 400, str(exc))
+        return RedirectResponse("/relations", status_code=303)

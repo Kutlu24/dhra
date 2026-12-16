@@ -101,6 +101,7 @@ from dhra.provenance import claim_provenance
 from dhra.repo import DHRARepo
 from dhra.ocr import OCRError, load_ocr_profiles, prepare_image, tesseract_languages
 from dhra.ocr_jobs import JobManager
+from dhra import relations as relation_records
 from dhra import source_roles
 from dhra.projects import ProjectStore
 from dhra.research_assistant import suggest_research_questions
@@ -1164,7 +1165,8 @@ def build_app(
             request,
             "locator.html",
             _ctx("evidence", request, locator=locator, passage=passage, item=item, rep=rep, is_image=is_image, thread=thread,
-                 source_role=source_roles.roles(repo).get(item_id), role_names=source_roles.ROLES),
+                 source_role=source_roles.roles(repo).get(item_id), role_names=source_roles.ROLES,
+                 place_relations=relation_records.at_place(repo, locator)[0], place_events=relation_records.occurrences(repo)),
         )
 
     @app.post("/source-role")

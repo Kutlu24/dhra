@@ -34,7 +34,7 @@ EVENT_TYPES = frozenset(
         "criticism.withdrawn",
         "criticism.proposed",  # a model's suggestion; counts for nothing until decided
         "criticism.decided",
-        "criticism.checked", "source_role.set", "classification.set", "restriction.unlocked", "restriction.locked", "model.completed", "proposal.checked",
+        "criticism.checked", "source_role.set", "occurrence.defined", "relation.recorded", "relation.proposed", "relation.withdrawn", "support.judged", "support.exported", "classification.set", "restriction.unlocked", "restriction.locked", "model.completed", "proposal.checked",
         "access.failed",
         "approval.granted",
         "approval.denied",

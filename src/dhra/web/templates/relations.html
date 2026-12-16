@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ t('relations.title') }} -- DHRA{% endblock %}
+{% block content %}
+<h1>{{ t('relations.title') }}</h1>
+<p class="muted">{{ t('relations.lede') }}</p>
+{% if problem %}<p class="alert">{{ t(problem) if problem.startswith('relations.') else problem }}</p>{% endif %}
+
+<h2>{{ t('relations.events') }}</h2>
+{% if occurrences %}<ul>{% for o in occurrences.values() %}<li><strong>{{ o.label }}</strong>{% if o.date_from or o.date_to %} ({{ o.date_from }}{% if o.date_to %} &ndash; {{ o.date_to }}{% endif %}){% endif %}{% if o.place_label %}, {{ o.place_label }}{% endif %} <code>{{ o.occurrence_id }}</code></li>{% endfor %}</ul>
+{% else %}<p class="muted">{{ t('relations.no_events') }}</p>{% endif %}
+<form method="post" action="/relations/occurrence" class="form-section">
+  <p><label>{{ t('relations.event_name') }} <input type="text" name="label" maxlength="200" required></label>
+     <label>{{ t('relations.date_from') }} <input type="text" name="date_from" placeholder="1876" size="10"></label>
+     <label>{{ t('relations.date_to') }} <input type="text" name="date_to" placeholder="1876-05" size="10"></label>
+     <label>{{ t('relations.place_label') }} <input type="text" name="place_label" maxlength="200"></label></p>
+  <button type="submit" class="secondary">{{ t('relations.define') }}</button>
+</form>
+
+<h2>{{ t('relations.recorded') }}</h2>
+{% for r in recorded %}
+<div class="card">
+  <p><strong>{{ t('relations.type_' ~ r.type) }}</strong>{% if r.occurrence_id and r.occurrence_id in occurrences %} &mdash; {{ occurrences[r.occurrence_id].label }}{% else %} &mdash; <em>{{ t('relations.no_event') }}</em>{% endif %}
+     <span class="muted">v{{ r.version }}</span></p>
+  <p>{% if r.speaker %}{{ t('relations.speaker') }}: {{ r.speaker }}. {% endif %}{% if r.publication %}{{ t('relations.publication') }}: {{ r.publication }}. {% endif %}{% if r.report_date %}{{ t('relations.report_date') }}: {{ r.report_date }}. {% endif %}{% if r.certainty %}{{ t('relations.certainty_' ~ r.certainty) }}.{% endif %}</p>
+  {% if r.proposition %}<p>{{ t('relations.proposition') }}: {{ r.proposition }}</p>{% endif %}
+  <p><a href="/locator/{{ r.locator.item_id }}/{{ r.locator.rep_id }}/{{ r.locator.start }}/{{ r.locator.end }}">{{ r.locator.item_id }} / {{ r.locator.rep_id }} [{{ r.locator.start }}:{{ r.locator.end }}]</a></p>
+  <form method="post" action="/relations/withdraw" class="inline"><input type="hidden" name="relation_id" value="{{ r.relation_id }}"><button type="submit" class="secondary">{{ t('relations.withdraw') }}</button></form>
+</div>
+{% else %}<p class="muted">{{ t('relations.none_recorded') }}</p>{% endfor %}
+
+{% if proposed %}<h2>{{ t('relations.proposed') }}</h2><p class="muted">{{ t('relations.proposed_note') }}</p>
+{% for r in proposed %}<div class="card"><p><strong>{{ t('relations.type_' ~ r.type) }}</strong> <span class="source-role">{{ t('relations.model_proposal') }}</span></p>
+  <p>{% if r.speaker %}{{ r.speaker }}. {% endif %}{{ r.proposition }}</p><p class="muted">&ldquo;{{ r.quote }}&rdquo;</p>
+  <p><a href="/locator/{{ r.locator.item_id }}/{{ r.locator.rep_id }}/{{ r.locator.start }}/{{ r.locator.end }}">{{ r.locator.item_id }} / {{ r.locator.rep_id }} [{{ r.locator.start }}:{{ r.locator.end }}]</a></p></div>{% endfor %}{% endif %}
+
+<h2>{{ t('relations.record_new') }}</h2>
+<form method="post" action="/relations/record" class="form-section">
+  <p><label>{{ t('support.place') }} <input type="text" name="place" placeholder="item_id,rep_id,start,end" required></label>
+     <label>{{ t('relations.type') }} <select name="type">{% for x in types %}<option value="{{ x }}">{{ t('relations.type_' ~ x) }}</option>{% endfor %}</select></label>
+     <label>{{ t('relations.event') }} <select name="occurrence_id"><option value="">({{ t('relations.no_event') }})</option>{% for o in occurrences.values() %}<option value="{{ o.occurrence_id }}">{{ o.label }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('relations.speaker') }} <input type="text" name="speaker" maxlength="200"></label>
+     <label>{{ t('relations.publication') }} <input type="text" name="publication" maxlength="200"></label>
+     <label>{{ t('relations.report_date') }} <input type="text" name="report_date" placeholder="1876-05-14" size="10"></label></p>
+  <p><label>{{ t('relations.speech_act') }} <select name="speech_act"><option value="">(?)</option>{% for x in acts %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select></label>
+     <label>{{ t('relations.certainty') }} <select name="certainty"><option value="">(?)</option>{% for x in certainties %}<option value="{{ x }}">{{ t('relations.certainty_' ~ x) }}</option>{% endfor %}</select></label></p>
+  <p><label>{{ t('relations.proposition') }}<br><textarea name="proposition" rows="2" maxlength="1000"></textarea></label></p>
+  <button type="submit">{{ t('relations.record') }}</button>
+</form>
+{% if model_available %}<form method="post" action="/relations/propose" class="form-section"><p><label>{{ t('support.place') }} <input type="text" name="place" placeholder="item_id,rep_id,start,end" required></label>
+  <button type="submit" class="secondary">{{ t('relations.propose') }}</button></p><p class="muted">{{ t('relations.propose_note') }}</p></form>{% endif %}
+<p><a href="/support/export.json">{{ t('relations.export') }}</a></p>
+{% endblock %}

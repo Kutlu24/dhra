@@ -20,6 +20,7 @@ import re
 
 from dhra.citations import verbatim
 from dhra.llm import DATA_RULE, ClassificationError, LLMClient, LLMError, as_material, log_and_complete
+from dhra import relations
 from dhra.models import Locator
 from dhra.repo import DHRARepo
 
@@ -82,36 +83,71 @@ def approval_state(repo: DHRARepo, sentence: str, locator: Locator, decisions: d
 def _state_of(repo: DHRARepo, d: dict, locator: Locator) -> tuple[str, str]:
     if d["decision"] != "supports":
         return "rejected", ""
-    projection = repo.projection()
-    if locator.item_id not in projection.items:
-        return "stale", "item_unavailable"
-    if locator.item_id in projection.active_exclusions:
-        return "stale", "item_excluded"
-    try:
-        text = repo.resolve(locator).text
-    except (ValueError, KeyError):
-        return "stale", "place_unresolvable"
-    if d.get("passage_sha256") and sha(text) != d["passage_sha256"]:
-        return "stale", "passage_changed"
-    for rep_id in projection.reps_by_item.get(locator.item_id, []):
-        if rep_id == locator.rep_id:
-            continue
-        try:
-            if any(r.rep_id == locator.rep_id for r in projection.representation_chain(rep_id)[1:]):
-                return "stale", "representation_superseded"
-        except ValueError:
-            return "stale", "place_unresolvable"
+    problem = relations.place_problem(repo, locator, d.get("passage_sha256", ""))
+    if problem:
+        return "stale", problem
+    if d.get("relation_id"):  # a decision bound to a recorded relation stands only while that very version stands
+        now = relations.current(repo).get(d["relation_id"])
+        if now is None:
+            return "stale", "relation_withdrawn"
+        if now.version != d.get("relation_version"):
+            return "stale", "relation_changed"
     return "approved", ""
 
 
-def decide(repo: DHRARepo, *, sentence: str, locator: Locator, supports: bool, actor: str, note: str = "") -> None:
-    """A researcher's decision about one sentence and one passage. The latest decision stands; earlier ones stay in the log."""
+class Refused(ValueError):
+    """The server will not record this approval; `verdict` is `relations.judge`'s answer (codes only)."""
+
+    def __init__(self, verdict: dict) -> None:
+        super().__init__("This passage cannot be approved for this sentence: " + ", ".join(verdict["reasons"]) + ".")
+        self.verdict = verdict
+
+
+def _target(repo: DHRARepo, occurrence_id: str, target_type: str, speaker: str) -> dict | None:
+    if not (occurrence_id or target_type or speaker):
+        return None
+    if occurrence_id and occurrence_id not in relations.occurrences(repo):
+        raise ValueError("That event is not defined in this project.")
+    if target_type and target_type not in relations.TARGET_TYPES:
+        raise ValueError(f"A sentence is about an event in one of these ways: {', '.join(relations.TARGET_TYPES)}.")
+    return {"occurrence_id": occurrence_id, "type": target_type or "occurrence", "speaker": speaker.strip()[:200]}
+
+
+def decide(repo: DHRARepo, *, sentence: str, locator: Locator, supports: bool, actor: str, note: str = "",
+           target_occurrence_id: str = "", target_type: str = "", target_speaker: str = "", relation_id: str = "") -> None:
+    """A researcher's decision about one sentence and one passage. The latest decision stands; earlier ones stay in the log.
+
+    When the sentence is about a defined event (a `target`) or the passage has a recorded relation, the decision is checked on
+    the server against `relations.judge` and bound to that relation's version and that target: approving a passage that is about
+    another event, or whose only relation is a model's proposal, is refused, whatever the client sent. The same decision sent
+    twice is one decision."""
     passage = repo.resolve(locator)
     if not actor.strip() or not sentence.strip():
         raise ValueError("A decision needs a sentence and the person who decides.")
-    repo.events.append("support.decided", sentence_sha256=_key(sentence, locator)[0], locator=_loc_dict(locator),
-                       passage_sha256=sha(passage.text), decision="supports" if supports else "does_not_support",
-                       actor=actor, note=note.strip()[:1000])
+    target = _target(repo, target_occurrence_id, target_type, target_speaker)
+    found, waiting = relations.at_place(repo, locator)
+    if relation_id:
+        found = [r for r in found if r.relation_id == relation_id]
+        if not found:
+            raise ValueError("That relation does not hold for this passage.")
+    verdict = relations.judge(place_problem=relations.place_problem(repo, locator), last_decision="supports" if supports else "does_not_support",
+                              relations=found, candidates=waiting, target=target)
+    key = _key(sentence, locator)
+    bound = {"target_occurrence_id": target["occurrence_id"] if target else "", "target_type": target["type"] if target else "",
+             "target_speaker": target["speaker"] if target else "", "relation_id": verdict["relation_id"] if target or found else "",
+             "relation_version": verdict["relation_version"] if target or found else 0}
+    if supports:
+        repo.events.append("support.judged", rule_version=verdict["rule_version"], decision=verdict["decision"], reasons=verdict["reasons"],
+                           sentence_sha256=key[0], locator=_loc_dict(locator), relation_id=bound["relation_id"], actor=actor)
+        if verdict["decision"] != "allow":
+            raise Refused(verdict)
+    fresh = {"decision": "supports" if supports else "does_not_support", "note": note.strip()[:1000], **bound}
+    before = human_decisions(repo).get(key)
+    if before is not None and all(before.get(k, "" if k != "relation_version" else 0) == v for k, v in fresh.items()) \
+            and before.get("passage_sha256") == sha(passage.text):
+        return  # the same decision again is not a second approval
+    repo.events.append("support.decided", sentence_sha256=key[0], locator=_loc_dict(locator), passage_sha256=sha(passage.text),
+                       actor=actor, **fresh)
 
 
 def _ask(repo: DHRARepo, client: LLMClient, pairs: list[tuple[str, Locator]], task: str | None) -> dict[int, dict]:
@@ -179,20 +215,46 @@ def check_support(repo: DHRARepo, pairs: list[tuple[str, Locator]], *, shown: li
     return results
 
 
-def exportable_support(repo: DHRARepo) -> list[dict]:
-    """What may be passed on as supported: human decisions only, the latest per sentence and passage, and only those still in
-    force (`approval_state`): a decision whose item was erased, excluded or superseded stays in the log but is not listed."""
+def support_export(repo: DHRARepo) -> dict:
+    """What may be passed on and what was held back, by the same rule (`relations.judge`) applied now. A decision whose item
+    was erased, excluded or superseded, whose relation changed or was withdrawn, or whose passage is about another event than
+    the sentence stays in the log and is listed as held back with reason codes: never passed on."""
     from dhra import source_roles
 
     decisions = human_decisions(repo)
     recorded = source_roles.roles(repo)
-    out = []
+    occ = relations.occurrences(repo)
+    out: dict = {"rule_version": relations.RULE_VERSION, "allowed": [], "held_back": []}
     for k, e in sorted(decisions.items()):
         if e["decision"] != "supports":
             continue
         l = e["locator"]
-        state, _why = _state_of(repo, e, Locator(l["item_id"], l["rep_id"], l["start"], l["end"]))
-        if state == "approved":
+        loc = Locator(l["item_id"], l["rep_id"], l["start"], l["end"])
+        found, waiting = relations.at_place(repo, loc)
+        target = None
+        if e.get("target_occurrence_id") or e.get("target_type"):
+            target = {"occurrence_id": e.get("target_occurrence_id", ""), "type": e.get("target_type") or "occurrence",
+                      "speaker": e.get("target_speaker", "")}
+        bound = {"relation_id": e.get("relation_id", ""), "relation_version": e.get("relation_version", 0),
+                 "occurrence_id": e.get("target_occurrence_id", ""), "type": e.get("target_type", "")} if e.get("relation_id") else None
+        verdict = relations.judge(place_problem=relations.place_problem(repo, loc, e.get("passage_sha256", "")), last_decision="supports",
+                                  relations=found, candidates=waiting, target=target, bound=bound)
+        if verdict["decision"] == "allow":
             role = recorded.get(l["item_id"])  # passed on with the decision, so a reader sees what kind of source it rests on
-            out.append({"sentence_sha256": k[0], "locator": l, "decided_by": e["actor"], "source_role": role.role if role else ""})
+            entry = {"sentence_sha256": k[0], "locator": l, "decided_by": e["actor"], "source_role": role.role if role else ""}
+            if verdict["relation_id"]:
+                r = next(r for r in found if r.relation_id == verdict["relation_id"])
+                entry["relation"] = {"relation_id": r.relation_id, "version": r.version, "type": r.type, "speaker": r.speaker,
+                                     "publication": r.publication, "event": occ[r.occurrence_id].label if r.occurrence_id in occ else "",
+                                     "event_id": r.occurrence_id, "proposition": r.proposition, "certainty": r.certainty}
+            out["allowed"].append(entry)
+        else:
+            out["held_back"].append({"sentence_sha256": k[0], "locator": l, "reasons": verdict["reasons"], "next_step": verdict["next_step"],
+                                     "problem_relation": verdict["problem_relation"]})
     return out
+
+
+def exportable_support(repo: DHRARepo) -> list[dict]:
+    """What may be passed on as supported: human decisions only, the latest per sentence and passage, and only those still in
+    force and that the relation rule allows (`support_export`)."""
+    return support_export(repo)["allowed"]

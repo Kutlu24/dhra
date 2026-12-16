@@ -14,11 +14,11 @@ import re
 
 from dhra.citation_support import approval_state, human_decisions
 from dhra.citations import _CITATION, _statements, check_answer, locator_problem, short_claims
-from dhra import source_roles
+from dhra import relations, source_roles
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 
-RULE_VERSION = "admission-2"  # 2: a draft that rests only on sources with a recorded role is told apart
+RULE_VERSION = "admission-3"  # 2: roles of sources told apart; 3: relation flags (mixed events, unconfirmed proposals)
 
 # states of a sentence
 HUMAN_APPROVED = "human_approved"      # a person confirmed this sentence against this place, and the place is as it was
@@ -76,6 +76,7 @@ def answer_decision(check: dict) -> dict:
     if check.get("unverified_quotes"):
         reasons.append("quote_not_in_cited_passage")
     reasons += sorted({f"rests_only_on_{r}" for rl in check.get("role_limited") or [] for r in rl["roles"]})
+    reasons += sorted({f"relation_{f}" for rf in check.get("relation_flagged") or [] for f in rf["flags"]})
     return {"rule_version": RULE_VERSION, "state": DRAFT, "evidence_eligible": False, "reasons": reasons,
             "needs_review": bool(reasons)}
 
@@ -118,11 +119,33 @@ def sentence_decisions(repo: DHRARepo, answer: str, shown: list[Locator], passag
                 continue
             places.append(f"{item_id}/{rep_id}:{start}-{end}")
         used = [p.split("/", 1)[0] for p in places]
+        flags = _relation_flags(repo, item["locators"], places)
         limited = tuple(sorted({recorded[i].role for i in used})) if used and all(i in recorded for i in used) else ()
         decided = sentence_state(valid=bool(places), roles=limited, problem=problems[0] if problems else "", approval=approval,
                                  short=any(text.rstrip() == s or _clean(text) == s for s in shorts), cited=bool(item["locators"]))
-        out.append({"sentence": text, "locators": places, "roles": sorted({recorded[i].role for i in used if i in recorded}), **decided})
+        out.append({"sentence": text, "locators": places, "roles": sorted({recorded[i].role for i in used if i in recorded}),
+                    "relation_flags": flags, **decided})
     return out
+
+
+def _relation_flags(repo: DHRARepo, cited: list, valid_places: list[str]) -> list[str]:
+    """What the recorded relations say about the places one sentence cites: `mixed_events` when its places are, by what researchers
+    recorded, about different events (the sentence joins things that are not about the same event), `relation_unverified` when a
+    place has only a model's proposal. Nothing is read from the words; with no records there are no flags."""
+    events, unverified = set(), False
+    for item_id, rep_id, start, end in cited:
+        loc = Locator(item_id, rep_id, int(start), int(end))
+        if f"{item_id}/{rep_id}:{start}-{end}" not in valid_places:
+            continue
+        found, waiting = relations.at_place(repo, loc)
+        events |= {r.occurrence_id for r in found if r.occurrence_id}
+        unverified = unverified or (not found and waiting > 0)
+    return [*(["mixed_events"] if len(events) > 1 else []), *(["relation_unverified"] if unverified else [])]
+
+
+def relation_flagged(repo: DHRARepo, answer: str, shown: list[Locator]) -> list[dict]:
+    """[{"sentence", "flags"}]: the sentences of a model answer whose places the recorded relations call into question."""
+    return [{"sentence": d["sentence"], "flags": d["relation_flags"]} for d in sentence_decisions(repo, answer, shown) if d["relation_flags"]]
 
 
 def role_limited(repo: DHRARepo, answer: str, shown: list[Locator]) -> list[dict]:

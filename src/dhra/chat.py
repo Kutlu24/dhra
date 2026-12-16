@@ -129,6 +129,7 @@ def answer(
     check = check_answer(repo, answer_text, [p.locator for p in found[:max_passages]],
                          passages=list(found[:max_passages]), question=question)
     check["role_limited"] = admission.role_limited(repo, answer_text, [p.locator for p in found[:max_passages]])
+    check["relation_flagged"] = admission.relation_flagged(repo, answer_text, [p.locator for p in found[:max_passages]])
     check["decision"] = admission.answer_decision(check)
     repo.events.append("proposal.checked", purpose="chat_citation", profile=client.config.profile or client.config.model,
                        proposed=len(check["cited"]) + len(check["unknown"]), rejected=len(check["unknown"]),

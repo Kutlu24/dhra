@@ -253,3 +253,12 @@ def test_the_projects_page_offers_a_tab_of_its_own(tmp_path):
     anna = user(app, "anna")
     pid = new_project(anna)
     assert f'href="/p/{pid}/"' in anna.get("/projects").text
+
+
+def test_the_project_list_and_switch_inside_a_tab_leave_the_tabs_project(tmp_path):
+    app = app_at(tmp_path)
+    anna = user(app, "anna")
+    pid = new_project(anna)
+    page = anna.get(f"/p/{pid}/ingest").text
+    assert 'action="/projects/switch"' in page and f'action="/p/{pid}/projects/switch"' not in page  # "back to my own corpus" really leaves
+    assert f'href="/p/{pid}/evidence"' in page

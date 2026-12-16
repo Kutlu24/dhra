@@ -18,8 +18,9 @@ from typing import Any
 
 HEADER = b"x-dhra-project"
 _PREFIX = re.compile(r"^/p/([0-9a-f]{16})(/.*)?$")
-# local, absolute targets only ("/x", not "//host" and not "/static/..", which is the same for every project)
-_LOCAL = re.compile(r"""((?:href|action|src|formaction)\s*=\s*["'])/(?!/|static/)""", re.I)
+# local, absolute targets only ("/x", not "//host"); "/static/.." is the same for every project and "/projects.." is the
+# browser-wide project list and switch, which must leave the tab's project, not stay in it
+_LOCAL = re.compile(r"""((?:href|action|src|formaction)\s*=\s*["'])/(?!/|static/|projects)""", re.I)
 _REFRESH = re.compile(r"""(http-equiv=["']refresh["'][^>]*url=)/(?!/)""", re.I)
 
 

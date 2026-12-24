@@ -16,7 +16,7 @@ import json
 import re
 
 from dhra import signals
-from dhra.citations import _norm, check_answer, verbatim
+from dhra.citations import _EDITORIAL, _norm, check_answer
 from dhra.models import Passage
 from dhra.repo import DHRARepo
 
@@ -160,8 +160,16 @@ _LINE_NUMBER = re.compile(r"(?<!\S)\d{0,3}[05](?!\S)")
 
 
 def _in(quote: str, text: str) -> bool:
-    """Word for word. A quotation of any length counts here, so whole words must match: "men" is not in "women"."""
-    if verbatim(quote, [text]):
-        words = re.findall(r"\w+", quote)
-        return len(words) > 3 or re.search(rf"(?<!\w){re.escape(_norm(quote).strip(' .,;:'))}(?!\w)", _norm(text)) is not None or "…" in quote or "..." in quote
-    return False
+    """Word for word and whole, as the model was asked to copy it: stricter than the rule for prose, where [...] and short joining
+    words are let through. An ellipsis is accepted only if every part around it has three words or more and the parts stand in
+    this order; anything the model put in brackets must stand in the source."""
+    parts = [p.strip(" .,;:") for p in re.split(r"\u2026|\.{3}|\[\s*(?:\u2026|\.{3})\s*\]", quote)]
+    if len(parts) > 1:
+        parts = [p for p in parts if p]
+        if not parts or any(len(re.findall(r"\w+", p)) < 3 for p in parts):
+            return False
+    if not all(re.search(r"\w", p) for p in parts):
+        return False
+    wanted = r"(?!\w).*?".join(r"(?<!\w)" + re.escape(_norm(p).strip()) for p in parts) + r"(?!\w)"
+    # as it stands, and without an editor's sigla such as [A21b] in the source
+    return any(re.search(wanted, _norm(t), re.DOTALL) is not None for t in (text, _EDITORIAL.sub(" ", text)))

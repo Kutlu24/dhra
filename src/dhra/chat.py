@@ -101,6 +101,12 @@ class ChatTurnResult:
     state: str = ""  # dhra.admission.turn_state: draft, not_run, no_results, search_error or model_error
 
 
+def _items_of(history: list[dict]) -> set[str]:
+    """The sources earlier answers rest on. Those answers are sent again with the conversation, in the model's own words, so
+    their sources count when it is decided whether the material may go to this model."""
+    return {p["locator"]["item_id"] for h in history for p in h.get("evidence") or [] if isinstance(p, dict) and p.get("locator")}
+
+
 def answer(
     repo: DHRARepo,
     client: LLMClient | None,
@@ -160,7 +166,7 @@ def answer(
     )
     try:
         answer_text = log_and_complete(client, repo, purpose="chat_answer", messages=messages, task=task,
-                                       item_ids=tuple(sorted({p.locator.item_id for p in shown})),
+                                       item_ids=tuple(sorted({p.locator.item_id for p in shown} | _items_of(history))),
                                        **({"max_tokens": 2048} if style == "claims" else {}),
                                        **({"temperature": temperature} if temperature is not None else {}))
     except LLMError as exc:

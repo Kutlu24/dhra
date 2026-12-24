@@ -204,6 +204,12 @@ _CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'
 _MAX_METADATA_CHARS = 500
 
 
+MAX_TURNS = 60            # of one conversation; the oldest fall away
+MAX_TURN_PASSAGES = 8     # what the chat shows a model for one question
+MAX_PASSAGE_CHARS = 4000  # longer than any passage the search returns
+MAX_TURN_CHARS = 20_000
+
+
 def _clean_history(raw: str) -> list[dict]:
     """The conversation travels through a hidden form field, so it is input
     like any other. Anything not shaped like a turn of this app is dropped.
@@ -219,14 +225,18 @@ def _clean_history(raw: str) -> list[dict]:
         return value if isinstance(value, str) else None
 
     clean: list[dict] = []
-    for turn in turns:
+    for turn in turns[-MAX_TURNS:]:
         if not isinstance(turn, dict) or turn.get("role") not in ("user", "assistant"):
             continue
-        evidence = []
+        evidence, seen = [], set()
         for p in turn.get("evidence") if isinstance(turn.get("evidence"), list) else []:
             loc = p.get("locator") if isinstance(p, dict) else None
             if (isinstance(loc, dict) and all(isinstance(loc.get(k), str) and loc[k].isalnum() for k in ("item_id", "rep_id"))
                     and all(type(loc.get(k)) is int for k in ("start", "end"))):
+                key = tuple(loc[k] for k in ("item_id", "rep_id", "start", "end"))
+                if key in seen or len(seen) >= MAX_TURN_PASSAGES or not 0 <= loc["start"] <= loc["end"] <= loc["start"] + MAX_PASSAGE_CHARS:
+                    continue  # the page resolves every place again: only as many and as long as the chat itself makes
+                seen.add(key)
                 score = p.get("score")
                 evidence.append({
                     "locator": {k: loc[k] for k in ("item_id", "rep_id", "start", "end")},
@@ -236,7 +246,7 @@ def _clean_history(raw: str) -> list[dict]:
                     "source_label": text(p.get("source_label")),
                 })
         clean.append({
-            "role": turn["role"], "text": text(turn.get("text")), "evidence": evidence,
+            "role": turn["role"], "text": (text(turn.get("text")) or "")[:MAX_TURN_CHARS] or None, "evidence": evidence,
             "absence_note": text(turn.get("absence_note")), "llm_error": text(turn.get("llm_error")),
             "search_error": text(turn.get("search_error")), "question": text(turn.get("question")) or "",
             "lang": turn["lang"] if turn.get("lang") in LANGUAGES else "en",

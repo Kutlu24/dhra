@@ -54,6 +54,42 @@ def test_a_short_quotation_must_be_whole_words(repo):
     assert checked(repo, ("Men closed it.", 2, "eight me"))["rows"][0]["quote_state"] == "not_found"
 
 
+@pytest.mark.parametrize("quote, state", [
+    ("The bridge at Tokat … repaired in 1849 after", "found"),
+    ("repaired in 1849 … The bridge at Tokat", "not_found"),     # not in this order
+    ("The governor … paid", "not_found"),                        # a part too short to look up
+    ("The governor did [indeed] pay for the work", "not_found"),  # a word the source does not have
+    ("…", "no_quote"), ("[...]", "no_quote"), ("was repaired in 18", "not_found"),
+])
+def test_a_quotation_must_be_the_sources_own_words(repo, quote, state):
+    assert checked(repo, ("The bridge was repaired.", 1, quote))["rows"][0]["quote_state"] == state
+
+
+def test_sources_of_earlier_answers_count_for_the_classification(repo):
+    from dhra import labels
+    from dhra.chat import _items_of
+
+    history = [{"role": "assistant", "text": "In other words.", "evidence": [{"locator": {"item_id": repo.places[1].item_id}}]}, {"role": "user", "text": "q"}]
+    assert _items_of(history) == {repo.places[1].item_id}
+    seen = {}
+    real = labels.label_of_text
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(labels, "label_of_text", lambda r, content, item_ids=(): seen.update(ids=set(item_ids)) or real(r, content, item_ids))
+        client, _ = _client("The bridge was repaired in 1849 [1].")
+        answer(repo, client, question="When was the bridge at Tokat repaired?", history=history)
+    assert repo.places[1].item_id in seen["ids"]
+
+
+def test_places_in_the_form_are_bounded():
+    from dhra.web.app import MAX_TURN_PASSAGES, MAX_TURNS, _clean_history
+
+    place = lambda a, b: {"locator": {"item_id": "a", "rep_id": "b", "start": a, "end": b}, "text": ""}
+    turn = {"role": "assistant", "text": "x", "evidence": [place(0, 9)] * 50 + [place(0, 10**7), place(9, 3)] + [place(n, n + 5) for n in range(1, 99)]}
+    clean = _clean_history(json.dumps([turn] * 500))
+    assert len(clean) == MAX_TURNS and all(len(t["evidence"]) == MAX_TURN_PASSAGES for t in clean)
+    assert all(p["locator"]["end"] < 200 for p in clean[0]["evidence"])
+
+
 def test_a_number_the_quotation_leaves_out_is_said(repo):
     text = "The Cimbri were a mighty 5 people and held forty 10 towns."
     p = [Passage(locator=repo.places[0], text=text, score=1.0, rationale="")]

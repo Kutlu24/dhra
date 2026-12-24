@@ -65,6 +65,16 @@ def test_a_quotation_must_be_the_sources_own_words(repo, quote, state):
     assert checked(repo, ("The bridge was repaired.", 1, quote))["rows"][0]["quote_state"] == state
 
 
+def test_a_quotation_in_many_parts_costs_little_time():
+    import time
+
+    text, began = "a b c " * 700, time.perf_counter()
+    for parts in (8, 300):
+        assert not claim_answers._in(" … ".join(["a b c"] * (parts - 1) + ["x y z"]), text)
+    assert claim_answers._in("a b c … b c a … c a b", text)
+    assert time.perf_counter() - began < 1
+
+
 def test_sources_of_earlier_answers_count_for_the_classification(repo):
     from dhra import labels
     from dhra.chat import _items_of

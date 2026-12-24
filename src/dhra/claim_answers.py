@@ -22,6 +22,7 @@ from dhra.repo import DHRARepo
 
 MAX_CLAIMS = 20
 MAX_REMARK = 600
+MAX_QUOTE_PARTS = 8  # parts of one quotation joined by ellipses
 
 PROMPT = (
     "You are answering a historian's question using ONLY the numbered evidence excerpts given below, drawn from their own "
@@ -170,6 +171,20 @@ def _in(quote: str, text: str) -> bool:
             return False
     if not all(re.search(r"\w", p) for p in parts):
         return False
-    wanted = r"(?!\w).*?".join(r"(?<!\w)" + re.escape(_norm(p).strip()) for p in parts) + r"(?!\w)"
+    if len(parts) > MAX_QUOTE_PARTS:
+        return False
+    wanted = [re.compile(r"(?<!\w)" + re.escape(_norm(p).strip()) + r"(?!\w)") for p in parts]
     # as it stands, and without an editor's sigla such as [A21b] in the source
-    return any(re.search(wanted, _norm(t), re.DOTALL) is not None for t in (text, _EDITORIAL.sub(" ", text)))
+    return any(_in_order(wanted, _norm(t)) for t in (text, _EDITORIAL.sub(" ", text)))
+
+
+def _in_order(wanted: list[re.Pattern], text: str) -> bool:
+    """Each part after the one before. One search per part, from where the last one ended: the earliest match is always the best
+    one, so nothing has to be tried again (one joined pattern would try every combination)."""
+    at = 0
+    for pattern in wanted:
+        found = pattern.search(text, at)
+        if found is None:
+            return False
+        at = found.end()
+    return True

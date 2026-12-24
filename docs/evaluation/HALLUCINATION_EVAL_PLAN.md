@@ -183,3 +183,25 @@ GPUStack (public texts only), 1 repetition, temperature 0.0, 320 runs, no backen
   honest quoting; a regular expression had paired a closing with the next opening quotation mark). The figures below use the corrected metric.
 - Nothing in this run is a result in the sense of section 2: no human has scored it, the questions are drafts, there is one repetition.
 
+### 2026-12-24, correction to runs 4 and 5
+`run_answers.py` did not pass `--temperature` on to the system `product`. Runs r4 and r5 carry `t07` in their names and 0.7 in their
+headers, but ran at the chat's own 0.0. This is fixed; the files are left as they are. Part of what those runs counted as sentences
+without a citation or as quotations not verbatim came from the check, not from the model: gpt-oss-120b writes places and quotations
+with a non-breaking hyphen (U+2011), and a full stop inside a quotation cut the sentence. The check now reads both.
+
+### 2026-12-24, development run 6 (`results/2026-12-24-dev-r6-glm-*.jsonl`, not in the repository)
+40 development questions, `product` (prose) against the new `product_claims` (claims with quotations), model `glm-4.7-flash`, temperature
+0.0, one repetition, passages found by words only (the university gateway was not reachable). Re-checked with the rules of this date.
+
+| | prose | claims |
+| --- | --- | --- |
+| answers with at least one reason for review | 29 of 40 | 7 of 40 |
+| of these, on questions the corpus cannot answer | 13 of 13 | 1 of 13 |
+| answers without any valid citation | 12 | 0 |
+| answers with a wrong place or a quotation that is not in its excerpt | 1 | 7 |
+| answerable questions the model declined | not counted | 2 of 27 |
+
+In the claims form 50 of 62 quotations stood word for word in the excerpt named, 4 left out a line number of the edition, 8 did not. So
+the claims form replaces general marks by fewer and specific ones; it also asks for more quotations and thereby shows more wrong ones.
+This says nothing about whether the claims are true: no person has scored them, the questions are drafts, and it is one model, one
+run. The university models are to be compared in the same way before anything is concluded about them.

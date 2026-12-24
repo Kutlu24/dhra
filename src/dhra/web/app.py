@@ -61,14 +61,15 @@ from starlette.types import ASGIApp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from dhra import descent_candidates
+from dhra import claim_answers, descent_candidates, second_look
 from dhra.semantic import Embedder, SemanticError
 from dhra.accounts import Account, AccountsError, AccountStore
 from dhra.aggregate import aggregate_by_source
 from dhra.annotation import add_annotation, annotations_for
 from dhra.bias import compute_bias_report
-from dhra.chat import answer as chat_answer, is_strict as chat_is_strict
-from dhra.citations import annotate as mark_unsourced
+from dhra.chat import answer as chat_answer, answer_style, check_turn, is_strict as chat_is_strict
+from dhra.citation_support import approval_state, human_decisions
+from dhra.citations import annotate as mark_unsourced, cited_statements
 from dhra.disconfirm import propose_and_run_disconfirmation
 from dhra.drafting import list_drafts
 from dhra.evidence import search as evidence_search
@@ -95,7 +96,7 @@ from dhra.interchange import standards
 from dhra.rerank import RerankConfig
 from dhra.semantic import EmbedConfig
 from dhra.llm import LLMClient, LLMConfig, LLMError, LLMProfile, load_profiles
-from dhra.models import ExclusionReason, Locator
+from dhra.models import ExclusionReason, Locator, Passage
 from dhra.peer_review import review_paper
 from dhra.provenance import claim_provenance
 from dhra.repo import DHRARepo
@@ -203,24 +204,10 @@ _CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'
 _MAX_METADATA_CHARS = 500
 
 
-def _clean_check(raw: object) -> dict | None:
-    if not isinstance(raw, dict):
-        return None
-
-    def entries(key: str) -> list:
-        return raw[key] if isinstance(raw.get(key), list) else []
-
-    return {
-        "cited": [{"locator": c["locator"], "status": c["status"]} for c in entries("cited")
-                  if isinstance(c, dict) and isinstance(c.get("locator"), str) and isinstance(c.get("status"), str)],
-        "unknown": [u for u in entries("unknown") if isinstance(u, str)],
-        "uncited": [u for u in entries("uncited") if isinstance(u, str)],
-    }
-
-
 def _clean_history(raw: str) -> list[dict]:
     """The conversation travels through a hidden form field, so it is input
-    like any other. Anything not shaped like a turn of this app is dropped."""
+    like any other. Anything not shaped like a turn of this app is dropped.
+    The checks do not travel with it: `_judge_turns` makes them again."""
     try:
         turns = json.loads(raw)
     except (ValueError, RecursionError):
@@ -251,7 +238,9 @@ def _clean_history(raw: str) -> list[dict]:
         clean.append({
             "role": turn["role"], "text": text(turn.get("text")), "evidence": evidence,
             "absence_note": text(turn.get("absence_note")), "llm_error": text(turn.get("llm_error")),
-            "check": _clean_check(turn.get("check")),
+            "search_error": text(turn.get("search_error")), "question": text(turn.get("question")) or "",
+            "lang": turn["lang"] if turn.get("lang") in LANGUAGES else "en",
+            "structured": claim_answers.clean(turn.get("structured")),
         })
     return clean
 
@@ -1047,7 +1036,7 @@ def build_app(
                 except ModelGatewayError as exc:
                     client, model_error = None, str(exc)
         lang = resolve_language(request.cookies.get(LANGUAGE_COOKIE))
-        result = chat_answer(repo, client, question=message, history=history, lang=lang)
+        result = chat_answer(repo, client, question=message, history=history, lang=lang, style=answer_style())
 
         # Evidence-first cards need score/rationale/source alongside the
         # excerpt -- Passage already carries all three, this just stops
@@ -1065,17 +1054,85 @@ def build_app(
         ]
         new_turns = [
             {"role": "user", "text": message},
-            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "search_error": result.search_error, "state": result.state, "check": result.check,
-             "segments": mark_unsourced(result.answer) if result.answer else None,
-             "problem": bool(result.check and (result.check["unknown"] or result.check["unverified_quotes"])),
-             "strict": chat_is_strict(getattr(_selected_profile(request), "id", "") if client is not None else "")},
+            {"role": "assistant", "text": result.answer, "evidence": evidence_dicts, "absence_note": result.absence_note, "llm_error": result.llm_error, "search_error": result.search_error, "state": result.state,
+             "question": message, "lang": lang, "structured": result.structured},
         ]
-        updated_history = history + new_turns
+        return _chat_answer_page(request, repo, history + new_turns, configured=client is not None or model_error is not None,
+                                 model_error=model_error, selected=llm_model_id)
+
+    def _judge_turns(repo: DHRARepo, turns: list[dict], strict: bool) -> list[dict]:
+        """Each model answer with its checks, made anew from the answer and the sources as they are now. An earlier answer keeps
+        its warnings when the conversation goes on, and a check that came back through the form is never believed."""
+        out, decisions = [], human_decisions(repo)
+        for turn in turns:
+            if turn["role"] != "assistant" or not turn.get("text"):
+                out.append(turn)
+                continue
+            passages = []
+            for p in turn["evidence"]:
+                locator = Locator(**p["locator"])
+                try:
+                    passages.append(Passage(locator=locator, text=repo.resolve(locator).text, score=0.0, rationale=""))
+                except ValueError:  # the source is gone: nothing can rest on it any more
+                    continue
+            structured, places = turn.get("structured"), {claim_answers.place(p): p.locator for p in passages}
+            check = check_turn(repo, turn["text"], structured, passages, question=turn.get("question", ""), lang=turn.get("lang", "en"))
+            for row in check.get("rows", []):
+                locator = places.get(row["place"])
+                row["form_place"] = f"{locator.item_id},{locator.rep_id},{locator.start},{locator.end}" if locator else ""
+                row["approval"] = approval_state(repo, row["claim"], locator, decisions)[0] if locator else ""
+            out.append({**turn, "check": check, "strict": strict, "segments": None if structured else mark_unsourced(turn["text"]),
+                        "problem": bool(check["unknown"] or check["unverified_quotes"])})
+        return out
+
+    def _chat_answer_page(request: Request, repo: DHRARepo, turns: list[dict], *, configured: bool, model_error: str | None = None,
+                          selected: str = "", second: dict | None = None, second_error: str = "") -> HTMLResponse:
+        strict = chat_is_strict(getattr(_selected_profile(request), "id", "") if configured else "")
         return templates.TemplateResponse(
             request,
             "chat.html",
-            _ctx("chat", request, history=updated_history, history_json=json.dumps(updated_history), quota_row=_quota_row(request), source_roles=source_roles.roles(repo), llm_configured=client is not None or model_error is not None, model_error=model_error, selected_llm_model=llm_model_id),
+            _ctx("chat", request, history=_judge_turns(repo, turns, strict), history_json=json.dumps(turns), quota_row=_quota_row(request), source_roles=source_roles.roles(repo), llm_configured=configured, model_error=model_error, selected_llm_model=selected,
+                 second=second, second_error=second_error),
         )
+
+    @app.post("/chat/second-look", response_class=HTMLResponse)
+    def chat_second_look(request: Request, history_json: str = Form("[]"), turn: int = Form(...)) -> HTMLResponse:
+        """A model reads the claims of one answer beside their passages and says which to check first (`dhra.second_look`). It is
+        asked only when the person presses the button, and nothing it says is recorded as support."""
+        repo = _current_repo(request)
+        turns = _clean_history(history_json)
+        if not 0 <= turn < len(turns) or not turns[turn].get("text"):
+            raise HTTPException(status_code=400, detail="There is no such answer in this conversation.")
+        client = _llm_client_or_none(request)
+        if client is None:
+            return _chat_answer_page(request, repo, turns, configured=False, second_error="second.no_model")
+        judged = _judge_turns(repo, turns, False)[turn]
+        pairs = _claims_with_places(judged)[:second_look.MAX_PAIRS]
+        if not pairs:
+            return _chat_answer_page(request, repo, turns, configured=True, second_error="second.nothing")
+        try:
+            found = second_look.look(repo, client, pairs)
+        except LLMError as exc:  # the backend failed, a limit was reached, or the material may not be sent there
+            return _chat_answer_page(request, repo, turns, configured=True, model_error=str(exc))
+        rows = [{"claim": c, "place": f"{l.item_id},{l.rep_id},{l.start},{l.end}", "text": repo.resolve(l).text, **f} for (c, l), f in zip(pairs, found)]
+        order = {second_look.LOOK_FIRST: 0, second_look.NOT_READ: 1, second_look.NOTHING_NOTED: 2}
+        return _chat_answer_page(request, repo, turns, configured=True, second={
+            "turn": turn, "model": client.config.profile or client.config.model, "rows": sorted(rows, key=lambda r: order[r["state"]])})
+
+    def _claims_with_places(turn: dict) -> list[tuple[str, Locator]]:
+        """The claims of a judged answer that have a valid place, one pair for each place."""
+        if turn.get("structured"):
+            wanted = [(r["claim"], r["place"]) for r in turn["check"]["rows"] if r["valid_place"]]
+        else:
+            valid = {c["locator"] for c in turn["check"]["cited"]}
+            wanted = [(s, p) for s, places in cited_statements(turn["text"]) for p in places if p in valid]
+        out = []
+        for claim, where in wanted:
+            item_id, _, rest = where.partition("/")
+            rep_id, _, span = rest.partition(":")
+            start, _, end = span.partition("-")
+            out.append((claim, Locator(item_id, rep_id, int(start), int(end))))
+        return out
 
     # --- Ingestion: manual_upload only (real network acquisition, e.g.
     # Zenodo, is ASK-gated and only reachable via dhra.mcp_server so far --

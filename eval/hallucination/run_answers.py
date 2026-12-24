@@ -10,6 +10,8 @@ Systems
   product      dhra.chat.answer exactly as the web chat calls it. Since 2026-12-11 the chat finds passages by words and, where
                DHRA_EMBED_*/DHRA_RERANK_* are set, by meaning with a reranker. Runs r1-r3 were made before that change, when the
                chat searched the whole question as a literal phrase; that behaviour is now `product_literal`.
+               Until 2026-12-24 this system ignored --temperature: r4 and r5 ran at the chat's own 0.0, whatever their name says.
+  product_claims   the same with style="claims": the answer is a list of claims, each with a quotation that code looks up.
   product_literal  dhra.chat.answer with retrieval="literal" (the chat as it was until 2026-12-11).
   words        the same prompt and the same citation check, but the passages come from BM25 word search
                (dhra.hybrid, no embedding model), top 8 chunks. This is the retrieval a normal RAG would use.
@@ -107,11 +109,13 @@ def run_one(repo: DHRARepo, client, system: str, q: dict, temperature: float, ta
     began = time.monotonic()
     out: dict = {"retrieved": [], "answer": None, "check": None, "llm_error": None, "note": None}
     try:
-        if system in ("product", "product_literal"):
+        if system in ("product", "product_claims", "product_literal"):
             r = chat_answer(repo, client, question=q["question"], history=[], lang=lang, task=task,
+                            style="claims" if system == "product_claims" else "prose", temperature=temperature,
                             retrieval="literal" if system == "product_literal" else "hybrid")
             out["retrieved"] = shown(r.evidence)
             out["answer"], out["check"], out["llm_error"] = r.answer, r.check, r.llm_error
+            out["structured"] = r.structured
             if not r.evidence:
                 out["note"] = "no evidence found: the chat gave no answer"
         elif system == "words":

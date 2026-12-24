@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from markupsafe import Markup
 
+from dhra.web.i18n_chat_checks import CHAT_CHECKS
 from dhra.web.i18n_it import IT
 from dhra.web.i18n_scholarship import SCHOLARSHIP
 
@@ -247,7 +248,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.short_claims": "These very short statements are too short to check against a source, so treat them as unverified:",
         "chat.role_limited": "These sentences rest only on sources a researcher recorded as satire, a repeat of another report, a secondary summary or a transcription. Treat them as no first-hand support:",
         "chat.search_error": "The search failed, so nothing was looked up. This is not the same as finding nothing.",
-        "chat.problem_banner": "Warning: this answer cites a place that was not shown to the model, or puts in quotation marks words that are in no excerpt. Do not rely on it without checking the excerpts above.",
         "chat.show_anyway": "Show the answer anyway",
         "chat.unsourced_badge": "no source",
         "chat.unsourced_title": "This sentence cites no excerpt",
@@ -1147,7 +1147,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.short_claims": "Diese sehr kurzen Aussagen sind zu kurz, um sie gegen eine Quelle zu prüfen; betrachten Sie sie als ungeprüft:",
         "chat.role_limited": "Diese Sätze stützen sich nur auf Quellen, die eine Forscherin oder ein Forscher als Satire, Wiederholung eines anderen Berichts, sekundäre Zusammenfassung oder Abschrift erfasst hat. Betrachten Sie sie nicht als Beleg aus erster Hand:",
         "chat.search_error": "Die Suche ist fehlgeschlagen, es wurde also nichts nachgeschlagen. Das ist nicht dasselbe wie nichts zu finden.",
-        "chat.problem_banner": "Warnung: Diese Antwort nennt eine Stelle, die dem Modell nicht gezeigt wurde, oder setzt Wörter in Anführungszeichen, die in keinem Auszug stehen. Nicht ohne Prüfung der Auszüge oben verwenden.",
         "chat.show_anyway": "Antwort trotzdem anzeigen",
         "chat.unsourced_badge": "ohne Quelle",
         "chat.unsourced_title": "Dieser Satz nennt keinen Auszug",
@@ -2061,7 +2060,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.short_claims": "Ces affirmations très courtes sont trop brèves pour être vérifiées par rapport à une source ; considérez-les comme non vérifiées :",
         "chat.role_limited": "Ces phrases reposent uniquement sur des sources qu'un chercheur a enregistrées comme satire, répétition d'un autre rapport, résumé secondaire ou transcription. Ne les considérez pas comme un appui de première main :",
         "chat.search_error": "La recherche a échoué ; rien n'a donc été consulté. Ce n'est pas la même chose que ne rien trouver.",
-        "chat.problem_banner": "Attention : cette réponse cite un passage qui n'a pas été montré au modèle, ou met entre guillemets des mots qui ne figurent dans aucun extrait. Ne pas s'y fier sans vérifier les extraits ci-dessus.",
         "chat.show_anyway": "Afficher quand même la réponse",
         "chat.unsourced_badge": "sans source",
         "chat.unsourced_title": "Cette phrase ne cite aucun extrait",
@@ -3573,6 +3571,10 @@ TRANSLATIONS["it"] = IT
 
 for _language, _texts in SCHOLARSHIP.items():
     TRANSLATIONS[_language].update(_texts)
+
+for _key, _by_language in CHAT_CHECKS.items():
+    for _language, _text in zip(("en", "de", "fr", "it"), _by_language):
+        TRANSLATIONS[_language][_key] = _text
 
 
 def translate(lang: str, key: str, **kwargs: object) -> Markup:

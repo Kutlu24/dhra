@@ -1362,3 +1362,21 @@ a.stat-tile:hover, a.stat-tile:focus-visible { outline: 2px solid currentColor; 
 button.role-card { all: unset; cursor: pointer; display: block; width: 100%; }
 button.role-card:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 button.role-card strong, button.role-card span { display: block; }
+
+/* Chat answers claim by claim: the model's statement beside the words of the source. */
+.claim-rows { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .75rem; }
+.claim-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem 1.25rem; padding: .85rem 1rem; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: var(--radius); }
+.claim-row[data-state="look"] { border-left-color: var(--amber); }
+.claim-row[data-state="bad"] { border-left-color: var(--red); }
+.claim-row p, .claim-row blockquote { margin: .15rem 0; overflow-wrap: anywhere; }
+.claim-row blockquote { padding: 0; border: 0; font-family: var(--font-serif); }
+.claim-row code { font-size: .68rem; overflow-wrap: anywhere; }
+.claim-row__label { font-size: .75rem; font-weight: 700; color: var(--text-muted); }
+.claim-row .claim-row__state { font-size: .82rem; color: var(--text-muted); }
+.claim-row[data-state="bad"] .claim-row__state { color: inherit; font-weight: 700; }
+.claim-row__look, .claim-row__decide, .claim-row__decided { grid-column: 1 / -1; font-size: .87rem; }
+.claim-row__look ul { margin: .2rem 0 0; }
+.second-look-ask { margin-top: .75rem; }
+.second-look { margin-top: 1rem; }
+.second-look li { margin-bottom: .75rem; }
+@media (max-width: 640px) { .claim-row { grid-template-columns: minmax(0, 1fr); } }

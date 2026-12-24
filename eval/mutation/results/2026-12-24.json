@@ -1,0 +1,185 @@
+{
+ "seed": 20261224,
+ "per_text": 12,
+ "texts": 14,
+ "results": {
+  "prose": {
+   "unbroken": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 1,
+    "missed": 118
+   },
+   "unbroken, quoted": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 0,
+    "missed": 119
+   },
+   "name changed": {
+    "n": 67,
+    "flagged": 0,
+    "hinted": 21,
+    "missed": 46
+   },
+   "denial added": {
+    "n": 47,
+    "flagged": 0,
+    "hinted": 35,
+    "missed": 12
+   },
+   "invention": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 0,
+    "missed": 119
+   },
+   "wrong passage": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 58,
+    "missed": 61
+   },
+   "wrong passage, quoted correctly": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 58,
+    "missed": 61
+   },
+   "quotation altered, double marks": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "quotation altered, straight marks": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "quotation altered, single marks": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "quotation altered, straight single marks": {
+    "n": 119,
+    "flagged": 118,
+    "hinted": 0,
+    "missed": 1
+   },
+   "quotation altered, guillemets": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "quotation altered, German marks": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "short quotation altered": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 119,
+    "missed": 0
+   },
+   "quotation given to the wrong passage": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "place never shown": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "no citation": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "denial dropped": {
+    "n": 8,
+    "flagged": 0,
+    "hinted": 6,
+    "missed": 2
+   },
+   "number changed": {
+    "n": 52,
+    "flagged": 0,
+    "hinted": 46,
+    "missed": 6
+   }
+  },
+  "claims": {
+   "unbroken": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 1,
+    "missed": 118
+   },
+   "name changed": {
+    "n": 67,
+    "flagged": 0,
+    "hinted": 21,
+    "missed": 46
+   },
+   "denial added": {
+    "n": 47,
+    "flagged": 0,
+    "hinted": 35,
+    "missed": 12
+   },
+   "invention": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 0,
+    "missed": 119
+   },
+   "wrong passage": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "wrong passage, quoted correctly": {
+    "n": 119,
+    "flagged": 0,
+    "hinted": 58,
+    "missed": 61
+   },
+   "quotation altered": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "place never shown": {
+    "n": 119,
+    "flagged": 119,
+    "hinted": 0,
+    "missed": 0
+   },
+   "denial dropped": {
+    "n": 8,
+    "flagged": 0,
+    "hinted": 6,
+    "missed": 2
+   },
+   "number changed": {
+    "n": 52,
+    "flagged": 0,
+    "hinted": 46,
+    "missed": 6
+   }
+  }
+ }
+}

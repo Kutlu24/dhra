@@ -13,9 +13,10 @@ import re
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 
-_CITATION = re.compile(r"([0-9A-Za-z_-]+)/([0-9A-Za-z_-]+):(\d+)-(\d+)")
+_DASH = "\u2010\u2011\u2012\u2013\u2014\u2212"  # some models write a place as 12\u201134; the place is the same
+_CITATION = re.compile(rf"([0-9A-Za-z_-]+)/([0-9A-Za-z_-]+):(\d+)[-{_DASH}](\d+)")
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？؟])\s+|\n+")
-_LEADING = re.compile(r"^\s*(?:\[[^\]]*\d+-\d+[^\]]*\]\s*[.,;]?\s*)+")
+_LEADING = re.compile(r"^\s*(?:\[[^\]]*\d+[-\u2010-\u2014\u2212]\d+[^\]]*\]\s*[.,;]?\s*)+")
 MIN_WORDS = 4  # shorter fragments (headings, "Yes.") are not counted as statements
 
 
@@ -36,17 +37,30 @@ def claim_marks(repo: DHRARepo, spans: list[tuple[str, int, int]]) -> list[str]:
 
 
 _PAIRS = [re.compile(r"\u201c([^\u201c\u201d]+)\u201d"), re.compile(r"\u00ab([^\u00ab\u00bb]+)\u00bb"),
-          re.compile(r"\u201e([^\u201e\u201c\u201d]+)[\u201c\u201d]")]
+          re.compile(r"\u00bb([^\u00ab\u00bb]+)\u00ab"), re.compile(r"\u201e([^\u201e\u201c\u201d]+)[\u201c\u201d]"),
+          # single marks: an opening mark never follows a letter and a closing one is never followed by one, so the
+          # apostrophes of "don't" and "the king's men" open and close nothing; '75 is a year, not a quotation
+          re.compile(r"(?<!\w)\u2018(?=\S)((?:[^\u2018\u2019\n]|(?<=\w)\u2019(?=\w))+)\u2019(?!\w)"),
+          re.compile(r"\u201a(?=\S)((?:[^\u201a\u2018\u2019\n]|(?<=\w)\u2019(?=\w))+)[\u2018\u2019](?!\w)"),
+          re.compile(r"\u2039([^\u2039\u203a\n]+)\u203a"),
+          re.compile(r"(?<!\w)'(?=[^\s\d'])((?:[^'\n]|(?<=\w)'(?=\w))+)(?<=[^\s])'(?!\w)")]
 _EDITORIAL = re.compile(r"\s*\[[^\]\s]{1,12}\]\s*")  # short bracketed sigla such as [A21b] or [12]
 _ELLIPSIS_OR_BRACKET = re.compile(r"\u2026|\.{3}|\[[^\]]*\]")
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).casefold().replace("\u2019", "'").replace("\u2018", "'")
+    """For comparing words: white space, letter case and the typographer's choices (kind of dash and of quotation mark, soft
+    hyphens) do not make a quotation false. Every letter, digit and other mark still counts."""
+    text = re.sub(r"[\u00ad\u200b\u2060]", "", text)
+    text = re.sub(r"[\u2018\u2019\u201a\u201b]", "'", text)
+    text = re.sub(r"[\u201c\u201d\u201e\u00ab\u00bb]", '"', text)
+    text = re.sub(r"\s*[\u2013\u2014]\s*|\s+--?\s+|--", " - ", text)
+    text = re.sub(r"[\u2010\u2011\u2012\u2212]", "-", text)
+    return re.sub(r"\s+", " ", text).casefold()
 
 
-def _quotes(text: str) -> list[tuple[str, int]]:
-    """(quoted words, position in `text`) for every quotation of at least MIN_WORDS words; `text` has no markdown stress."""
+def _quotes(text: str, least: int = MIN_WORDS, most: int | None = None) -> list[tuple[str, int]]:
+    """(quoted words, position in `text`) for every quotation of `least` to `most` words; `text` has no markdown stress."""
     found: list[tuple[str, int]] = []
     for pair in _PAIRS:
         found += [(m.group(1), m.start(1)) for m in pair.finditer(text)]
@@ -60,7 +74,7 @@ def _quotes(text: str) -> list[tuple[str, int]]:
     spans = []
     for raw, pos in found:
         inner = _CITATION.sub("", raw).strip(" .,;:")
-        if len(re.findall(r"\w+", inner)) >= MIN_WORDS:
+        if least <= len(re.findall(r"\w+", inner)) <= (most or 10**9):
             spans.append((inner, pos))
     return spans
 
@@ -76,9 +90,20 @@ def verbatim(span: str, passages: list[str]) -> bool:
     literally in one shown passage. Joining fragments with an ellipsis is an honest way to quote; inventing words
     inside a fragment is not."""
     fragments = [f.strip(" .,;:") for f in _ELLIPSIS_OR_BRACKET.split(span)]
-    fragments = [f for f in fragments if len(re.findall(r"\w+", f)) >= 3]
+    # connecting words of one or two between ellipses are let through, unless the quotation has nothing longer
+    fragments = [f for f in fragments if len(re.findall(r"\w+", f)) >= 3] or [f for f in fragments if re.search(r"\w", f)]
     texts = [_norm(_EDITORIAL.sub(" ", p)) for p in passages]  # an editor's [A21b] inside a passage does not make a quotation false
     return all(any(_norm(_EDITORIAL.sub(" ", f)) in t for t in texts) for f in fragments) if fragments else True
+
+
+def _quoted_ranges(text: str) -> list[tuple[int, int]]:
+    """Where quotations in double marks stand, line by line (an unpaired mark reaches no further than its line)."""
+    ranges = []
+    for line in re.finditer(r"[^\n]+", text):
+        for pattern in (r"\u201c[^\u201c\u201d]*\u201d", r"\u00ab[^\u00ab\u00bb]*\u00bb", r"\u201e[^\u201e\u201c\u201d]*[\u201c\u201d]",
+                        *([r'"[^"]*"'] if line.group().count('"') % 2 == 0 else [])):
+            ranges += [(line.start() + m.start(), line.start() + m.end()) for m in re.finditer(pattern, line.group())]
+    return ranges
 
 
 def _statements(answer: str) -> list[dict]:
@@ -86,7 +111,10 @@ def _statements(answer: str) -> list[dict]:
     as one (else ""), "cited": whether it carries a citation, "locators": the (item, rep, start, end) strings it carries --
     its own, plus any set after the full stop that follows it, never those of another sentence}."""
     pieces, last = [], 0
+    quoted = _quoted_ranges(answer)
     for m in _SENTENCE_END.finditer(answer):
+        if "\n" not in m.group() and any(a < m.start() and m.end() < b for a, b in quoted):
+            continue  # a full stop inside a quotation does not end the sentence that quotes
         pieces.append((answer[last:m.start()], m.group()))
         last = m.end()
     pieces.append((answer[last:], ""))
@@ -111,6 +139,12 @@ def _statements(answer: str) -> list[dict]:
             item["statement"] = part.strip()
         items.append(item)
     return items
+
+
+def cited_statements(answer: str) -> list[tuple[str, list[str]]]:
+    """[(sentence without its citations, [place])] for every statement that cites something."""
+    return [(" ".join(re.sub(r"[\[\u3010]\s*[\]\u3011]", "", _CITATION.sub("", i["statement"])).split()), [f"{a}/{b}:{c}-{d}" for a, b, c, d in i["locators"]])
+            for i in _statements(answer.replace("**", "").replace("__", "")) if i["statement"] and i["cited"]]
 
 
 def annotate(answer: str) -> list[dict]:
@@ -158,7 +192,7 @@ def short_claims(answer: str) -> list[str]:
 def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: list[Passage] | None = None,
                  question: str = "") -> dict:
     """{"cited": [{"locator", "status"}], "unknown": [locator], "uncited": [sentence], "cites_nothing": bool,
-     "unverified_quotes": [span], "unknown_reasons": {locator: reason}, "short_claims": [sentence],
+     "unverified_quotes": [span], "misplaced_quotes": [span], "short_quotes": [span], "unknown_reasons": {locator: reason}, "short_claims": [sentence],
      "no_valid_citation": bool}
 
     A cited place counts only if the model was shown it and it still resolves (`locator_problem`); every other one is
@@ -168,7 +202,9 @@ def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: li
     `passages`: the excerpts the model was shown. Given them, every quoted span of the answer must stand literally in
     the passage its own sentence cites (a quotation joined with an ellipsis counts if each part does); a quotation in a
     sentence that cites nothing may stand in any shown passage. The spans that do not are listed. Words the answer
-    quotes from the user's own `question` are not quotations of the corpus and are left out."""
+    quotes from the user's own `question` are not quotations of the corpus and are left out. `misplaced_quotes` are those of
+    them whose words do stand in another passage that was shown: the words are real, the source named for them is not.
+    `short_quotes`: quoted words (two or three) that are not in the passage; often a term or a title, so only worth a look."""
     known = {(l.item_id, l.rep_id, l.start, l.end) for l in shown}
     cited: dict[tuple, None] = {}
     unknown: dict[str, str] = {}
@@ -182,6 +218,7 @@ def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: li
                 unknown[f"{item_id}/{rep_id}:{start}-{end}"] = problem
     statements = [i for i in _statements(answer) if i["statement"]]
     marks = claim_marks(repo, [(rep, start, end) for _, rep, start, end in cited])
+    unverified = [] if passages is None else _unverified_quotes(answer, passages, question, cited)
     return {
         "cited": [{"locator": f"{i}/{r}:{s}-{e}", "status": m} for (i, r, s, e), m in zip(cited, marks)],
         "unknown": list(unknown),
@@ -190,11 +227,14 @@ def check_answer(repo: DHRARepo, answer: str, shown: list[Locator], passages: li
         "cites_nothing": bool(statements) and not any(i["cited"] for i in statements) and not unknown,
         "no_valid_citation": bool(answer.strip()) and not cited,
         "short_claims": short_claims(answer),
-        "unverified_quotes": [] if passages is None else _unverified_quotes(answer, passages, question, cited),
+        "unverified_quotes": unverified,
+        "misplaced_quotes": [q for q in unverified if verbatim(q, [p.text for p in passages or []])],
+        "short_quotes": [] if passages is None else _unverified_quotes(answer, passages, question, cited, 2, MIN_WORDS - 1),
     }
 
 
-def _unverified_quotes(answer: str, passages: list[Passage], question: str, cited: dict[tuple, None]) -> list[str]:
+def _unverified_quotes(answer: str, passages: list[Passage], question: str, cited: dict[tuple, None],
+                       least: int = MIN_WORDS, most: int | None = None) -> list[str]:
     """Quotations that stand in no passage they may stand in: the passages their own sentence cites (cited and valid), or,
     where that sentence cites none, any shown passage."""
     clean = answer.replace("**", "").replace("__", "")
@@ -205,7 +245,7 @@ def _unverified_quotes(answer: str, passages: list[Passage], question: str, cite
         pieces.append((offset, offset + len(item["raw"]), item["locators"]))
         offset += len(item["raw"])
     out = []
-    for quote, pos in _quotes(clean):
+    for quote, pos in _quotes(clean, least, most):
         if _norm(quote) in _norm(question):
             continue
         end = pos + len(quote)

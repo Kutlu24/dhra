@@ -1,5 +1,25 @@
 {% extends "base.html" %}
 {% from "macros/cards.html" import evidence_card, page_head with context %}
+{% macro look_list(found) %}{% for d in found %}<li>{{ t('look.' ~ d.kind) }} <q>{{ d.words | join(', ') }}</q></li>{% endfor %}{% endmacro %}
+{% macro answer_body(turn) %}
+{% if turn.structured %}
+  {% if turn.check.rows %}<p class="muted">{{ t('claims.lede') }}</p>{% endif %}
+  <ol class="claim-rows">{% for r in turn.check.rows %}
+    <li class="claim-row" data-state="{{ 'bad' if not r.valid_place or r.quote_state in ('not_found', 'elsewhere') else 'look' if r.look or r.quote_state in ('no_quote', 'numbers_left_out') else 'open' }}">
+      <div class="claim-row__claim"><span class="claim-row__label">{{ t('claims.model_says') }}</span><p>{{ r.claim }}</p></div>
+      <div class="claim-row__source"><span class="claim-row__label">{{ t('claims.source_says') }}</span>
+        {% if r.quote_state != 'no_quote' %}<blockquote>{{ r.quote }}</blockquote>{% endif %}
+        <p class="claim-row__state">{{ t('claims.quote_' ~ r.quote_state) }}{% if not r.valid_place %} {{ t('claims.no_place') }}{% endif %}</p>
+        {% if r.valid_place %}<code>{{ r.place }}</code>{% endif %}
+      </div>
+      {% if r.look %}<div class="claim-row__look"><strong>{{ t('look.title') }}</strong><ul>{{ look_list(r.look) }}</ul></div>{% endif %}
+      {% if r.approval == 'approved' %}<p class="claim-row__decided">{{ t('claims.approved') }}</p>{% elif r.approval == 'rejected' %}<p class="claim-row__decided">{{ t('claims.rejected') }}</p>
+      {% elif r.form_place %}<form method="post" action="/support/check" target="_blank" class="claim-row__decide"><input type="hidden" name="sentence" value="{{ r.claim }}"><input type="hidden" name="place" value="{{ r.form_place }}"><button type="submit" class="secondary">{{ t('claims.decide') }}</button></form>{% endif %}
+    </li>{% endfor %}</ol>
+  {% if turn.structured.cut_off %}<p class="muted">{{ t('claims.cut_off') }}</p>{% endif %}
+  {% if turn.structured.not_answered %}<p class="claim-remark"><strong>{{ t('claims.not_answered') }}</strong> {{ turn.structured.not_answered }}</p>{% endif %}
+{% else %}<p>{% if turn.segments %}{% for seg in turn.segments %}{% if seg.unsourced %}<span class="unsourced" title="{{ t('chat.unsourced_title') }}">{{ seg.text }}</span><span class="unsourced-badge">{{ t('chat.unsourced_badge') }}</span>{% else %}{{ seg.text }}{% endif %}{% endfor %}{% else %}{{ turn.text }}{% endif %}</p>{% endif %}
+{% endmacro %}
 {% block title %}Chat -- DHRA{% endblock %}
 {% block description %}Ask questions about your corpus and get answers grounded in a real search, cited by locator. No evidence, no answer -- the model never guesses.{% endblock %}
 {% block content %}
@@ -8,6 +28,7 @@
 {% if model_error is defined and model_error %}
 <div class="warning">{{ model_error }}</div>
 {% endif %}
+{% if second_error is defined and second_error %}<div class="warning">{{ t(second_error) }}</div>{% endif %}
 {% if not llm_configured %}
 <div class="warning">{{ t('chat.not_configured') | safe }}</div>
 {% endif %}
@@ -45,12 +66,12 @@
             {% if turn.problem and turn.strict %}<details class="held-back"><summary>{{ t('chat.show_anyway') }}</summary>
             <div class="narrative">
               <div class="badge">{{ t('chat.generated_badge') }}</div>
-              <p>{% if turn.segments %}{% for seg in turn.segments %}{% if seg.unsourced %}<span class="unsourced" title="{{ t('chat.unsourced_title') }}">{{ seg.text }}</span><span class="unsourced-badge">{{ t('chat.unsourced_badge') }}</span>{% else %}{{ seg.text }}{% endif %}{% endfor %}{% else %}{{ turn.text }}{% endif %}</p>
+              {{ answer_body(turn) }}
             </div>
             </details>{% else %}
             <div class="narrative">
               <div class="badge">{{ t('chat.generated_badge') }}</div>
-              <p>{% if turn.segments %}{% for seg in turn.segments %}{% if seg.unsourced %}<span class="unsourced" title="{{ t('chat.unsourced_title') }}">{{ seg.text }}</span><span class="unsourced-badge">{{ t('chat.unsourced_badge') }}</span>{% else %}{{ seg.text }}{% endif %}{% endfor %}{% else %}{{ turn.text }}{% endif %}</p>
+              {{ answer_body(turn) }}
             </div>
             {% endif %}
             {% if turn.check and (turn.check.cites_nothing or (turn.check.no_valid_citation and not turn.check.unknown)) %}<p class="muted">{{ t('chat.cites_nothing') }}</p>{% endif %}
@@ -61,10 +82,20 @@
             <div class="{{ 'warning' if turn.check.unknown or turn.check.uncited or turn.check.unverified_quotes else 'muted' }}">
               <p>{{ t('chat.check_note') }}</p>
               {% if turn.check.unknown %}<p><strong>{{ t('chat.check_unknown') }}</strong> {% for u in turn.check.unknown %}<code>{{ u }}</code> {% endfor %}</p>{% endif %}
-              {% if turn.check.unverified_quotes %}<p><strong>{{ t('chat.check_quotes') }}</strong></p><ul>{% for u in turn.check.unverified_quotes %}<li>&ldquo;{{ u }}&rdquo;</li>{% endfor %}</ul>{% endif %}
+              {% if not turn.structured %}{% for key, quotes in (('chat.check_quotes', turn.check.unverified_quotes | reject('in', turn.check.misplaced_quotes) | list), ('chat.check_misplaced', turn.check.misplaced_quotes), ('chat.check_short_quotes', turn.check.short_quotes)) %}{% if quotes %}<p><strong>{{ t(key) }}</strong></p><ul>{% for u in quotes %}<li>&ldquo;{{ u }}&rdquo;</li>{% endfor %}</ul>{% endif %}{% endfor %}
+              {% if turn.check.look %}<p><strong>{{ t('look.title') }}</strong> {{ t('look.help') }}</p><ul>{% for l in turn.check.look %}<li><q>{{ l.sentence }}</q><ul>{{ look_list(l.look) }}</ul></li>{% endfor %}</ul>{% endif %}{% endif %}
               {% if turn.check.uncited %}<p><strong>{{ t('chat.check_uncited') }}</strong></p><ul>{% for u in turn.check.uncited %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
               {% if turn.check.cited %}<ul>{% for c in turn.check.cited %}<li><code>{{ c.locator }}</code>: {{ c.status }}</li>{% endfor %}</ul>{% endif %}
             </div>
+            {% if llm_configured and turn.check.cited %}
+            <form method="post" action="/chat/second-look" class="second-look-ask"><input type="hidden" name="history_json" value="{{ history_json }}"><input type="hidden" name="turn" value="{{ loop.index0 }}"><button type="submit" class="secondary">{{ t('second.ask') }}</button> <span class="muted">{{ t('second.ask_help') }}</span></form>
+            {% endif %}
+            {% endif %}
+            {% if second is defined and second and second.turn == loop.index0 %}
+            <section class="second-look" id="second-look"><h2>{{ t('second.title') }}</h2>
+              <p class="muted">{{ t('second.lede', model=second.model) }}</p>
+              <ol>{% for r in second.rows %}<li data-state="{{ r.state }}"><strong>{{ t('second.' ~ r.state) }}{% if r.problem %}: {{ t('second.problem_' ~ r.problem) }}{% endif %}</strong><p>{{ r.claim }}</p>{% if r.why %}<p class="muted">{{ t('second.why') }} {{ r.why }}</p>{% endif %}
+                <details><summary>{{ t('second.passage') }}</summary><blockquote>{{ r.text }}</blockquote></details></li>{% endfor %}</ol></section>
             {% endif %}
           {% endif %}
         </div>

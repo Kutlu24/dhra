@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from dhra import source_criticism
-from dhra.citations import check_answer
+from dhra.citations import check_answer, quoted_spans, verbatim
 from dhra.drafting import create_draft
 from dhra.evidence import search as evidence_search
 from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, estimated_tokens, log_and_complete
@@ -76,7 +76,8 @@ class Budget:
     def out_of_time(self) -> bool:
         return self.clock() - self.started > self.limits.seconds
 
-    def ask(self, repo: DHRARepo, client: LLMClient, messages: list[dict], *, purpose: str, max_tokens: int, task: str) -> str:
+    def ask(self, repo: DHRARepo, client: LLMClient, messages: list[dict], *, purpose: str, max_tokens: int, task: str,
+            item_ids: tuple[str, ...] = ()) -> str:
         sent = sum(estimated_tokens(m["content"]) for m in messages)
         if self.calls >= self.limits.model_calls:
             raise AgentError("the limit of model calls is reached")
@@ -84,7 +85,7 @@ class Budget:
             raise AgentError("the token budget would be exceeded")
         self.calls += 1
         self.tokens += sent
-        reply = log_and_complete(client, repo, purpose=purpose, messages=messages, task=task, max_tokens=max_tokens)
+        reply = log_and_complete(client, repo, purpose=purpose, messages=messages, task=task, item_ids=item_ids, max_tokens=max_tokens)
         self.tokens += estimated_tokens(reply)
         return reply
 
@@ -265,7 +266,8 @@ def execute(repo: DHRARepo, run_id: str, *, client: LLMClient | None = None, cat
                             {"role": "user", "content": f"Objective:\n{as_material(planned['objective'])}\n\nPassages:\n{as_material(material)}"}]
                 counts = {"shown": len(shown), "left_out": len(left_out)}
                 try:
-                    summary = budget.ask(repo, client, messages, purpose="research_synthesis", max_tokens=SUMMARY_TOKENS, task=task)
+                    summary = budget.ask(repo, client, messages, purpose="research_synthesis", max_tokens=SUMMARY_TOKENS, task=task,
+                                         item_ids=tuple(sorted({k[0] for k, _v in shown})))
                     model_input = {"state": "sent", **counts}
                     check = check_answer(repo, summary, [Locator(*k) for k, _v in shown])
                     unverified = unverified_quotes(summary, [v["text"] for _k, v in shown])
@@ -362,12 +364,8 @@ def describe_sources(repo: DHRARepo, item_ids: list[str]) -> list[dict]:
 
 
 def unverified_quotes(summary: str, passages: list[str]) -> list[str]:
-    def flat(text: str) -> str:
-        return " ".join(text.split()).casefold()
-
-    haystack = [flat(p) for p in passages]
-    quotes = re.findall(r'[“"„«]\s*([^“”"„«»]{8,300}?)\s*[”"“»]', summary)
-    return [q for q in quotes if not any(flat(q).strip(" .,;:") in h for h in haystack)]
+    """The quotations of a summary that stand in none of the passages, by the chat's own rule (`dhra.citations`)."""
+    return [q for q in quoted_spans(summary) if not verbatim(q, passages)]
 
 
 def report(repo, planned, passages, criticism, publications, summary, check, unverified, empty, errors, model_input=None, scopes=None,

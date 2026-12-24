@@ -17,8 +17,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from dhra import admission, hybrid
-from dhra.citations import check_answer
+from dhra import admission, claim_answers, hybrid, signals
+from dhra.citations import check_answer, cited_statements
 from dhra.llm import DATA_RULE, LLMClient, LLMError, as_material, log_and_complete
 from dhra.evidence import search as evidence_search
 from dhra.models import Passage
@@ -53,6 +53,34 @@ def _retrieval_tools() -> tuple[Embedder | None, Reranker | None]:
     return (Embedder(embed) if embed else None), (Reranker(rerank) if rerank else None)
 
 
+def answer_style(environ: dict[str, str] | None = None) -> str:
+    """"claims" (default): the model answers as a list of claims, each with a quotation that code looks up. "prose": running text.
+    The operator sets DHRA_CHAT_STYLE."""
+    chosen = ((os.environ if environ is None else environ).get("DHRA_CHAT_STYLE") or "claims").strip().lower()
+    return "prose" if chosen == "prose" else "claims"
+
+
+def check_turn(repo: DHRARepo, text: str, structured: dict | None, passages: list[Passage], *, question: str = "", lang: str = "en") -> dict:
+    """Every deterministic check on one model answer, from the answer and the passages it was shown. The page calls it again for
+    each earlier turn, so an answer keeps its warnings for as long as it is on the screen."""
+    shown = [p.locator for p in passages]
+    if structured is not None:
+        check = claim_answers.check(repo, structured, passages, question=question, lang=lang)
+        text = claim_answers.as_text({**structured, "not_answered": ""})
+    else:
+        check = check_answer(repo, text, shown, passages=passages, question=question)
+        by_place = {claim_answers.place(p): p.text for p in passages}
+        check["look"] = []
+        for sentence, places in cited_statements(text):
+            own = [by_place[p] for p in places if p in by_place]
+            if own and (found := signals.differences(sentence, own, question=question, lang=lang)):
+                check["look"].append({"sentence": sentence, "look": found})
+    check["role_limited"] = admission.role_limited(repo, text, shown)
+    check["relation_flagged"] = admission.relation_flagged(repo, text, shown)
+    check["decision"] = admission.answer_decision(check)
+    return check
+
+
 def is_strict(profile_id: str, environ: dict[str, str] | None = None) -> bool:
     """Whether answers of this model are held back behind a warning when the check finds a quotation that is in no
     excerpt, or a citation that matches none. DHRA_CHAT_STRICT_PROFILES: comma-separated profile ids, or "*" for all."""
@@ -67,6 +95,7 @@ class ChatTurnResult:
     absence_note: str | None
     answer: str | None  # None when there was no evidence to answer from, or the LLM call itself failed
     llm_error: str | None = None  # set only when a call was attempted and the backend failed (rate limit, bad key, timeout, ...)
+    structured: dict | None = None  # the answer as claims with quotations (`dhra.claim_answers`), when it was given that way
     check: dict | None = None  # dhra.citations.check_answer of `answer`, with the admission decision under "decision"
     search_error: str | None = None  # the search itself failed (an error class name, never text of a source)
     state: str = ""  # dhra.admission.turn_state: draft, not_run, no_results, search_error or model_error
@@ -82,6 +111,8 @@ def answer(
     lang: str = "en",
     task: str | None = None,
     retrieval: str = "hybrid",
+    style: str = "prose",
+    temperature: float | None = None,
 ) -> ChatTurnResult:
     """`history`: prior turns as [{"role": "user"|"assistant", "text": ...}, ...] --
     supplied by the caller each time (see module docstring), not stored here.
@@ -92,7 +123,7 @@ def answer(
     or what it says.
     `retrieval`: "hybrid" (default) finds passages by words and, where configured, by meaning with a reranker -- a
     question in ordinary words finds its passage. "literal" is the old exact-phrase search, which finds nothing for a
-    question asked in a sentence. Either way the model is only shown passages of the corpus, each bound to its locator."""
+    question asked in a sentence. `style`: see `answer_style`. `temperature`: for evaluation runs; None is the default (0.0). Either way the model is only shown passages of the corpus, each bound to its locator."""
     if retrieval == "literal":
         response = evidence_search(repo, question, task=task)
         found, absence = response.evidence, response.absence_note
@@ -110,12 +141,17 @@ def answer(
     if client is None:
         return ChatTurnResult(evidence=found, absence_note=None, answer=None, state=admission.NOT_RUN)
 
-    excerpts = "\n".join(
-        f"- [{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}] \"{p.text}\""
-        for p in found[:max_passages]
-    )
+    shown = list(found[:max_passages])
     language_name = _RESPONSE_LANGUAGE_NAMES.get(lang, "English")
-    system_prompt = f"{_CHAT_SYSTEM_PROMPT}{DATA_RULE} Answer in {language_name}, regardless of the language of the evidence excerpts."
+    if style == "claims":
+        excerpts = claim_answers.numbered(shown)
+        system_prompt = f"{claim_answers.PROMPT}{DATA_RULE} Write the claims and not_answered in {language_name}, regardless of the language of the evidence excerpts; quotes stay in the language of the excerpt."
+    else:
+        excerpts = "\n".join(
+            f"- [{p.locator.item_id}/{p.locator.rep_id}:{p.locator.start}-{p.locator.end}] \"{p.text}\""
+            for p in shown
+        )
+        system_prompt = f"{_CHAT_SYSTEM_PROMPT}{DATA_RULE} Answer in {language_name}, regardless of the language of the evidence excerpts."
     history_messages = [{"role": h["role"], "content": h["text"]} for h in history if h.get("role") in ("user", "assistant") and h.get("text")]
     messages = (
         [{"role": "system", "content": system_prompt}]
@@ -123,17 +159,20 @@ def answer(
         + [{"role": "user", "content": f"Evidence:\n{as_material(excerpts)}\n\nQuestion: {question}"}]
     )
     try:
-        answer_text = log_and_complete(client, repo, purpose="chat_answer", messages=messages, task=task)
+        answer_text = log_and_complete(client, repo, purpose="chat_answer", messages=messages, task=task,
+                                       item_ids=tuple(sorted({p.locator.item_id for p in shown})),
+                                       **({"max_tokens": 2048} if style == "claims" else {}),
+                                       **({"temperature": temperature} if temperature is not None else {}))
     except LLMError as exc:
         return ChatTurnResult(evidence=found, absence_note=None, answer=None, llm_error=str(exc), state=admission.MODEL_ERROR)
-    check = check_answer(repo, answer_text, [p.locator for p in found[:max_passages]],
-                         passages=list(found[:max_passages]), question=question)
-    check["role_limited"] = admission.role_limited(repo, answer_text, [p.locator for p in found[:max_passages]])
-    check["relation_flagged"] = admission.relation_flagged(repo, answer_text, [p.locator for p in found[:max_passages]])
-    check["decision"] = admission.answer_decision(check)
+    structured = None
+    if style == "claims":
+        structured = claim_answers.parse(answer_text, shown)
+        answer_text = claim_answers.as_text(structured) if structured else claim_answers.with_places(answer_text, shown)
+    check = check_turn(repo, answer_text, structured, shown, question=question, lang=lang)
     repo.events.append("proposal.checked", purpose="chat_citation", profile=client.config.profile or client.config.model,
                        proposed=len(check["cited"]) + len(check["unknown"]), rejected=len(check["unknown"]),
                        unverified_quotes=len(check["unverified_quotes"]), task=task,
                        rule_version=check["decision"]["rule_version"], reasons=check["decision"]["reasons"],
                        no_valid_citation=check["no_valid_citation"])
-    return ChatTurnResult(evidence=found, absence_note=None, answer=answer_text, check=check, state=admission.DRAFT)
+    return ChatTurnResult(evidence=found, absence_note=None, answer=answer_text, structured=structured, check=check, state=admission.DRAFT)

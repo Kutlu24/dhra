@@ -18,7 +18,7 @@ from dhra import relations, source_roles
 from dhra.models import Locator, Passage
 from dhra.repo import DHRARepo
 
-RULE_VERSION = "admission-3"  # 2: roles of sources told apart; 3: relation flags (mixed events, unconfirmed proposals)
+RULE_VERSION = "admission-4"  # 2: roles of sources told apart; 3: relation flags; 4: claims without a quotation, a model that declined
 
 # states of a sentence
 HUMAN_APPROVED = "human_approved"      # a person confirmed this sentence against this place, and the place is as it was
@@ -75,10 +75,12 @@ def answer_decision(check: dict) -> dict:
         reasons.append("short_claims_without_place")
     if check.get("unverified_quotes"):
         reasons.append("quote_not_in_cited_passage")
+    if check.get("without_quote"):
+        reasons.append("claim_without_quote")
     reasons += sorted({f"rests_only_on_{r}" for rl in check.get("role_limited") or [] for r in rl["roles"]})
     reasons += sorted({f"relation_{f}" for rf in check.get("relation_flagged") or [] for f in rf["flags"]})
     return {"rule_version": RULE_VERSION, "state": DRAFT, "evidence_eligible": False, "reasons": reasons,
-            "needs_review": bool(reasons)}
+            "declined": bool(check.get("declined")), "needs_review": bool(reasons)}
 
 
 def turn_state(*, found: int, asked: bool, absence_note: str | None, llm_error: str | None, search_error: str | None = None) -> str:

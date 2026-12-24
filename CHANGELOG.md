@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-24: chat answers claim by claim: each statement stands beside the words of the source it rests on, and code looks the words up (`DHRA_CHAT_STYLE=prose` restores running text). "Look here first" hints where a number, a name or a denial stands on one side only. "Ask a model what to check first": a second reading on request that can point at problems and never confirms. Earlier answers keep their warnings when the conversation goes on (they lost them), and checks are made anew on the server instead of being taken from the form.
+- 2026-12-24: citation check: quotations in single marks and reversed guillemets are checked, short ones are pointed at, and words that stand in another excerpt than the cited one are told apart. Places and quotations written with other dashes or marks are no longer called wrong, and a full stop inside a quotation no longer cuts the sentence. The research run uses the same quotation rule. Chat and research run name their sources to the classification check. Admission rule admission-4.
+- 2026-12-24: mutation test of the answer checks (`eval/mutation`), also run with the test suite.
 - 2026-12-04: evidence and claim graph with inspectable passage links, counter-evidence and researcher link reviews; structured source criticism with separately labelled AI suggestions. Added JSON and printable methods records, restricted-source redaction across claim histories and inference chains, and browser accessibility coverage for both pages.
 - 2026-12-04: "DHRA" beside the logo is set as four illuminated tiles, a red capital in a gold frame on parchment (Cormorant Garamond, OFL, four-letter subset).
 - 2026-12-04: new logo, an open manuscript with one line marked in red; also on the sharing image.

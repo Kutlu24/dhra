@@ -205,7 +205,6 @@ IT: dict[str, str] = {
     'chat.cites_nothing': "Questa risposta non cita alcun estratto, quindi nulla di essa è riconducibile a una fonte.",
     'chat.short_claims': "Queste affermazioni molto brevi sono troppo corte per essere verificate su una fonte; consideratele non verificate:",
     'chat.role_limited': "Queste frasi poggiano solo su fonti che un ricercatore ha registrato come satira, ripetizione di un altro resoconto, riassunto secondario o trascrizione. Non consideratele un sostegno di prima mano:",
-    'chat.problem_banner': "Attenzione: questa risposta cita un punto che non è stato mostrato al modello, o mette tra virgolette parole che non sono in alcun estratto. Non fidarsene senza controllare gli estratti qui sopra.",
     'chat.show_anyway': 'Mostra comunque la risposta',
     'chat.unsourced_badge': 'senza fonte',
     'chat.unsourced_title': 'Questa frase non cita alcun estratto',
